@@ -1,13 +1,13 @@
 ---
 id: "287"
 title: "Gate V4, QA final, playtest și release verificat"
-status: "To Do"
+status: "In Progress"
 release: "V4"
 module: "Release"
 depends_on: ["259","260","261","262","263","264","265","266","267","268","269","270","271","272","273","274","275","276","277","278","279","280","281","282","283","284","285","286"]
 performance_checks: ["frame","memory","workers","storage","assets","soak"]
-owner: null
-started_at: null
+owner: "loop-pbi/deepseek-287"
+started_at: "2026-11-28T17:02:44.459Z"
 completed_at: null
 ---
 

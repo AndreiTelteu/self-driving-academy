@@ -14,10 +14,10 @@
 | Persistență | Completed | 0 | 0 | 1 / 1 | `██████████` 100% |
 | Pietoni și pericole | Completed | 0 | 0 | 1 / 1 | `██████████` 100% |
 | Progres | Completed | 0 | 0 | 1 / 1 | `██████████` 100% |
-| Release | V4 | 1 | 0 | 0 / 1 | `░░░░░░░░░░` 0% |
+| Release | V4 | 0 | 1 | 0 / 1 | `░░░░░░░░░░` 0% |
 | Sesiuni | Completed | 0 | 0 | 1 / 1 | `██████████` 100% |
 | Trafic | Completed | 0 | 0 | 2 / 2 | `██████████` 100% |
-| Total | - | 1 | 0 | 28 / 29 | `█████████░` 97% |
+| Total | - | 0 | 1 | 28 / 29 | `█████████░` 97% |
 <!-- loop-pbi:progress:end -->
 
 # Backlog Kanban Self Driving Academy
