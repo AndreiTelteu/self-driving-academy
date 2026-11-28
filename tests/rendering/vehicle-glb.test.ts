@@ -28,16 +28,26 @@ const MODEL_WHEEL_Y = 0.3;
 
 function fakeLibrary(scene: Scene): GlbModelLibrary {
   const material = new PBRMaterial('test-body', scene);
+  const glass = new PBRMaterial('test-glass', scene);
   const instantiate = (): InstantiatedEntries => {
     const root = new TransformNode('vehicle:test:model', scene);
-    const box = (name: string, x: number, y: number, z: number): AbstractMesh => {
+    const box = (
+      name: string,
+      x: number,
+      y: number,
+      z: number,
+      surface = material,
+    ): AbstractMesh => {
       const mesh = CreateBox(name, { size: 0.4 }, scene);
       mesh.bakeTransformIntoVertices(Matrix.Translation(x, y, z));
-      mesh.material = material;
+      mesh.material = surface;
       mesh.parent = root;
       return mesh;
     };
     box('Body', 0, 0.8, 0);
+    box('Body panel', 0, 0.8, 0.5);
+    box('Side glass', 0, 1.0, 0, glass);
+    box('Rear glass', 0, 1.0, 0.5, glass);
     for (const wheel of WHEEL_CENTRES) {
       box(`Polygon tyre ${wheel.id}`, wheel.x, MODEL_WHEEL_Y, wheel.z);
       box(`Wheel hub ${wheel.id}`, wheel.x, MODEL_WHEEL_Y, wheel.z + (wheel.z < 0 ? -0.1 : 0.1));
@@ -116,6 +126,23 @@ test('GLB wheels stay on their pivot while the spin angle accumulates', () => {
         );
       }
     }
+    rig.dispose();
+  } finally {
+    scene.dispose();
+    engine.dispose();
+  }
+});
+
+test('GLB body parts merge per material while the four wheels stay separate', () => {
+  const engine = new NullEngine();
+  const scene = new Scene(engine);
+  try {
+    const { rig } = rigFromScene(scene);
+    // Two body boxes + two glass boxes collapse into one mesh each; four tyres and four hubs stay.
+    assert.equal(rig.meshes, 10);
+    const merged = scene.meshes.filter((mesh) => mesh.name.includes(':merged:'));
+    assert.equal(merged.length, 2);
+    assert.equal(scene.meshes.filter((mesh) => mesh.name.includes('tyre')).length, 4);
     rig.dispose();
   } finally {
     scene.dispose();

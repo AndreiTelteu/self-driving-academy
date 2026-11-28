@@ -106,10 +106,22 @@ export function createAmbientOcclusion(
     pipeline.dispose();
     return null;
   }
-  // Domul cerului nu are voie să intre în adâncimea AO (ar întuneca tot cerul): lista bufferului de
-  // geometrie este scena fără dom, ținută la zi prin observatori (meshurile apar și dispar).
+  // Domul cerului nu are voie să intre în adâncimea AO (ar întuneca tot cerul). Vehiculele nici atât:
+  // au deja umbra hărții/contactului, iar includerea lor dubla numărul de draw call-uri al trecerii
+  // de geometrie (măsurat: 1651 mesh-uri în listă, ~600 draw-uri pe cadru). Personajul rămâne, ca
+  // contactul tălpilor cu trotuarul să se vadă; AO-ul rămâne pe lumea statică și pe erou.
   const renderer = scene.geometryBufferRenderer;
-  const included = (mesh: AbstractMesh): boolean => !mesh.name.startsWith('atmosphere:');
+  const AO_WORLD_PREFIXES = [
+    'city:',
+    'city-building:',
+    'city-decor:',
+    'world-edge:',
+    'destructible:',
+    'character:',
+  ] as const;
+  const included = (mesh: AbstractMesh): boolean =>
+    !mesh.name.startsWith('atmosphere:') &&
+    AO_WORLD_PREFIXES.some((prefix) => mesh.name.startsWith(prefix));
   const list: AbstractMesh[] = scene.meshes.filter(included);
   if (renderer) {
     renderer.renderList = list;

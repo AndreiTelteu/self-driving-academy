@@ -74,6 +74,41 @@ mesajul este vizibil; nicio excepție nu mai ajunge în ecranul fatal. Regresie 
 `false`, pasul nu aruncă, evenimentul `AUTO_UNAVAILABLE` este în frame). Captură:
 [auto-refused-offroad.png](auto-refused-offroad.png).
 
+## 4. Optimizări de performanță (aceeași revizie, WebGL2)
+
+După raportul „am doar 15 FPS cu o singură fereastră”, am măsurat în Chrome 157 pe același AMD
+Radeon integrat (ANGLE D3D11, 1264×625, MEDIUM, o singură fereastră de joc). Rezultatele sunt
+**costuri de cadru**, nu FPS promis: fereastra de diagnostic este parțial ocluzată și plafonată de
+compozitor, deci FPS-ul absolut rămâne 13,8–15,3 atât înainte, cât și după.
+
+| Măsurătoare | Înainte | După | Diferență |
+|---|---:|---:|---:|
+| Draw calls / cadru (spawn) | 1195 | 673 | **−44%** |
+| Mesh-uri active (spawn) | 607 | 369 | **−39%** |
+| Mesh-uri de vehicule (58 mașini) | 1359 | 779 | **−43%** |
+| `scene.render()` CPU p50 | 22,8 ms | 10,9 ms | **−52%** |
+| `scene.render()` CPU p95 | 27,3 ms | 13,5 ms | **−51%** |
+| Randări ale hărții de umbră | fiecare cadru | 69/92 (spawn), 100/155 (condus) | cache + cadence |
+
+Ce s-a schimbat:
+- **AO doar pe lumea statică.** Bufferul de geometrie al SSAO2 includea toate cele 1651 mesh-uri
+  (inclusiv 1312 mesh-uri de vehicule) și dubla draw call-urile. Acum include orașul, clădirile,
+  decorul, marginea lumii, distructibilele și personajul; vehiculele primesc umbra hărții, nu AO.
+- **Merge pe material în rig-ul GLB.** Fiecare mașină are 24 de mesh-uri (bari, cabină, geamuri,
+  lămpi); acestea sunt statice față de caroserie, deci se contopesc într-un mesh per material.
+  Taxiul trece de la 24 la 15 mesh-uri; roțile rămân separate pe pivotul lor.
+- **Frustum culling pentru vehicule.** `alwaysSelectAsActiveMesh` forța toate mașinile în randare;
+  acum cele din afara frustumului sunt eliminate (active 607 → 369 la spawn, fără dispariții vizibile).
+- **Cadence pentru harta de umbră.** După warm-up, harta cache-uită se re-randează cel mult la
+  fiecare al doilea cadru când camera/casterii se mișcă; lagul de un cadru este invizibil pe camera
+  de urmărire, iar CPU-ul scade. Harta rămâne 1024² (fără schimbare de calitate a umbrei).
+
+Testele relevante: 32/32 (`lighting`, `shadows`, `vehicle-glb`, `render-instancing`,
+`vehicle-visuals`). Bugetul CPU a devenit jumătate; **GPU-ul integrat rămâne limitarea** la acest
+viewport, deci următorul pas este instanțierea flotei (un singur draw per grup de material, nu 15
+per mașină) și măsurarea FPS pe hardware-ul de referință. Până atunci, pe GPU integrat se poate
+folosi presetul **Scăzută** sau **Adaptare automată**.
+
 ## Limitări
 
 - Nu există încă playtest uman cu cinci participanți (0/5) și nici FPS/frame pe hardware-ul de

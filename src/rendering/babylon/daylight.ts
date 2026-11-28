@@ -195,6 +195,14 @@ export function createDaylight(
   };
   let shadowFrames = 0;
   let shadowRenders = 0;
+  /**
+   * The shadow pass is the most expensive single item on integrated GPUs (48 casters + PCF).
+   * When the view/casters change, render the cached map at most every second frame; the 1-frame
+   * lag is invisible on a moving chase camera and saves roughly half of that pass. The warm-up
+   * frames still render every frame so the shaders compile before the first cached frame.
+   */
+  let shadowPending = false;
+  let shadowCooldown = 0;
   const invalidations = new Map<string, number>();
   /** Raza (m) în jurul focarului în care un caster static poate arunca umbră vizibilă. */
   const staticReach = (): number => {
@@ -373,9 +381,22 @@ export function createDaylight(
       lastSignature = view.motionSignature;
       changed = true;
     }
-    if (changed || warmFrames > 0) {
-      if (warmFrames > 0) warmFrames -= 1;
+    if (changed) shadowPending = true;
+    if (warmFrames > 0) {
+      warmFrames -= 1;
+      shadowPending = false;
+      shadowCooldown = 0;
       invalidateShadows(changed ? 'view' : 'warmup');
+      return;
+    }
+    if (shadowCooldown > 0) {
+      shadowCooldown -= 1;
+      return;
+    }
+    if (shadowPending) {
+      shadowPending = false;
+      shadowCooldown = 1;
+      invalidateShadows('view');
     }
   };
   /**
