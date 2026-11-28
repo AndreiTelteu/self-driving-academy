@@ -37,8 +37,8 @@ const contract = await import(
 
 /** Accepted 220 captures, one per backend, produced on the identified laptop with a fixed preset. */
 const CAPTURES = Object.freeze([
-  Object.freeze({ id: '20261022T024028061Z', renderer: 'WEBGPU' }),
-  Object.freeze({ id: '20261022T033847343Z', renderer: 'WEBGL2' }),
+  Object.freeze({ id: '20261128T231853603Z', renderer: 'WEBGPU' }),
+  Object.freeze({ id: '20261128T233220762Z', renderer: 'WEBGL2' }),
 ]);
 /** Baseline kept from before the 220 optimisations; the numbers are not reclassified. */
 const BASELINE_CAPTURE = '20261022T005309189Z';

@@ -1,16 +1,16 @@
 {
-  "measuredAt": "2026-11-12T04:15:58.563Z",
+  "measuredAt": "2026-11-28T23:46:24.011Z",
   "machine": "AMD Ryzen 7 7735U with Radeon Graphics; 16 fire logice; 14 GiB RAM; Node 24.19.0; Windows",
   "command": "npm run perf:hardware-budget -- --measure",
   "ticksPerSample": 600,
   "samples": 5,
   "vehicles": 70,
   "baselineMs": [
-    64.82110000000011,
-    47.414700000000266,
-    48.63459999999941,
-    45.05490000000009,
-    57.7511999999997
+    44.886299999999665,
+    43.381500000000415,
+    44.27639999999974,
+    39.07039999999961,
+    38.72400000000016
   ],
   "warmupSamples": 1,
   "order": "baseline first on even samples, last on odd samples",
@@ -20,11 +20,11 @@
       "cadence": "o închidere de segment la fiecare 5 s simulate (două pe eșantion)",
       "invocationsPerSample": 2,
       "totalMs": [
-        73.08579999999984,
-        79.63200000000006,
-        57.3107,
-        125.90200000000004,
-        67.18069999999989
+        55.47950000000037,
+        60.08569999999963,
+        49.75080000000071,
+        44.98249999999916,
+        46.63720000000012
       ],
       "counters": {
         "segments": 2,
@@ -36,11 +36,11 @@
       "cadence": "un apel pe tick; recorderul decimează intern la 20 Hz",
       "invocationsPerSample": 600,
       "totalMs": [
-        136.29050000000007,
-        104.4101999999998,
-        109.0681999999997,
-        167.4930000000004,
-        155.92370000000028
+        86.54640000000018,
+        107.41370000000006,
+        95.61299999999937,
+        86.07079999999951,
+        85.09099999999944
       ],
       "counters": {
         "peakChargedBytes": 1395200,
@@ -52,11 +52,11 @@
       "cadence": "settle + review la fiecare 1 s simulată, snapshot agregat la 10 Hz",
       "invocationsPerSample": 120,
       "totalMs": [
-        69.00690000000031,
-        45.12379999999985,
-        62.944800000000214,
-        46.79060000000027,
-        66.64669999999933
+        41.85109999999986,
+        50.86619999999948,
+        43.620600000000195,
+        41.71690000000035,
+        42.24369999999999
       ],
       "counters": {
         "settlements": 10,
@@ -68,11 +68,11 @@
       "cadence": "fereastră activă de 30 s + citire la 10 Hz",
       "invocationsPerSample": 102,
       "totalMs": [
-        65.79370000000017,
-        43.17390000000023,
-        63.483400000000074,
-        46.64860000000044,
-        46.054700000000594
+        45.69869999999992,
+        45.6234000000004,
+        45.4357,
+        42.579099999999926,
+        39.255699999999706
       ],
       "counters": {
         "windows": 2,
@@ -84,11 +84,11 @@
       "cadence": "advance per tick + o încercare completă la fiecare 10 s simulate",
       "invocationsPerSample": 603,
       "totalMs": [
-        84.2185999999997,
-        49.76749999999993,
-        94.33530000000064,
-        60.735499999999774,
-        44.01230000000032
+        57.37049999999999,
+        47.31970000000001,
+        42.274999999999636,
+        57.9980000000005,
+        43.8110999999999
       ],
       "counters": {
         "attempts": 1,
@@ -100,11 +100,11 @@
       "cadence": "advance per tick + un impact la fiecare 50 de tick-uri",
       "invocationsPerSample": 612,
       "totalMs": [
-        99.86590000000024,
-        48.129399999999805,
-        71.61830000000009,
-        64.01230000000032,
-        45.11160000000018
+        50.587000000000444,
+        46.07099999999991,
+        40.89930000000004,
+        39.67820000000029,
+        41.079499999999825
       ],
       "counters": {
         "impacts": 12,

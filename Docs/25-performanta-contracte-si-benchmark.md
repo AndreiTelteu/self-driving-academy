@@ -201,13 +201,16 @@ matricea de backenduri). Pe lângă ele, gate-ul măsoară **el însuși**, pe r
 producție real (bytes JS+WASM față de `criticalJsWasmTransferBytes`) și proba structurală 157
 (draw calls, instanțe thin, batchuri, obiecte Babylon față de `resourceAdmissionContracts.rendering`).
 
-**Rezultatul reviziei `757e7168`.** 17 rânduri: **16 `PASS`, 0 `FAIL`, 1 `NOT_VALIDATED`**. Bundle
-5,84 MiB (6 125 279 B) din 8 MiB, cu 130 de artefacte; 48/128 draw calls, 78/8192 instanțe thin,
-40/512 batchuri, 12/4096 obiecte Babylon; probele 155/156/157/158/159 trec toate `--check`-ul. Singurul
-rând deschis este **`fps-hardware`**: capturile reale ale gate-ului 220 sunt pe buildul `2d68b43c8cdf`,
-iar pragurile absolute cer aceeași revizie. Fără GPU real pe commitul curent, FPS-ul rămâne
-`NOT_VALIDATED`, verdictul de release nu poate fi `PASS`, iar contractul respinge explicit un raport care
-ar închide FPS fără măsurătoare.
+**Rezultatul reviziei `332c0d23`.** 17 rânduri: **15 `PASS`, 2 `FAIL`, 0 `NOT_VALIDATED`**.
+**`fps-hardware` este PASS** pe ambele backenduri, cu capturile 220 `20261128T231853603Z` (WEBGPU,
+frame p95 17,0 ms) și `20261128T233220762Z` (WEBGL2, p95 17,1 ms, GPU 1,101 ms), pe buildul curent.
+48/128 draw calls, 78/8192 instanțe thin, 40/512 batchuri, 12/4096 obiecte Babylon; probele
+155/156/157/158/159 trec `--check`-ul, cu excepția verdictului 155. **Blocajul actual este bundle-ul:**
+buildul are **12,66 MiB** JS+WASM (10,62 MiB JS + 2,65 MiB WASM; gzip 4,01 MiB, 202 artefacte) față de
+capacitatea fixă de **8 MiB**, deci `bundle-critical-transfer` este `FAIL` și `probe-hardware-budget`
+este `FAIL` (155 `FAILED`). Verdictul de release rămâne `FAIL`/`NOT_VALIDATED` până la reducerea
+bundle-ului sau o decizie explicită de buget; nu se acceptă o regresie prin simpla rescriere a
+baseline-ului.
 
 **Cinci repetări.** Miezul portabil rulează de cinci ori; toate cele cinci builduri au aceiași bytes
 (6 125 279 B, digest `3ac5f69c276c`), iar cele cinci probe structurale au același digest

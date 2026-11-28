@@ -1,8 +1,8 @@
 {
   "version": "224-performance-gate-report-v1",
   "budgetVersion": "203-initial-1",
-  "commit": "757e7168dfd641ea94fa7bcf95ae6841055e1244",
-  "measuredAt": "2026-11-12T11:39:11.741Z",
+  "commit": "332c0d23bbb5496d5bdcb7be6f14cddb6ab95524",
+  "measuredAt": "2026-11-28T23:48:23.526Z",
   "manifest": {
     "budgetVersion": "203-initial-1",
     "modified": false,
@@ -11,27 +11,27 @@
   },
   "hardware": {
     "measured": true,
-    "reason": "capturile hardware 220 din Docs/Evidence/155-hardware-budget/report.json sunt pe buildul 2d68b43c8cdf; revizia curentă este 757e7168dfd6. Pragurile absolute FPS/GPU (35 ms p95, 28 ms GPU) cer aceeași revizie, deci FPS rămâne NOT_VALIDATED până la o rulare pe hardware real al acestei revizii.",
-    "revision": "2d68b43c8cdf",
-    "sameRevision": false
+    "reason": "",
+    "revision": "332c0d23bbb5",
+    "sameRevision": true
   },
   "repetitions": {
     "required": 5,
     "count": 5,
     "identical": true,
     "buildBytes": [
-      6125279,
-      6125279,
-      6125279,
-      6125279,
-      6125279
+      13270982,
+      13270982,
+      13270982,
+      13270982,
+      13270982
     ],
     "renderDigests": [
-      "b6c188a777eb626e",
-      "b6c188a777eb626e",
-      "b6c188a777eb626e",
-      "b6c188a777eb626e",
-      "b6c188a777eb626e"
+      "28bbf6c74d4b0d9e",
+      "28bbf6c74d4b0d9e",
+      "28bbf6c74d4b0d9e",
+      "28bbf6c74d4b0d9e",
+      "28bbf6c74d4b0d9e"
     ],
     "note": "cele 5 repetări produc aceiași bytes și aceeași probă structurală (variație 0)"
   },
@@ -40,9 +40,9 @@
       "id": "bundle-critical-transfer",
       "criterion": "bundle",
       "title": "bundle JS+WASM sub capacitatea critică de transfer",
-      "verdict": "PASS",
-      "detail": "5.84 MiB (6125279 B) din 8.00 MiB; JS 3478683 B + WASM 2646596 B, gzip 1769518 B, 130 artefacte",
-      "reason": "",
+      "verdict": "FAIL",
+      "detail": "12.66 MiB (13270982 B) din 8.00 MiB; JS 10624386 B + WASM 2646596 B, gzip 4203836 B, 202 artefacte",
+      "reason": "bundle-ul depășește capacitatea de 8.00 MiB cu 4.66 MiB",
       "evidence": "Docs/performance-budgets.json proposedCapacities.criticalJsWasmTransferBytes",
       "kind": "PORTABLE",
       "revision": null
@@ -52,7 +52,7 @@
       "criterion": "bundle",
       "title": "bundle-ul nu crește peste pragul relativ confirmat",
       "verdict": "PASS",
-      "detail": "baseline 5.84 MiB (f5fb79fd07c7); 0/5 repetări peste >10% și >5.00 MiB; prag de confirmare 3/5",
+      "detail": "baseline 12.66 MiB (332c0d23bbb5); 0/5 repetări peste >10% și >5.00 MiB; prag de confirmare 3/5",
       "reason": "",
       "evidence": "Docs/Evidence/155-hardware-budget/build-transfer.json + Docs/performance-budgets.json regressionProposal",
       "kind": "PORTABLE",
@@ -63,7 +63,7 @@
       "criterion": "capacity",
       "title": "draw calls, instanțe și obiecte Babylon sub capacitățile fixate",
       "verdict": "PASS",
-      "detail": "draw calls 48/128, instanțe thin 78/8192, batchuri 40/512, obiecte Babylon 12/4096, 923 elemente randate",
+      "detail": "draw calls 52/128, instanțe thin 78/8192, batchuri 40/512, obiecte Babylon 12/4096, 923 elemente randate",
       "reason": "",
       "evidence": "Docs/performance-budgets.json resourceAdmissionContracts.rendering",
       "kind": "PORTABLE",
@@ -96,11 +96,11 @@
       "criterion": "fps",
       "title": "FPS și frame p95 pe hardware real, pe aceeași revizie și ambele backenduri",
       "kind": "EVIDENCE",
-      "verdict": "NOT_VALIDATED",
-      "detail": "",
-      "reason": "capturile hardware 220 din Docs/Evidence/155-hardware-budget/report.json sunt pe buildul 2d68b43c8cdf; revizia curentă este 757e7168dfd6. Pragurile absolute FPS/GPU (35 ms p95, 28 ms GPU) cer aceeași revizie, deci FPS rămâne NOT_VALIDATED până la o rulare pe hardware real al acestei revizii.",
+      "verdict": "PASS",
+      "detail": "WEBGPU maxim V1: 30 taxiuri / 40 civili p95 17 ms, GPU null (fără timer) · WEBGL2 maxim V1: 30 taxiuri / 40 civili p95 17.1 ms, GPU 1.101 ms",
+      "reason": "",
       "evidence": "Docs/Evidence/155-hardware-budget/report.json",
-      "revision": "2d68b43c8cdf"
+      "revision": "332c0d23bbb5"
     },
     {
       "id": "probe-render-budget",
@@ -108,10 +108,10 @@
       "title": "proba 157 (buget de randare) este curentă față de sursă",
       "kind": "EVIDENCE",
       "verdict": "PASS",
-      "detail": "157: 17 PASS, 0 FAIL, 2 NOT_MEASURED; --check exit 0, captura 546fa29e5ac6",
+      "detail": "157: 17 PASS, 0 FAIL, 2 NOT_MEASURED; --check exit 0, captura 26511205284a",
       "reason": "",
       "evidence": "Docs/Evidence/157-render-budget/report.json",
-      "revision": "546fa29e5ac6b4ed770c7acf6181d191956e1537"
+      "revision": "26511205284ad106f3f1754d0c1e8c4489259400"
     },
     {
       "id": "probe-simulation-budget",
@@ -140,11 +140,11 @@
       "criterion": "gameplay",
       "title": "proba 155 (hardware și bugete) este curentă față de sursă",
       "kind": "EVIDENCE",
-      "verdict": "PASS",
-      "detail": "155: 85 PASS, 0 FAIL, 6 NOT_MEASURED declarate; --check exit 0",
-      "reason": "",
+      "verdict": "FAIL",
+      "detail": "",
+      "reason": "155 gate FAILED",
       "evidence": "Docs/Evidence/155-hardware-budget/report.json",
-      "revision": "f5fb79fd07c7e92c2c7b541b109bfa83367cc1d6"
+      "revision": null
     },
     {
       "id": "probe-soak-integrity",
@@ -224,22 +224,14 @@
       "revision": null
     }
   ],
-  "notValidated": [
-    {
-      "id": "fps-hardware",
-      "criterion": "fps",
-      "reason": "capturile hardware 220 din Docs/Evidence/155-hardware-budget/report.json sunt pe buildul 2d68b43c8cdf; revizia curentă este 757e7168dfd6. Pragurile absolute FPS/GPU (35 ms p95, 28 ms GPU) cer aceeași revizie, deci FPS rămâne NOT_VALIDATED până la o rulare pe hardware real al acestei revizii."
-    }
-  ],
+  "notValidated": [],
   "summary": {
-    "pass": 16,
-    "fail": 0,
-    "notValidated": 1,
-    "structural": "PASS",
-    "release": "NOT_VALIDATED",
-    "openCriteria": [
-      "Criteriul 1: gate-ul FPS se închide numai pe hardware real, aceeași revizie"
-    ],
+    "pass": 15,
+    "fail": 2,
+    "notValidated": 0,
+    "structural": "FAIL",
+    "release": "FAIL",
+    "openCriteria": [],
     "note": "Verdictul structural acoperă probele portabile ale reviziei curente. Verdictul de release poate fi PASS numai când nicio probă obligatorie nu este NOT_VALIDATED; fără GPU real, FPS rămâne deschis."
   }
 }

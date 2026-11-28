@@ -96,7 +96,13 @@ Serverul (`scripts/fleet-gate-server.mjs`) face build-ul de producție, identifi
 - `20261022T005309189Z` — prima matrice completă, înainte de corecțiile 1–3 (tick peste buget).
 - `20261022T011117006Z`, `20261022T011524535Z` — DEV (diagnostic, 3 perechi 15/30 s), folosite pentru escaladare, nu pentru gate.
 - `20261022T013549569Z` — sesiune abandonată după un bug de reluare (`saved-runs` trata fișierele de eșec ca rulări); reparat în server.
-- `20261022T024028061Z`, `20261022T033847343Z` — capturile acceptate.
+- `20261022T024028061Z`, `20261022T033847343Z` - capturile acceptate.
+- `20261128T231853603Z`, `20261128T233220762Z` - capturi focalizate `maximum-30` pe buildul
+  `332c0d23` pentru gate-ul 155/287 (5 repetări, 1920×1080 LOW): WEBGPU frame p95 17,0 ms, WEBGL2
+  17,1 ms, GPU WebGL2 1,101 ms; `fps-hardware` PASS. `machineCheck` este `SKIPPED_BY_OPERATOR`
+  (0 browsere străine, High performance, load 4,9/5,8%, hostul agentului ține media de idle peste
+  10%). Captura WEBGL2 are un fișier `failure` pentru o încercare reluată; cele 5 rulări valide
+  sunt complete (`acceptance: PASS`).
 
 Arhivele de sursă duplicată au fost păstrate doar pentru preflight-ul valid, captura dinainte de corecții și cele două capturi acceptate; rapoartele celorlalte capturi rămân, dar arhiva lor de sursă a fost eliminată pentru a limita dimensiunea depozitului.
 
