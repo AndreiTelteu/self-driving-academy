@@ -387,7 +387,7 @@ Refuzurile sunt închise: MANUAL/AUTO `SKIPPED_MANUAL`, LEARNING neeligibil `SKI
 
 **PBI:** [274](../PBI/README.md) · **Dependențe:** 273.
 
-**Stare:** Implementat local la 28 noiembrie 2026. Notificările, panoul, istoricul, restaurarea și importul sunt montate; 278/279/287 rămân separate.
+**Stare:** Done la 28 noiembrie 2026. Notificările, panoul, istoricul, restaurarea și importul sunt montate; 278/279/287 rămân separate.
 
 ### 275 — Campania, tutorialul și panoul de misiuni în jocul live
 

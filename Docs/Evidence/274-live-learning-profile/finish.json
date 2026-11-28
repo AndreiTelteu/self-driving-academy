@@ -1,0 +1,12 @@
+{
+  "id": "274",
+  "criteriaSatisfied": true,
+  "result": "Live notifications distinguish ANALYSIS, unpublished RESULT, applied PUBLISHED, INSUFFICIENT_EVIDENCE and ERROR. The profile dialog shows all 80 keys with Neobservat for null, real zero for zero and the 56 reserved R keys; history shows immutable versions and parent-child deltas; restore requires a visible confirmation; import validates the file and writes nothing before confirmation, with an invalid file leaving the profile unchanged. Explanations bind deltas to real episodes, contexts, quality and confidence. Focus, Tab, Escape, pause, 10 Hz writes and no reads while closed are covered.",
+  "limitations": "Browser evidence is a deterministic Chromium fixture over the real modules, not a keyboard-driven live session. The live Academy base contains all 80 keys, so the live unobserved count is 0; UNOBSERVED is proven on a real sparse 109 projection. Persistence 278, settings 279 and final QA 287 remain separate. Local Node is 24.19.0.",
+  "checks": [
+    ["node", "--import", "./scripts/register-typescript.mjs", "--test", "tests/app/live-learning-feedback.test.ts", "tests/app/live-profile-import.test.ts", "tests/app/live-learning-profile-report.test.ts", "tests/app/learning-epoch.test.ts", "tests/ui/live-learning-profile.test.ts"],
+    ["npm", "run", "learning:profile", "--", "--check"],
+    ["npm", "run", "docs:check", "--", "--check"],
+    ["npm", "run", "typecheck"]
+  ]
+}
