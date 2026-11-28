@@ -112,6 +112,14 @@ identic fără scriere, cadru malformat/învechit fără DOM, valori neinventate
 `npm run learning:explanation` scrie raportul determinist cu 7 scenarii în
 [Evidence/104-learning-explanation](Evidence/104-learning-explanation/README.md).
 
+## Compunerea live 274
+
+`src/app/live-learning-feedback.ts` folosește `readLearningExplanation` peste jobul 103 reconstruit
+din payload-ul real 272/093 și versiunea imuabilă 109. Fiecare rând `CHANGED` păstrează numărul
+efectiv de episoade, contextele, calitatea, incertitudinea și starea de încredere; `INSUFFICIENT_EVIDENCE`
+are `versionId: null` și contextele lipsă reale. Dialogul `src/ui/live-learning-profile.ts` afișează
+explicația ultimului rezultat în panoul 104, fără să inventeze o versiune sau o publicare.
+
 ## Limitări
 
 - Fără captură de browser, FPS, GPU sau măsurătoare hardware: adaptorul este verificat pe un DOM

@@ -378,9 +378,16 @@ Refuzurile sunt închise: MANUAL/AUTO `SKIPPED_MANUAL`, LEARNING neeligibil `SKI
 - Nu există explicația „ce s-a schimbat și de ce” din dovezile reale.
 - Nu există reguli de focus, 10 Hz, fără listeners globali și fără citiri când panoul este închis.
 
+**Ce s-a livrat:** `src/app/live-learning-feedback.ts` (`274-live-learning-feedback-v1`) reconstruiește jobul 103 din read model-ul real 273/272/093 și îl trece prin compunerile 079/104: `ANALYZING` numai pentru un segment pending, `RESULT`/„Candidat validat, nepublicat” pentru o compunere, `INSUFFICIENT_EVIDENCE` cu observațiile lipsă reale, `ERROR` pentru eșec și `PUBLISHED` numai dintr-o comandă 110 `LEARNED` aplicată. `src/app/live-profile-import.ts` (`274-live-profile-import-v1`) validează fișierul prin schema publicabilă, catalogul 092, identitatea profilului/motorului și poarta 102 fără nicio scriere; confirmarea cheamă 114. `src/ui/live-learning-profile.ts` (`274-live-learning-profile-ui-v1`) montează un singur dialog cu 077/078/104, import cu preview și confirmare, focus/Tab/Escape, citiri numai când este deschis și scrieri la 10 Hz. Shell-ul are butonul `Profil`; `main.ts` leagă store-ul 109, activarea 110, bariera 205 și pipeline-ul 273. 205 a primit `adoptBase`, astfel încât după o activare învățată restaurarea unei versiuni vechi nu mai este confundată cu un no-op.
+
+- Dovezi: `npm run learning:profile` (44/44 verificări deterministe, 5 scenarii) și `npm run learning:profile:probe` (Chrome 157, 22/22, cu `ANALYZING`, `RESULT`, `PUBLISHED`, 80 de rânduri, istoric, restore confirmat și import invalid neschimbat), în [Evidence/274-live-learning-profile](Evidence/274-live-learning-profile/README.md).
+- Limitări: proba de browser este un fixture determinist peste modulele reale, nu o sesiune live condusă cu tastatura; persistența (278) și setările (279) rămân dependențe separate.
+
 **Documentație:** [Interfață, cameră și control](08-interfata-camera-si-control.md) · [Învățarea stilului](10-invatarea-stilului.md) · [Notificările de analiză](learning-notifications.md) · [Explicația modificărilor](learning-explanation.md) · [Panoul profilului](profile-panel.md) · [Istoricul profilului](profile-history.md) · [Restaurarea și importul](profile-restore.md) · [Legarea UI la profiluri](profile-ui-binding.md) · [Starea implementării și lacunele](31-stare-implementare-si-lacune.md)
 
 **PBI:** [274](../PBI/README.md) · **Dependențe:** 273.
+
+**Stare:** Implementat local la 28 noiembrie 2026. Notificările, panoul, istoricul, restaurarea și importul sunt montate; 278/279/287 rămân separate.
 
 ### 275 — Campania, tutorialul și panoul de misiuni în jocul live
 

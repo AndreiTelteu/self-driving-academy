@@ -726,6 +726,26 @@ export {
 } from './live-learning';
 
 export {
+  LIVE_LEARNING_FEEDBACK_LIMITS,
+  LIVE_LEARNING_FEEDBACK_VERSION,
+  createLiveLearningFeedback,
+  type LiveLearningFeedback,
+  type LiveLearningFeedbackPoll,
+  type LiveLearningFeedbackServices,
+  type LiveLearningFeedbackStats,
+} from './live-learning-feedback';
+
+export {
+  LIVE_PROFILE_IMPORT_LIMITS,
+  LIVE_PROFILE_IMPORT_VERSION,
+  previewProfileImport,
+  type LiveProfileImportChange,
+  type LiveProfileImportPreview,
+  type LiveProfileImportRequest,
+  type LiveProfileImportSources,
+} from './live-profile-import';
+
+export {
   LIVE_MISSIONS_REFRESH_HZ,
   LIVE_MISSIONS_VERSION,
   createLiveMissions,

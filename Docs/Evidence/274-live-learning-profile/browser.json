@@ -1,0 +1,210 @@
+{
+  "version": "274-live-learning-profile-browser-v1",
+  "generatedAt": "2026-11-28T16:39:57.536Z",
+  "status": "PASS",
+  "reason": null,
+  "run": {
+    "browser": "157.0.8103.51",
+    "viewport": "1440x900",
+    "fixtureVersion": "274-live-learning-profile-browser-v1",
+    "contract": "274-live-learning-profile-ui-v1",
+    "tick": 1,
+    "notificationKinds": [
+      "ANALYZING",
+      "RESULT",
+      "PUBLISHED"
+    ],
+    "versionId": "browser-274-composed~112",
+    "profile": {
+      "rows": 80,
+      "observed": 24,
+      "unobserved": 0,
+      "reserved": 56,
+      "zero": "Diferență dorită față de limita urbană0 m/s±00 doveziBazăValoare de bază, fără dovezi de învățare."
+    },
+    "history": {
+      "versions": 2,
+      "changes": 1,
+      "restoreStatus": "PENDING"
+    },
+    "import": {
+      "invalidStatus": "REJECTED",
+      "versionsBefore": 2,
+      "versionsAfter": 2
+    },
+    "checks": [
+      {
+        "name": "analyzing-kind",
+        "expected": "ANALYZING",
+        "actual": "ANALYZING",
+        "pass": true,
+        "detail": "queue admission is visible"
+      },
+      {
+        "name": "candidate-kind",
+        "expected": "RESULT",
+        "actual": "RESULT",
+        "pass": true,
+        "detail": "candidate is not published"
+      },
+      {
+        "name": "candidate-no-publication",
+        "expected": false,
+        "actual": false,
+        "pass": true,
+        "detail": "110 has not applied the version yet"
+      },
+      {
+        "name": "candidate-explanation",
+        "expected": "CHANGED",
+        "actual": "CHANGED",
+        "pass": true,
+        "detail": "real evidence"
+      },
+      {
+        "name": "candidate-notification-dom",
+        "expected": true,
+        "actual": true,
+        "pass": true,
+        "detail": "the live DOM shows the unpublished candidate"
+      },
+      {
+        "name": "publication-kind",
+        "expected": "PUBLISHED",
+        "actual": "PUBLISHED",
+        "pass": true,
+        "detail": "applied 110 command"
+      },
+      {
+        "name": "publication-version",
+        "expected": "browser-274-composed~112",
+        "actual": "browser-274-composed~112",
+        "pass": true,
+        "detail": "immutable version"
+      },
+      {
+        "name": "publication-notification-dom",
+        "expected": true,
+        "actual": true,
+        "pass": true,
+        "detail": "the live DOM shows the publication"
+      },
+      {
+        "name": "profile-rows",
+        "expected": 80,
+        "actual": 80,
+        "pass": true,
+        "detail": "all 80 catalog keys"
+      },
+      {
+        "name": "profile-zero",
+        "expected": "OBSERVED",
+        "actual": "OBSERVED",
+        "pass": true,
+        "detail": "real zero"
+      },
+      {
+        "name": "profile-reserved",
+        "expected": 56,
+        "actual": 56,
+        "pass": true,
+        "detail": "R keys reserved"
+      },
+      {
+        "name": "history-versions",
+        "expected": true,
+        "actual": true,
+        "pass": true,
+        "detail": "immutable versions listed"
+      },
+      {
+        "name": "history-changes",
+        "expected": true,
+        "actual": true,
+        "pass": true,
+        "detail": "parent/child delta visible"
+      },
+      {
+        "name": "restore-not-before-confirmation",
+        "expected": "NONE",
+        "actual": "NONE",
+        "pass": true,
+        "detail": "first click only asks"
+      },
+      {
+        "name": "restore-requested",
+        "expected": "PENDING",
+        "actual": "PENDING",
+        "pass": true,
+        "detail": "explicit confirmation calls 114"
+      },
+      {
+        "name": "restore-head",
+        "expected": "profile-v1",
+        "actual": "profile-v1",
+        "pass": true,
+        "detail": "the immutable base is active"
+      },
+      {
+        "name": "import-invalid-status",
+        "expected": "REJECTED",
+        "actual": "REJECTED",
+        "pass": true,
+        "detail": "invalid file is refused"
+      },
+      {
+        "name": "import-invalid-no-write",
+        "expected": 2,
+        "actual": 2,
+        "pass": true,
+        "detail": "profile unchanged"
+      },
+      {
+        "name": "import-invalid-disabled",
+        "expected": true,
+        "actual": true,
+        "pass": true,
+        "detail": "confirmation blocked"
+      },
+      {
+        "name": "fixture-status",
+        "expected": "PASS",
+        "actual": "PASS",
+        "pass": true,
+        "detail": "terminal fixture status PASS"
+      },
+      {
+        "name": "no-page-errors",
+        "expected": 0,
+        "actual": 0,
+        "pass": true,
+        "detail": "no page errors"
+      },
+      {
+        "name": "no-console-errors",
+        "expected": 0,
+        "actual": 0,
+        "pass": true,
+        "detail": "no console errors"
+      }
+    ],
+    "trace": [
+      "ANALYZING notification queued",
+      "RESULT candidate visible without publication",
+      "PUBLISHED browser-274-composed~112",
+      "profile panel 80 rows",
+      "history 2 versions, 1 changes, restore AVAILABLE",
+      "restore controls restore=false confirmHidden=false",
+      "restore intent profile-v1",
+      "restore result PENDING",
+      "restore PENDING to profile-v1",
+      "invalid import left the profile unchanged"
+    ],
+    "pageErrors": [],
+    "consoleErrors": [],
+    "screenshots": [
+      "screenshots/profile-dialog.png",
+      "screenshots/notifications.png"
+    ]
+  }
+}

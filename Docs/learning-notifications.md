@@ -102,6 +102,15 @@ notificationFromPublication(publication, { eventId });
 `QUEUED` → `ANALYZING`; `REJECTED`/`BACKPRESSURE` → `REJECTED` cu motivul închis. Contextul de sesiune
 și lume trebuie să corespundă jobului, altfel compunerea eșuează explicit.
 
+## Compunerea live 274
+
+`src/app/live-learning-feedback.ts` (`274-live-learning-feedback-v1`) citește rezultatele reale 273 și
+reconstruiește jobul 103 din read model-ul 272/093 folosit de pipeline. `ANALYZING` apare când 273 are
+un segment pending, `RESULT` rămâne „Candidat validat, nepublicat”, `INSUFFICIENT_EVIDENCE` primește
+observațiile lipsă reale, `ERROR` păstrează motivul real, iar `PUBLISHED` este emis numai pentru o
+comandă 110 `LEARNED` cu status `APPLIED`. `main.ts` montează adaptorul 079 în joc și îl hrănește din
+același tick autoritar; nu există un al doilea store, ledger sau pipeline.
+
 ## Ce NU este
 
 - Nu este 103: nu rulează estimatorul, nu compune ledger-ul și nu anulează joburi.
