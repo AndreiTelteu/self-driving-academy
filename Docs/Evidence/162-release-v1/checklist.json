@@ -48,20 +48,20 @@
     {
       "label": "assets:manifest",
       "command": "npm run assets:manifest -- --check",
-      "exitCode": 0,
-      "status": "PASS"
+      "exitCode": 1,
+      "status": "FAIL"
     },
     {
       "label": "perf:gate",
       "command": "npm run perf:gate -- --check",
-      "exitCode": 0,
-      "status": "PASS"
+      "exitCode": 1,
+      "status": "FAIL"
     },
     {
       "label": "qa:fun",
       "command": "npm run qa:fun -- --check",
-      "exitCode": 0,
-      "status": "PASS"
+      "exitCode": 1,
+      "status": "FAIL"
     },
     {
       "label": "qa:ui",
@@ -78,119 +78,119 @@
     {
       "label": "build:report",
       "command": "npm run build:report -- --check",
-      "exitCode": 0,
-      "status": "PASS"
+      "exitCode": 1,
+      "status": "FAIL"
     }
   ],
   "dependencies": [
     {
       "id": "161",
       "title": "Manual de utilizare și operare",
-      "done": true,
-      "file": "PBI/Done/161-release_docs.md",
+      "done": false,
+      "file": null,
       "evidence": "Docs/Evidence/161-release-docs/README.md",
       "evidencePresent": true,
       "placeholder": false,
-      "verdict": "PASS",
+      "verdict": "FAIL",
       "detail": "dovadă de documentație (README/report)"
     },
     {
       "id": "154",
       "title": "Matrice de compatibilitate WebGPU/WebGL 2",
-      "done": true,
-      "file": "PBI/Done/154-compat_matrix.md",
+      "done": false,
+      "file": null,
       "evidence": "Docs/Evidence/154-compat-matrix/report.json",
       "evidencePresent": true,
       "placeholder": false,
-      "verdict": "PASS",
+      "verdict": "FAIL",
       "detail": "9 rânduri: 9 PASS, 0 FAIL, 0 NOT_RUN, 11 declarate NOT_RUN"
     },
     {
       "id": "152",
       "title": "Sesiune integrală și progres",
-      "done": true,
-      "file": "PBI/Done/152-e2e_session.md",
+      "done": false,
+      "file": null,
       "evidence": "Docs/Evidence/152-e2e-session/report.json",
       "evidencePresent": true,
       "placeholder": false,
-      "verdict": "PASS",
+      "verdict": "FAIL",
       "detail": "11 pași, 104 verificări, 0 eșuate"
     },
     {
       "id": "108",
       "title": "Gate learning 24 de parametri",
-      "done": true,
-      "file": "PBI/Done/108-learning_gate24.md",
+      "done": false,
+      "file": null,
       "evidence": "Docs/Evidence/108-learning-gate24/report.json",
       "evidencePresent": true,
       "placeholder": false,
-      "verdict": "PASS",
+      "verdict": "FAIL",
       "detail": "7 scenarii, 48 trecute, 0 eșuate, 0 NOT_RUN"
     },
     {
       "id": "039",
       "title": "Zone de trecere",
-      "done": true,
-      "file": "PBI/Done/039-crosswalk_zones.md",
+      "done": false,
+      "file": null,
       "evidence": "Docs/Evidence/039-crosswalk-zones/report.md",
       "evidencePresent": true,
       "placeholder": false,
-      "verdict": "PASS",
+      "verdict": "FAIL",
       "detail": "dovadă de documentație (README/report)"
     },
     {
       "id": "076",
       "title": "Selecție hartă",
-      "done": true,
-      "file": "PBI/Done/076-map_selection.md",
+      "done": false,
+      "file": null,
       "evidence": "Docs/Evidence/076-map-selection/report.json",
       "evidencePresent": true,
       "placeholder": false,
-      "verdict": "PASS",
+      "verdict": "FAIL",
       "detail": "43/43 verificări"
     },
     {
       "id": "141",
       "title": "Replay de incidente",
-      "done": true,
-      "file": "PBI/Done/141-replay.md",
+      "done": false,
+      "file": null,
       "evidence": "Docs/Evidence/141-experiment-replay/report.json",
       "evidencePresent": true,
       "placeholder": false,
-      "verdict": "PASS",
+      "verdict": "FAIL",
       "detail": "74/74 verificări"
     },
     {
       "id": "216",
       "title": "Regresia V1: moduri, KPI, daily, XP",
-      "done": true,
-      "file": "PBI/Done/216-qa_expanded_v1.md",
+      "done": false,
+      "file": null,
       "evidence": "Docs/Evidence/216-v1-regression/report.json",
       "evidencePresent": true,
       "placeholder": false,
-      "verdict": "PASS",
+      "verdict": "FAIL",
       "detail": "29 rânduri: 27 PASS, 0 FAIL, 2 NOT_RUN"
     },
     {
       "id": "217",
       "title": "Trei moduri de control",
-      "done": true,
-      "file": "PBI/Done/217-three_modes.md",
+      "done": false,
+      "file": null,
       "evidence": "Docs/Evidence/217-three-modes/report.json",
       "evidencePresent": true,
       "placeholder": false,
-      "verdict": "PASS",
+      "verdict": "FAIL",
       "detail": "28/28 verificări"
     },
     {
       "id": "235",
       "title": "Gate de experiență și revenire",
-      "done": true,
-      "file": "PBI/Done/235-fun_experience_qa.md",
+      "done": false,
+      "file": null,
       "evidence": "Docs/Evidence/235-fun-qa/report.json",
       "evidencePresent": true,
       "placeholder": false,
-      "verdict": "PASS",
+      "verdict": "FAIL",
       "detail": "6 criterii: 4 PASS, 1 FAIL, 1 NOT_RUN; 16 sonde"
     }
   ],
@@ -198,18 +198,18 @@
     {
       "id": "dependencies",
       "title": "Toate dependențele V1 sunt în Done și au dovezi comise, fără placeholder",
-      "verdict": "PASS",
+      "verdict": "FAIL",
       "command": "citire PBI/Done + Docs/Evidence (fără execuție)",
       "evidence": "PBI/Done/, Docs/Evidence/161,154,152,108,039,076,141,216,217,235",
-      "result": "10/10 dependențe cu fișier în Done și dovezi fără placeholder"
+      "result": "0/10 dependențe cu fișier în Done și dovezi fără placeholder"
     },
     {
       "id": "preflight",
       "title": "Verificările statice obligatorii trec pe revizia curentă",
-      "verdict": "PASS",
+      "verdict": "FAIL",
       "command": "npm run typecheck / lint / format:check / check:architecture / check:parameter-catalog / assets:manifest -- --check",
       "evidence": "ieșirea comenzilor, exit code per pas",
-      "result": "6/6 pași cu exit 0"
+      "result": "5/6 pași cu exit 0"
     },
     {
       "id": "tests",
@@ -217,15 +217,15 @@
       "verdict": "PASS",
       "command": "npm test",
       "evidence": "ieșirea TAP a suitei complete",
-      "result": "2 898 teste, 2 898 trecute, 0 eșuate, 0 sărite"
+      "result": "3 861 teste, 3 847 trecute, 0 eșuate, 14 sărite"
     },
     {
       "id": "board",
       "title": "Boardul PBI este valid și 162 apare într-o singură coloană",
-      "verdict": "PASS",
+      "verdict": "FAIL",
       "command": "pwsh ./PBI/Validate-Board.ps1",
       "evidence": "ieșirea JSON a validatorului",
-      "result": "Valid true, Total 235, 162 în 1 coloană"
+      "result": "Valid true, Total 29, 162 în 0 coloană"
     },
     {
       "id": "pipeline-160",
@@ -238,7 +238,7 @@
     {
       "id": "gate-224",
       "title": "Gate-ul de performanță și soak 224 trece structural, fără să ascundă FPS-ul",
-      "verdict": "NOT_VALIDATED",
+      "verdict": "FAIL",
       "command": "npm run perf:gate -- --check",
       "evidence": "Docs/Evidence/224-performance-gate/report.json",
       "result": "17 rânduri: 16 PASS, 0 FAIL, 1 NOT_VALIDATED (fps-hardware); structural PASS, release NOT_VALIDATED"
@@ -270,7 +270,7 @@
     {
       "id": "delivery-160",
       "title": "Artefactul de livrare (build de producție + manifest) este reproductibil și servit static",
-      "verdict": "PASS",
+      "verdict": "FAIL",
       "command": "npm run build:report -- --check",
       "evidence": "Docs/Evidence/160-build-delivery/report.json",
       "result": "130 artefacte, 6 172 078 B (5.89 MiB), JS+WASM 6 125 279 B = 73.02 % din capacitate, gzip 1 769 518 B, arbore SHA-256 81e33b1d8c54a53b97087288dac3b7cf1f9f833f66eef07b108a23dc2042d3a9, 132 cereri HTTP, 130 payloaduri verificate"
@@ -281,7 +281,7 @@
       "verdict": "PASS",
       "command": "citire Docs/18 + Docs/manual + Docs/README.md + verificare de linkuri",
       "evidence": "Docs/18-validare-si-release.md, Docs/manual/, Docs/README.md",
-      "result": "11 fișiere, 43 linkuri locale, 0 rupte; index: 18 prezent, manual prezent"
+      "result": "10 fișiere, 54 linkuri locale, 0 rupte; index: 18 prezent, manual prezent"
     },
     {
       "id": "hardware-demo",
@@ -484,19 +484,19 @@
       "pass": true
     },
     "fullManifest": "Docs/Evidence/160-build-delivery/report.json",
-    "verifiedByChecklist": true
+    "verifiedByChecklist": false
   },
   "summary": {
     "criteria": 13,
-    "pass": 8,
-    "fail": 2,
-    "notValidated": 1,
+    "pass": 4,
+    "fail": 7,
+    "notValidated": 0,
     "notRun": 2,
     "release": "NOT_VALIDATED",
     "ready": false,
     "failed": true,
     "steps": 13,
-    "failedSteps": 0,
+    "failedSteps": 4,
     "openItems": 26,
     "note": "Release-ul V1 nu se declară gata: lista `open` conține exact ce este FAIL, NOT_VALIDATED sau NOT_RUN."
   }

@@ -84,13 +84,13 @@ Jocul complet este verificat vizual, funcțional și pe performanță, iar relea
 
 ## Dovezi de finalizare
 
-Rezultat implementare: De completat.
+Rezultat implementare: Gate-ul final a fost rulat pe buildul curent, dar **nu este închis**. `npm run release:checklist` a produs verdictul `NOT_VALIDATED`: 4 PASS, 7 FAIL, 0 NOT_VALIDATED, 2 NOT_RUN, 26 deschise. Sunt PASS typecheck, lint, format, architecture, parameter-catalog, suita de teste (3.861 teste, 3.847 pass, 0 fail, 14 skip), boardul curent (29 taskuri, 287 In Progress), pipeline-ul 160, compatibilitatea 154 și documentația. Sunt FAIL: `assets:manifest` (manifest învechit), `perf:gate` (16 PASS, 0 FAIL, 1 `NOT_VALIDATED` pentru `fps-hardware`), `qa:fun` (C3 FAIL, C5 `NOT_RUN`, playtest 0/5), `qa:ui` (22 capturi, 308 verificări, 300 trecute, 8 eșuate — 5 de contract: text de 11–11,52 px sub pragul de 12 px și valori de grafic clipped în KPI la 1280×720/1920×1080, plus suprafețe fleet/notifications în afara viewport-ului la zoom 200%), `build:report` (raport de livrare învechit) și boardul vechiului checklist (162 nu mai există pe board). `hardware-demo` este `NOT_RUN` (0 rulări pe hardware agreat; doar Node și Chromium headless pe SwiftShader pe această mașină), iar `human-playtest` este `NOT_RUN` (0/5 participanți, retenție 24 h/7 zile nemăsurată).
 
-Verificări executate și rezultat: De completat.
+Verificări executate și rezultat: `npm run release:checklist` — `NOT_VALIDATED`, 13 criterii, 4 PASS, 7 FAIL, 2 NOT_RUN, 26 deschise; artefactele au fost scrise în `Docs/Evidence/162-release-v1/checklist.json`, `checklist.md` și `artifact.json`. `npm test` în cadrul checklist-ului: 3.861 teste, 3.847 pass, 0 fail, 14 skip. `perf:gate`: 17 rânduri, 16 PASS, 0 FAIL, 1 `NOT_VALIDATED` (`fps-hardware`), structural PASS, release `NOT_VALIDATED`. `qa:fun`: 6 criterii, 4 PASS, 1 FAIL (C3), 1 `NOT_RUN` (C5), 16 sonde, 15 PASS, 1 FAIL, playtest 0/5. `qa:ui`: 8 findings, inclusiv text sub 12 px și text clipped în KPI, plus fleet/notifications în afara viewport-ului la zoom 200%. `qa:compat`: 9/9 combinații reale, 11/11 verificări deterministe, 11 combinații `NOT_RUN`. Build: 130 artefacte, 6.172.078 B, JS+WASM 6.125.279 B = 73,02% din capacitate, gzip 1.769.518 B, arbore SHA-256 `81e33b1d…d3a9`, 132 cereri HTTP, 130 payloaduri verificate.
 
-Fișiere și documente actualizate: De completat.
+Fișiere și documente actualizate: `Docs/Evidence/162-release-v1/checklist.json`, `checklist.md`, `artifact.json`; `Docs/31-stare-implementare-si-lacune.md`; `Docs/19-roadmap-si-decizii.md`; `Docs/30-calitate-vizuala-v4.md`; `PBI/AGENTS.md`; `PBI/In Progress/287-v4-final-qa-release.md`.
 
-Limitări sau follow-up: De completat.
+Limitări sau follow-up: **Blocaje explicite de release**: (1) playtest uman cu minimum cinci participanți pentru Academie, LEARNING, curse, provocări și Haos — 0/5, plus retenție 24 h/7 zile nemăsurată; (2) FPS/frame pe hardware real, pe aceeași revizie și ambele backenduri — `NOT_VALIDATED`, doar probe Node și Chromium headless pe SwiftShader. (3) Checklist-ul disponibil este cel V1 162, cu dependențe 001–258 retrase și FAIL-uri istorice; un checklist V4 trebuie construit pe cele 29 taskuri curente înainte de verdict. (4) Defectele reale de UI din 153 (text sub 12 px, text clipped în KPI, fleet/notifications în afara viewport-ului la zoom 200%) trebuie reparate într-un PBI care deține `src/ui`. (5) `assets:manifest` și `build:report` trebuie regenerate pe revizia candidatului. Nu se declară release-ul închis și nu se mută 287 în Done cât timp aceste criterii sunt deschise.
 
 ## Definition of Done
 
@@ -104,3 +104,4 @@ Verificare finală: `PBI/Validate-Board.ps1 -RequireDone '287'`.
 ## Istoric
 
 - 2026-11-26: Creat în To Do la resetarea boardului; înlocuiește munca rămasă din generația 001–258.
+- 2026-11-28: Rulat gate-ul final; `release:checklist` a ieșit `NOT_VALIDATED`. Taskul rămâne In Progress pe playtest uman 0/5, FPS hardware `NOT_VALIDATED`, checklist V4 inexistent și defecte UI reale.

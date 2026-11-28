@@ -618,6 +618,8 @@ Dovezile sunt în [Evidence/284-civil-autonomy](Evidence/284-civil-autonomy/READ
 
 **PBI:** [287](../PBI/README.md) · **Dependențe:** 259, 260, 261, 262, 263, 264, 265, 266, 267, 268, 269, 270, 271, 272, 273, 274, 275, 276, 277, 278, 279, 280, 281, 282, 283, 284, 285, 286.
 
+**Stare:** In Progress la 28 noiembrie 2026 — blocat pe criteriile explicite de release: playtest uman cu minimum 5 participanți (0/5) și FPS/frame pe hardware real pe aceeași revizie (`NOT_VALIDATED`). Checklist-ul rulat este cel V1 162 (`NOT_VALIDATED`, 4 PASS / 7 FAIL / 2 NOT_RUN) și nu înlocuiește un checklist V4; nu se declară release-ul închis.
+
 
 ## Legături istorice
 

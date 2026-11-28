@@ -1,24 +1,24 @@
 # Checklist-ul executat al release-ului V1 (PBI 162)
 
-Comandă: `npm run release:checklist` (13 verificări, 0 eșuate). Verdict agregat: **NOT_VALIDATED**.
+Comandă: `npm run release:checklist` (13 verificări, 4 eșuate). Verdict agregat: **NOT_VALIDATED**.
 
-Release-ul **nu** se declară gata: 2 criterii FAIL, 1 NOT_VALIDATED, 2 NOT_RUN. Lista deschisă de mai jos este exhaustivă și nu conține estimări.
+Release-ul **nu** se declară gata: 7 criterii FAIL, 0 NOT_VALIDATED, 2 NOT_RUN. Lista deschisă de mai jos este exhaustivă și nu conține estimări.
 
 ## Criterii
 
 | # | Criteriu | Verdict | Comandă | Rezultat real |
 | --- | --- | --- | --- | --- |
-| 1 | Toate dependențele V1 sunt în Done și au dovezi comise, fără placeholder | `PASS` | `citire PBI/Done + Docs/Evidence (fără execuție)` | 10/10 dependențe cu fișier în Done și dovezi fără placeholder |
-| 2 | Verificările statice obligatorii trec pe revizia curentă | `PASS` | `npm run typecheck / lint / format:check / check:architecture / check:parameter-catalog / assets:manifest -- --check` | 6/6 pași cu exit 0 |
-| 3 | Suita completă de teste trece fără eșecuri | `PASS` | `npm test` | 2 898 teste, 2 898 trecute, 0 eșuate, 0 sărite |
-| 4 | Boardul PBI este valid și 162 apare într-o singură coloană | `PASS` | `pwsh ./PBI/Validate-Board.ps1` | Valid true, Total 235, 162 în 1 coloană |
+| 1 | Toate dependențele V1 sunt în Done și au dovezi comise, fără placeholder | `FAIL` | `citire PBI/Done + Docs/Evidence (fără execuție)` | 0/10 dependențe cu fișier în Done și dovezi fără placeholder |
+| 2 | Verificările statice obligatorii trec pe revizia curentă | `FAIL` | `npm run typecheck / lint / format:check / check:architecture / check:parameter-catalog / assets:manifest -- --check` | 5/6 pași cu exit 0 |
+| 3 | Suita completă de teste trece fără eșecuri | `PASS` | `npm test` | 3 861 teste, 3 847 trecute, 0 eșuate, 14 sărite |
+| 4 | Boardul PBI este valid și 162 apare într-o singură coloană | `FAIL` | `pwsh ./PBI/Validate-Board.ps1` | Valid true, Total 29, 162 în 0 coloană |
 | 5 | Pipeline-ul CI 160 a rulat pe această revizie, cu livrare statică verificată | `PASS` | `npm run ci:verify` | banda verify: PASSED_WITH_PLAN_DEBT, 12 pași (0 eșuate), gate structural PASS, livrare STATIC_VERIFIED |
-| 6 | Gate-ul de performanță și soak 224 trece structural, fără să ascundă FPS-ul | `NOT_VALIDATED` | `npm run perf:gate -- --check` | 17 rânduri: 16 PASS, 0 FAIL, 1 NOT_VALIDATED (fps-hardware); structural PASS, release NOT_VALIDATED |
+| 6 | Gate-ul de performanță și soak 224 trece structural, fără să ascundă FPS-ul | `FAIL` | `npm run perf:gate -- --check` | 17 rânduri: 16 PASS, 0 FAIL, 1 NOT_VALIDATED (fps-hardware); structural PASS, release NOT_VALIDATED |
 | 7 | Gate-ul de experiență și revenire 235 are verdict executat pe toate criteriile | `FAIL` | `npm run qa:fun -- --check` | 6 criterii: 4 PASS, 1 FAIL (C3), 1 NOT_RUN (C5); 16 sonde: 15 PASS, 1 FAIL; playtest NOT_RUN 0/5 |
 | 8 | QA vizual și accesibilitate 153 nu are eșecuri de contract | `FAIL` | `npm run qa:ui -- --check` | 22 capturi, 308 verificări, 300 trecute, 8 eșuate (5 de contract), 8 findings |
 | 9 | Matricea de compatibilitate 154 acoperă WebGPU și WebGL 2 și declară ce nu a rulat | `PASS` | `npm run qa:compat -- --check` | 9/9 combinații reale, 11/11 verificări deterministe, 11 combinații declarate NOT_RUN |
-| 10 | Artefactul de livrare (build de producție + manifest) este reproductibil și servit static | `PASS` | `npm run build:report -- --check` | 130 artefacte, 6 172 078 B (5.89 MiB), JS+WASM 6 125 279 B = 73.02 % din capacitate, gzip 1 769 518 B, arbore SHA-256 81e33b1d8c54a53b97087288dac3b7cf1f9f833f66eef07b108a23dc2042d3a9, 132 cereri HTTP, 130 payloaduri verificate |
-| 11 | Documentația de release este coerentă, iar linkurile din fișierele atinse se rezolvă | `PASS` | `citire Docs/18 + Docs/manual + Docs/README.md + verificare de linkuri` | 11 fișiere, 43 linkuri locale, 0 rupte; index: 18 prezent, manual prezent |
+| 10 | Artefactul de livrare (build de producție + manifest) este reproductibil și servit static | `FAIL` | `npm run build:report -- --check` | 130 artefacte, 6 172 078 B (5.89 MiB), JS+WASM 6 125 279 B = 73.02 % din capacitate, gzip 1 769 518 B, arbore SHA-256 81e33b1d8c54a53b97087288dac3b7cf1f9f833f66eef07b108a23dc2042d3a9, 132 cereri HTTP, 130 payloaduri verificate |
+| 11 | Documentația de release este coerentă, iar linkurile din fișierele atinse se rezolvă | `PASS` | `citire Docs/18 + Docs/manual + Docs/README.md + verificare de linkuri` | 10 fișiere, 54 linkuri locale, 0 rupte; index: 18 prezent, manual prezent |
 | 12 | Demonstrație completă pe hardware-ul agreat (GPU real, OS/browser de referință) | `NOT_RUN` | `demonstrație manuală pe hardware agreat` | 0 rulări pe hardware agreat; pe această mașină au rulat doar probe Node și Chromium headless pe SwiftShader |
 | 13 | Playtest uman cu minimum cinci participanți și sesiune de revenire | `NOT_RUN` | `sesiune de playtest cu observator` | 0/5 participanți; retenție 24 h / 7 zile nemăsurată |
 
@@ -33,27 +33,27 @@ Release-ul **nu** se declară gata: 2 criterii FAIL, 1 NOT_VALIDATED, 2 NOT_RUN.
 | parameter-catalog | `npm run check:parameter-catalog` | 0 | `PASS` |
 | tests | `npm test` | 0 | `PASS` |
 | board | `pwsh -NoProfile -ExecutionPolicy Bypass -File PBI/Validate-Board.ps1` | 0 | `PASS` |
-| assets:manifest | `npm run assets:manifest -- --check` | 0 | `PASS` |
-| perf:gate | `npm run perf:gate -- --check` | 0 | `PASS` |
-| qa:fun | `npm run qa:fun -- --check` | 0 | `PASS` |
+| assets:manifest | `npm run assets:manifest -- --check` | 1 | `FAIL` |
+| perf:gate | `npm run perf:gate -- --check` | 1 | `FAIL` |
+| qa:fun | `npm run qa:fun -- --check` | 1 | `FAIL` |
 | qa:ui | `npm run qa:ui -- --check` | 0 | `PASS` |
 | qa:compat | `npm run qa:compat -- --check` | 0 | `PASS` |
-| build:report | `npm run build:report -- --check` | 0 | `PASS` |
+| build:report | `npm run build:report -- --check` | 1 | `FAIL` |
 
 ## Dependențe V1
 
 | PBI | Titlu | În Done | Dovezi | Verdict | Detaliu |
 | --- | --- | --- | --- | --- | --- |
-| 161 | Manual de utilizare și operare | da | `Docs/Evidence/161-release-docs/README.md` | `PASS` | dovadă de documentație (README/report) |
-| 154 | Matrice de compatibilitate WebGPU/WebGL 2 | da | `Docs/Evidence/154-compat-matrix/report.json` | `PASS` | 9 rânduri: 9 PASS, 0 FAIL, 0 NOT_RUN, 11 declarate NOT_RUN |
-| 152 | Sesiune integrală și progres | da | `Docs/Evidence/152-e2e-session/report.json` | `PASS` | 11 pași, 104 verificări, 0 eșuate |
-| 108 | Gate learning 24 de parametri | da | `Docs/Evidence/108-learning-gate24/report.json` | `PASS` | 7 scenarii, 48 trecute, 0 eșuate, 0 NOT_RUN |
-| 039 | Zone de trecere | da | `Docs/Evidence/039-crosswalk-zones/report.md` | `PASS` | dovadă de documentație (README/report) |
-| 076 | Selecție hartă | da | `Docs/Evidence/076-map-selection/report.json` | `PASS` | 43/43 verificări |
-| 141 | Replay de incidente | da | `Docs/Evidence/141-experiment-replay/report.json` | `PASS` | 74/74 verificări |
-| 216 | Regresia V1: moduri, KPI, daily, XP | da | `Docs/Evidence/216-v1-regression/report.json` | `PASS` | 29 rânduri: 27 PASS, 0 FAIL, 2 NOT_RUN |
-| 217 | Trei moduri de control | da | `Docs/Evidence/217-three-modes/report.json` | `PASS` | 28/28 verificări |
-| 235 | Gate de experiență și revenire | da | `Docs/Evidence/235-fun-qa/report.json` | `PASS` | 6 criterii: 4 PASS, 1 FAIL, 1 NOT_RUN; 16 sonde |
+| 161 | Manual de utilizare și operare | nu | `Docs/Evidence/161-release-docs/README.md` | `FAIL` | dovadă de documentație (README/report) |
+| 154 | Matrice de compatibilitate WebGPU/WebGL 2 | nu | `Docs/Evidence/154-compat-matrix/report.json` | `FAIL` | 9 rânduri: 9 PASS, 0 FAIL, 0 NOT_RUN, 11 declarate NOT_RUN |
+| 152 | Sesiune integrală și progres | nu | `Docs/Evidence/152-e2e-session/report.json` | `FAIL` | 11 pași, 104 verificări, 0 eșuate |
+| 108 | Gate learning 24 de parametri | nu | `Docs/Evidence/108-learning-gate24/report.json` | `FAIL` | 7 scenarii, 48 trecute, 0 eșuate, 0 NOT_RUN |
+| 039 | Zone de trecere | nu | `Docs/Evidence/039-crosswalk-zones/report.md` | `FAIL` | dovadă de documentație (README/report) |
+| 076 | Selecție hartă | nu | `Docs/Evidence/076-map-selection/report.json` | `FAIL` | 43/43 verificări |
+| 141 | Replay de incidente | nu | `Docs/Evidence/141-experiment-replay/report.json` | `FAIL` | 74/74 verificări |
+| 216 | Regresia V1: moduri, KPI, daily, XP | nu | `Docs/Evidence/216-v1-regression/report.json` | `FAIL` | 29 rânduri: 27 PASS, 0 FAIL, 2 NOT_RUN |
+| 217 | Trei moduri de control | nu | `Docs/Evidence/217-three-modes/report.json` | `FAIL` | 28/28 verificări |
+| 235 | Gate de experiență și revenire | nu | `Docs/Evidence/235-fun-qa/report.json` | `FAIL` | 6 criterii: 4 PASS, 1 FAIL, 1 NOT_RUN; 16 sonde |
 
 ## Artefactul de livrare
 
