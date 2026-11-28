@@ -108,4 +108,4 @@ Decizii de plan:
 - Un task Done trebuie să aibă comportament observabil în browser, nu doar module și teste izolate.
 - Compania cu costuri, profit, cash și evoluție este o propunere separată în [Companie: profit și evoluție](32-companie-profit-si-evolutie.md); nu se declară V1 până la confirmare.
 - Docs/21, Docs/31 și PBI/README se actualizează în același commit cu orice schimbare de scope.
-- Release-ul rămâne deschis cât timp [287](../PBI/To Do/287-v4-final-qa-release.md) are criterii neîndeplinite.
+- Release-ul rămâne deschis cât timp [287](../PBI/README.md) are criterii neîndeplinite.
