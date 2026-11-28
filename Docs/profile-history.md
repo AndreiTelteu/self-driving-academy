@@ -181,6 +181,14 @@ multi-versiune, previzualizare delta, cheie rezervată, motor incompatibil, rest
 60 de cadre plafonate) și 58 de verificări, inclusiv DOM-ul serializat. `npm test` include comparația
 cu transcriptul comis.
 
+## Istoricul live 274
+
+Dialogul `Profil` montează panoul 078 peste istoricul real 109. Lista arată versiunile imuabile în
+ordine bază→vârf, previzualizarea compară două instantanee, iar restaurarea cere butonul
+„Restaurează” și confirmarea „Confirmă restaurarea”. `src/main.ts` trimite intenția către 114/205/110;
+după o activare învățată, bariera 205 adoptă versiunea activă ca bază (`adoptBase`), astfel încât
+restaurarea unei versiuni vechi să nu fie confundată cu un no-op. Selectarea nu restaurează.
+
 ## Ce NU este
 
 - Nu este 109: nu creează, nu derivează și nu validează numeric o versiune sau un delta.

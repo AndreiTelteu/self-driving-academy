@@ -90,6 +90,15 @@ cu un pas și deschide segmentul următor. Un rezultat târziu din segmentul anu
 și nu poate produce o versiune. Modulul nu repară un rollback: `BARRIER_ROLLED_BACK` păstrează
 raportul real 205.
 
+## Importul din UI 274
+
+`src/app/live-profile-import.ts` (`274-live-profile-import-v1`) oferă previzualizarea strictă a unui
+fișier: schemă publicabilă, catalog 092, identitatea profilului/motorului, părintele 109 și poarta
+numerică 102. Previzualizarea nu scrie nimic. Dialogul `Profil` afișează modificările și activează
+„Confirmă importul” numai pentru un fișier valid; confirmarea cheamă `importProfile` din 114, care
+creează o versiune imuabilă și publică activarea. Un fișier invalid lasă profilul, istoricul și
+checksum-urile neschimbate.
+
 ## Ce nu este
 
 - Nu este 109: nu inventează versiuni, nu editează recorduri și nu ocolește validatorul 102.

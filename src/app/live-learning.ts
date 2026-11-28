@@ -695,6 +695,13 @@ export function createLiveLearningPipeline(services: LiveLearningServices): Live
       parameters: Object.freeze({ ...version.parameters }),
       appliedAtTick,
     });
+    // PBI 274: the learned version is the real active base of this generation. Without adopting it,
+    // a later restore of an older version compares against the stale base and is a false no-op.
+    try {
+      barrier.adoptBase(versionId);
+    } catch (error) {
+      lastError = error instanceof Error ? error.message : String(error);
+    }
     if (onActivated === undefined) return;
     try {
       onActivated({ versionId, profile: profileFromVersion(version, evidenceBySegment) });

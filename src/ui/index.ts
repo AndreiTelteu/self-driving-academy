@@ -162,6 +162,19 @@ export type {
 } from './live-economy-hud';
 export { createProfilePanel } from './profile-panel';
 export type { ProfilePanel, ProfilePanelOptions } from './profile-panel';
+export {
+  LIVE_LEARNING_PROFILE_VERSION,
+  createLiveLearningProfilePanel,
+} from './live-learning-profile';
+export type {
+  LiveLearningProfileAdapter,
+  LiveLearningProfileFrame,
+  LiveLearningProfileOptions,
+  LiveLearningProfilePanel,
+  LiveLearningProfileStats,
+  LiveProfileImportConfirmView,
+  LiveProfileImportPreviewView,
+} from './live-learning-profile';
 export { createLearningNotifications } from './learning-notifications';
 export type {
   LearningNotificationAnnouncer,

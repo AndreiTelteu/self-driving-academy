@@ -111,6 +111,14 @@ node --import ./scripts/register-typescript.mjs --test tests/learning/estimator-
 
 Raportul determinist este în [Evidence/273-live-learning](Evidence/273-live-learning/README.md).
 
+## Adoptarea bazei după publicare (274)
+
+O versiune învățată este activată de 110 în aceeași generație 205. Pentru ca o restaurare ulterioară
+să compare cu ținta reală, `applyVersion` apelează `barrier.adoptBase(versionId)` imediat după ce
+stilul a fost aplicat. Apelul nu schimbă `learningEpoch`, nu creează o versiune și nu deschide o
+barieră; el doar înlocuiește baza generației curente cu versiunea deja activă. Fără el, restaurarea
+bazei vechi ar fi raportată fals `ALREADY_ACTIVE`.
+
 Proba de browser deterministă `npm run learning:live:fixture` deschide în Chromium o pagină care
 rulează modulele reale 272/103/221/109/110/205 peste harta reală și un segment LEARNING cu o fereastră
 087 `ELIGIBLE` reală. Pagina scrie `browser-fixture.json`, `browser-fixture.md` și capturi, iar rezultatul

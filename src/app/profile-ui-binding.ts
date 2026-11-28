@@ -232,6 +232,9 @@ export interface ProfileUiBindingFrame {
   readonly selectedVersionId?: string | null;
   /** Host-pinned current version; defaults to the active target, then to the 109 tip. */
   readonly currentVersionId?: string | null;
+  /** Live session identity supplied by the host; the local scope is only the fallback. */
+  readonly sessionId?: string;
+  readonly worldEpoch?: number;
 }
 
 export interface ProfileUiConsistency {
@@ -869,8 +872,8 @@ export function readProfileUiBinding(
   sources: ProfileUiBindingSources,
   frame: ProfileUiBindingFrame,
 ): ProfileUiBinding {
-  const sessionId = PROFILE_UI_BINDING_LOCAL_CONTEXT.sessionId,
-    worldEpoch = PROFILE_UI_BINDING_LOCAL_CONTEXT.worldEpoch,
+  const sessionId = frame.sessionId ?? PROFILE_UI_BINDING_LOCAL_CONTEXT.sessionId,
+    worldEpoch = frame.worldEpoch ?? PROFILE_UI_BINDING_LOCAL_CONTEXT.worldEpoch,
     hasActivation = sources.activation !== undefined,
     active = activeTargetOf(sources),
     pipeline = pipelineSummaryOf(sources.pipeline),

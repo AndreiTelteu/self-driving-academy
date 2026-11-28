@@ -12,6 +12,7 @@ import {
   createLiveChallengeZones,
   createLivePersistence,
   createLiveLearningPipeline,
+  createLiveLearningFeedback,
   createLiveMissions,
   createLiveModeSegments,
   createLivePedestrianHazards,
@@ -24,6 +25,7 @@ import {
   createRendererRecovery,
   createSessionFlow,
   dailyCalendarInputOf,
+  importProfile,
   LIVE_DAILY_PROGRESS_VERSION,
   LIVE_LEARNING_VERSION,
   LIVE_PEDESTRIAN_HAZARDS_VERSION,
@@ -31,6 +33,9 @@ import {
   LIVE_PERSISTENCE_VERSION,
   LIVE_TELEMETRY_COMPOSITION_VERSION,
   LIVE_THREE_MODES_VERSION,
+  notificationCurrentJob,
+  previewProfileImport,
+  PROFILE_HISTORY_RESERVED_KEYS,
   readCityDashboardSnapshot,
   readKpiHistory,
   readKpiImpact,
@@ -38,6 +43,7 @@ import {
   readMinimapFrame,
   readMinimapGeometry,
   readMinimapIncidents,
+  readProfileUiBinding,
   resolveLocalDailyDay,
   restoreLiveCompany,
   restoreVersion,
@@ -54,6 +60,7 @@ import {
   type LiveDailyProgress,
   type LiveDailyReloadCheckpoint,
   type LiveEconomyComposition,
+  type LiveLearningFeedback,
   type LiveLearningPipeline,
   type LiveMissions,
   type LiveModeSegments,
@@ -63,6 +70,7 @@ import {
   type LiveSettings,
   type LiveSettingsStylePorts,
   type LiveTelemetryComposition,
+  type LearningEpochBarrier,
   type ProfileRestoreServices,
   type RecoveryRenderer,
   type SessionFlow,
@@ -113,7 +121,9 @@ import {
   createFleetSelectionPanel,
   createKpiHistoryPanel,
   createKpiImpactHud,
+  createLearningNotifications,
   createLiveEconomyHud,
+  createLiveLearningProfilePanel,
   createLiveMinimap,
   createLiveRideMarkerLayer,
   createLiveRidesPanel,
@@ -125,6 +135,8 @@ import {
   createTaxiHud,
   LIVE_PROGRESS_READ_VERSION,
   type GameShellFileResult,
+  type LiveLearningProfileFrame,
+  type LiveProfileImportPreviewView,
   type LiveProgressSnapshot,
   type LiveSettingsPanel,
   type LiveSettingsTab,
@@ -137,6 +149,7 @@ import {
 } from './fleet';
 import type { FleetHealth, LiveRides, ProfileActivation } from './fleet';
 import {
+  CANDIDATE_LEARNING_KEYS,
   createCandidateProfileStore,
   createLearningQueueRuntime,
   deriveLiveLearningPayload,
@@ -430,7 +443,14 @@ const learningModules: {
   queue: LearningQueueRuntime | undefined;
   pipeline: LiveLearningPipeline | undefined;
   activation: ProfileActivation | undefined;
-} = { queue: undefined, pipeline: undefined, activation: undefined };
+  feedback: LiveLearningFeedback | undefined;
+} = { queue: undefined, pipeline: undefined, activation: undefined, feedback: undefined };
+const learningNotifications = createLearningNotifications(app, {
+  current: () => {
+    const job = learningModules.feedback?.currentJob() ?? null;
+    return job === null ? null : notificationCurrentJob(job);
+  },
+});
 /**
  * PBI 279: the live settings composition. It is created on demand because the style editor needs the
  * real 205 barrier and 110 activation mounted by 273; it is discarded with that pipeline and rebuilt
@@ -636,6 +656,7 @@ const learningTickPort: GameTickPort = {
   version: LIVE_LEARNING_VERSION,
   step(context) {
     learningModules.pipeline?.step(context.tick);
+    publishLearningFeedback(context.tick);
   },
 };
 const controlTickPort: GameTickPort = {
@@ -1629,6 +1650,7 @@ let lastKpiPanelRefresh = -Infinity;
 let lastMissionPanelRefresh = -Infinity;
 let lastProgressPanelRefresh = -Infinity;
 let lastChallengePanelRefresh = -Infinity;
+let lastProfilePanelRefresh = -Infinity;
 let lastTutorialPanelRefresh = -Infinity;
 /**
  * PBI 270: panoul companiei citește exact read model-ul 269 și cheltuie cash-ul real prin
@@ -1770,12 +1792,39 @@ async function confirmGameImport(): Promise<GameShellFileResult> {
     ],
   };
 }
+/** PBI 274: the live learning/profile dialog; the shell owns its button and 070 surface. */
+const profileLearningPanel = createLiveLearningProfilePanel(app, {
+  read: readLiveProfileFrame,
+  catalog: parameterDefinitions,
+  reservedKeys: PROFILE_HISTORY_RESERVED_KEYS,
+  learningKeys: CANDIDATE_LEARNING_KEYS,
+  select: (versionId) => {
+    if (liveLearningStore.getVersion(versionId) === null) return false;
+    selectedProfileVersion = versionId;
+    return true;
+  },
+  restore: restoreLiveProfileVersion,
+  importPreview: previewLiveProfileImport,
+  importConfirm: confirmLiveProfileImport,
+  setSurface: (open) => {
+    if (open) shell.openPanel('profile');
+    else {
+      shell.closePanel();
+      refocusGame();
+    }
+  },
+});
+profileLearningPanel.getTrigger().hidden = true;
+function closeLiveProfilePanel(): void {
+  if (profileLearningPanel.isOpen()) profileLearningPanel.close();
+}
 /** Singura gazdă UI a shell-ului: start, pauză, reluare și panoul de integrare. */
 const shellHost = createGameShellHost({
   root: app,
   snapshot: () => shell.status(),
   onStart: () => startSession(),
   onPause: () => {
+    closeLiveProfilePanel();
     if (ridesPanel.isOpen()) ridesPanel.close();
     if (fleetPanel.isOpen()) fleetPanel.close();
     if (companyDashboard.isOpen()) companyDashboard.close();
@@ -1795,6 +1844,7 @@ const shellHost = createGameShellHost({
     void resetSessionWorld();
   },
   onOpenPanel: () => {
+    closeLiveProfilePanel();
     if (fleetPanel.isOpen()) fleetPanel.close();
     if (ridesPanel.isOpen()) ridesPanel.close();
     if (companyDashboard.isOpen()) companyDashboard.close();
@@ -1810,6 +1860,7 @@ const shellHost = createGameShellHost({
     if (application.getState().kind === 'PLAYING') view.getCanvas().focus();
   },
   onOpenFleet: () => {
+    closeLiveProfilePanel();
     // The shell owns a single panel surface: a live panel is not left underneath another one.
     if (ridesPanel.isOpen()) ridesPanel.close();
     if (companyDashboard.isOpen()) companyDashboard.close();
@@ -1823,6 +1874,7 @@ const shellHost = createGameShellHost({
     return true;
   },
   onOpenRides: () => {
+    closeLiveProfilePanel();
     if (fleetPanel.isOpen()) fleetPanel.close();
     if (companyDashboard.isOpen()) companyDashboard.close();
     if (missionPanel.isOpen()) missionPanel.close();
@@ -1837,6 +1889,7 @@ const shellHost = createGameShellHost({
     return true;
   },
   onOpenCompany: () => {
+    closeLiveProfilePanel();
     if (fleetPanel.isOpen()) fleetPanel.close();
     if (ridesPanel.isOpen()) ridesPanel.close();
     if (companyDashboard.isOpen()) companyDashboard.close();
@@ -1846,6 +1899,7 @@ const shellHost = createGameShellHost({
     return companyDashboard.open();
   },
   onOpenKpis: () => {
+    closeLiveProfilePanel();
     if (fleetPanel.isOpen()) fleetPanel.close();
     if (ridesPanel.isOpen()) ridesPanel.close();
     if (companyDashboard.isOpen()) companyDashboard.close();
@@ -1856,6 +1910,7 @@ const shellHost = createGameShellHost({
     return kpiHistoryPanel.open();
   },
   onOpenCity: () => {
+    closeLiveProfilePanel();
     if (fleetPanel.isOpen()) fleetPanel.close();
     if (ridesPanel.isOpen()) ridesPanel.close();
     if (companyDashboard.isOpen()) companyDashboard.close();
@@ -1866,6 +1921,7 @@ const shellHost = createGameShellHost({
     return cityDashboardPanel.open();
   },
   onOpenMissions: () => {
+    closeLiveProfilePanel();
     if (fleetPanel.isOpen()) fleetPanel.close();
     if (ridesPanel.isOpen()) ridesPanel.close();
     if (companyDashboard.isOpen()) companyDashboard.close();
@@ -1876,6 +1932,7 @@ const shellHost = createGameShellHost({
     return missionPanel.open();
   },
   onOpenProgress: () => {
+    closeLiveProfilePanel();
     if (fleetPanel.isOpen()) fleetPanel.close();
     if (ridesPanel.isOpen()) ridesPanel.close();
     if (companyDashboard.isOpen()) companyDashboard.close();
@@ -1886,6 +1943,7 @@ const shellHost = createGameShellHost({
     return progressPanel.open();
   },
   onOpenChallenges: () => {
+    closeLiveProfilePanel();
     if (fleetPanel.isOpen()) fleetPanel.close();
     if (ridesPanel.isOpen()) ridesPanel.close();
     if (companyDashboard.isOpen()) companyDashboard.close();
@@ -1894,6 +1952,17 @@ const shellHost = createGameShellHost({
     if (missionPanel.isOpen()) missionPanel.close();
     if (progressPanel.isOpen()) progressPanel.close();
     return challengePanel.open();
+  },
+  onOpenProfile: () => {
+    if (fleetPanel.isOpen()) fleetPanel.close();
+    if (ridesPanel.isOpen()) ridesPanel.close();
+    if (companyDashboard.isOpen()) companyDashboard.close();
+    if (kpiHistoryPanel.isOpen()) kpiHistoryPanel.close();
+    if (cityDashboardPanel.isOpen()) cityDashboardPanel.close();
+    if (missionPanel.isOpen()) missionPanel.close();
+    if (progressPanel.isOpen()) progressPanel.close();
+    if (challengePanel.isOpen()) challengePanel.close();
+    return profileLearningPanel.open();
   },
   onOpenSettings: () => openSettings('GAME'),
   onSaveGame: saveGameToFile,
@@ -2459,6 +2528,12 @@ const application = createApplicationLifecycle({
         lastChallengePanelRefresh = at;
         challengePanel.refresh();
       }
+      // PBI 274: the profile dialog reads 109/077/078/104 only while open, at 10 Hz.
+      if (profileLearningPanel.isOpen() && at - lastProfilePanelRefresh >= 100) {
+        lastProfilePanelRefresh = at;
+        profileLearningPanel.refresh();
+      }
+      learningNotifications.update(at);
       // PBI 275: the 117 tutorial is a separate HUD; it is hidden once completed and never asks the
       // learning pipeline for anything.
       const tutorialSnapshot = liveMissions.tutorialSnapshot();
@@ -2983,6 +3058,154 @@ function ensureLearningActivation(): ProfileActivation | undefined {
   learningModules.activation = activation;
   return activation;
 }
+/**
+ * PBI 274: the transient 079 notifications consume only new 273 results and applied 110 commands.
+ * The feedback adapter reconstructs the real 103 job from the same 272/093 read models; it never
+ * publishes or writes a profile.
+ */
+function publishLearningFeedback(atTick: number): void {
+  const feedback = learningModules.feedback;
+  if (feedback === undefined) return;
+  const poll = feedback.poll(atTick);
+  const now = performance.now();
+  for (const event of poll.notifications) learningNotifications.push(event, now);
+  learningNotifications.update(now);
+}
+let selectedProfileVersion: string | null = null;
+let pendingProfileImport: ReturnType<typeof previewProfileImport> | null = null;
+function liveProfileRestoreServices(pipeline: LiveLearningPipeline): ProfileRestoreServices {
+  const barrier = pipeline.epochBarrier(),
+    generation = barrier.current(),
+    head = pipeline.head(),
+    // 273 keeps the immutable head in its own read model and does not rotate the 205 generation on
+    // every learned activation. The facade reports that real head without inventing a generation:
+    // restore/import still go through the same barrier, epoch and activation.
+    currentBarrier: LearningEpochBarrier =
+      generation.baseVersionId === head
+        ? barrier
+        : Object.freeze({
+            ...barrier,
+            current: () => Object.freeze({ ...generation, baseVersionId: head }),
+          });
+  return {
+    playerId: 'v3-player',
+    profileId: pipeline.profileId,
+    engineVersion: liveLearningEngineVersion,
+    store: liveLearningStore,
+    barrier: currentBarrier,
+    activation: pipeline.activationOwner(),
+    tick: liveMissionTick,
+    now: () => new Date().toISOString(),
+  };
+}
+function restoreLiveProfileVersion(versionId: string): {
+  readonly accepted: boolean;
+  readonly reason: string | null;
+} {
+  const pipeline = learningModules.pipeline;
+  if (pipeline === undefined) return { accepted: false, reason: 'PIPELINE_NOT_READY' };
+  try {
+    const result = restoreVersion(liveProfileRestoreServices(pipeline), {
+      profileId: pipeline.profileId,
+      versionId,
+      tick: liveMissionTick(),
+    });
+    if (result.status === 'REJECTED') return { accepted: false, reason: result.reason };
+    selectedProfileVersion = versionId;
+    return { accepted: true, reason: result.status === 'PENDING' ? 'PENDING' : null };
+  } catch (error) {
+    return {
+      accepted: false,
+      reason: error instanceof Error ? error.message : 'RESTORE_FAILED',
+    };
+  }
+}
+function previewLiveProfileImport(
+  fileName: string,
+  text: string,
+): LiveProfileImportPreviewView | null {
+  const pipeline = learningModules.pipeline;
+  if (pipeline === undefined)
+    return {
+      status: 'REJECTED',
+      fileName,
+      message: 'Profilul live nu este încă disponibil.',
+      changes: [],
+      totalChanges: 0,
+    };
+  const preview = previewProfileImport(
+    {
+      store: liveLearningStore,
+      profileId: pipeline.profileId,
+      engineVersion: liveLearningEngineVersion,
+    },
+    { fileName, text },
+  );
+  pendingProfileImport = preview.status === 'VALID' ? preview : null;
+  return {
+    status: preview.status,
+    fileName: preview.fileName,
+    message:
+      preview.detail ??
+      (preview.status === 'VALID'
+        ? 'Fișierul este valid; nimic nu a fost scris.'
+        : 'Fișierul nu este valid.'),
+    changes: preview.changes.map(
+      (change) => `${change.label}: ${change.previous} → ${change.next} ${change.unit}`,
+    ),
+    totalChanges: preview.changes.length,
+  };
+}
+function confirmLiveProfileImport(): {
+  readonly status: 'PENDING' | 'COMMITTED' | 'REJECTED' | 'ALREADY_ACTIVE';
+  readonly message: string;
+} {
+  const pipeline = learningModules.pipeline;
+  const preview = pendingProfileImport;
+  pendingProfileImport = null;
+  if (pipeline === undefined || preview === null)
+    return { status: 'REJECTED', message: 'Niciun import valid nu așteaptă confirmarea.' };
+  const result = importProfile(liveProfileRestoreServices(pipeline), {
+    importedProfile: preview.importedProfile,
+    tick: liveMissionTick(),
+  });
+  if (result.status === 'REJECTED')
+    return { status: 'REJECTED', message: `Import refuzat: ${result.reason}.` };
+  return {
+    status: result.status,
+    message:
+      result.status === 'PENDING'
+        ? `Import validat pentru ${preview.versionId}; versiunea se aplică la limita tick-ului.`
+        : `Import ${result.status.toLowerCase()} pentru ${preview.versionId} (${result.versionsAdded} versiuni adăugate).`,
+  };
+}
+/**
+ * PBI 274: one frame for the live profile dialog. It reads the real 109 store through the 113
+ * binding, which also verifies the 077/078 projections against the immutable record.
+ */
+function readLiveProfileFrame(): LiveLearningProfileFrame | null {
+  const pipeline = learningModules.pipeline;
+  if (pipeline === undefined) return null;
+  const status = shell.status();
+  const explanation = learningModules.feedback?.explanation() ?? null;
+  const binding = readProfileUiBinding(
+    {
+      store: liveLearningStore,
+      activation: pipeline.activationOwner(),
+      explanation,
+    },
+    {
+      tick: liveMissionTick(),
+      profileId: pipeline.profileId,
+      currentVersionId: pipeline.head(),
+      selectedVersionId: selectedProfileVersion,
+      sessionId: status.sessionId,
+      worldEpoch: status.worldEpoch,
+    },
+  );
+  if (binding.panel === null || binding.history === null) return null;
+  return { panel: binding.panel, history: binding.history, explanation };
+}
 function mountLiveLearning(): void {
   const model = composition;
   if (model === undefined) return;
@@ -3069,9 +3292,23 @@ function mountLiveLearning(): void {
     },
   });
   learningModules.pipeline = pipeline;
+  learningModules.feedback?.dispose();
+  learningModules.feedback = createLiveLearningFeedback({
+    pipeline,
+    store: liveLearningStore,
+    telemetry,
+    playerId: 'v3-player',
+    sessionId: status.sessionId,
+    worldEpoch: status.worldEpoch,
+    tick: () =>
+      settingsTickAuthority ?? composition?.composition.frame.tick ?? shell.status().world.tick,
+  });
 }
 function disposeLiveLearning(): void {
   disposeLiveSettings();
+  const feedback = learningModules.feedback;
+  learningModules.feedback = undefined;
+  feedback?.dispose();
   const pipeline = learningModules.pipeline;
   learningModules.pipeline = undefined;
   if (pipeline !== undefined) pipeline.dispose();
@@ -3975,6 +4212,8 @@ const dispose = (): void => {
     missionPanel.dispose();
     progressPanel.dispose();
     challengePanel.dispose();
+    profileLearningPanel.dispose();
+    learningNotifications.dispose();
     tutorialPanel.dispose();
     missionTutorialStyle.remove();
     tutorialHost.remove();

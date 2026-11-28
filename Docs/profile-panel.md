@@ -173,6 +173,14 @@ zero/incertitudine/neobservat, delta, cheie R cu valoare numerică, cadru identi
 plafonate, cadru respins) și 51 de verificări, inclusiv DOM-ul serializat pentru scenariile principale.
 `npm test` include comparația cu transcriptul comis.
 
+## Panoul live 274
+
+`src/ui/live-learning-profile.ts` montează panoul 077 într-un dialog `Profil` cu istoricul 078,
+explicația 104 și importul validat. `main.ts` citește aceeași versiune imuabilă 109 prin legarea 113;
+dialogul nu are un al doilea store și nu inventează valori. Rândurile rămân 80, `null` este
+`Neobservat`, zero real rămâne `0`, iar cheile R rămân `RESERVED`. Citirile au loc numai cât timp
+dialogul este deschis; scrierile sunt plafonate la 10 Hz.
+
 ## Ce NU este
 
 - Nu este 109: nu creează, nu derivează și nu validează numeric o versiune sau un delta.

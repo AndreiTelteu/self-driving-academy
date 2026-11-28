@@ -60,6 +60,25 @@ test('205 the barrier exposes the closed contract and the monotone starting gene
   }
 });
 
+test('205 adoptBase updates the generation base without an epoch change or barrier', () => {
+  const world = createEpochWorld();
+  try {
+    const before = world.barrier.current();
+    const adopted = world.barrier.adoptBase(world.targetVersionId);
+    assert.equal(adopted.baseVersionId, world.targetVersionId);
+    assert.equal(adopted.learningEpoch, before.learningEpoch);
+    assert.equal(adopted.segmentId, before.segmentId);
+    assert.equal(world.barrier.current().baseVersionId, world.targetVersionId);
+    assert.equal(world.barrier.barriers().length, 0);
+    assert.equal(world.barrier.stats().changes, 0);
+    const restore = change(world, 'RESTORE', PIPELINE_BASE_VERSION);
+    assert.equal(restore.status, 'PENDING');
+    assert.equal(restore.barrier?.fromBaseVersionId, world.targetVersionId);
+  } finally {
+    world.dispose();
+  }
+});
+
 test('205 restore with a queued learning job invalidates it and rejects the late result', async () => {
   const world = createEpochWorld();
   try {

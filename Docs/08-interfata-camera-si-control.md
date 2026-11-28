@@ -118,6 +118,19 @@ Pauza 070 nu inventează tick-uri, iar reload-ul pornește fără segmente orfan
 [Evidence/271-live-three-modes](Evidence/271-live-three-modes/README.md).
 
 
+## Interfața de learning și profil live (PBI 274)
+
+`src/ui/live-learning-profile.ts` montează un singur dialog nativ `Profil`: panoul 077 cu cele 80 de
+chei, explicația 104, istoricul imuabil 078 și importul validat. `src/app/live-learning-feedback.ts`
+leagă rezultatele reale 273 de notificările 079 și de explicația 104; un candidat compus rămâne
+`RESULT`/„nepublicat” până când o comandă 110 `LEARNED` este aplicată, iar `PUBLISHED` este singurul
+mesaj care spune „Profil publicat”. `src/app/live-profile-import.ts` validează fișierul prin
+schemă/092/102 fără să scrie; confirmarea apelează 114, deci un import invalid lasă profilul
+neschimbat. Dialogul citește numai cât timp este deschis, scrie la 10 Hz, ține Tab în interior,
+închide cu Escape prin suprafața 070 și nu instalează listeneri globali. Restaurarea cere cele două
+clicuri ale panoului 078. Dovezile sunt în
+[Evidence/274-live-learning-profile](Evidence/274-live-learning-profile/README.md).
+
 ## Setarile live (PBI 279)
 
 Butonul �Setari� din ecranul de start, meniul de pauza ?i bara shell-ului deschide o singura suprafa?a

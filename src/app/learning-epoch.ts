@@ -322,6 +322,12 @@ export interface LearningEpochBarrier {
   requestChange(input: unknown): LearningEpochRequestResult;
   /** Resolves the pending change if the fixed tick reached its boundary. */
   resolve(): LearningEpochResolveResult;
+  /**
+   * Adopts an immutable version as the current generation base without changing the learning epoch.
+   * Used after a learned composition has already been activated by 110 in the same generation; a
+   * later restore/import then compares against the real active version instead of the old base.
+   */
+  adoptBase(versionId: string): LearningGeneration;
   /** Captures a submitted 103 job so a profile change can cancel it. */
   trackJob(value: unknown): LearningEpochJobTracking;
   /** Generation gate for a job or a result; anything from another generation is ignored. */
@@ -1094,6 +1100,22 @@ export function createLearningEpochBarrier(services: LearningEpochServices): Lea
     });
   }
 
+  function adoptBase(value: string): LearningGeneration {
+    requireContract(!disposed, 'The learning epoch barrier is disposed');
+    requireContract(pendingState === null, 'Cannot adopt a base while a barrier is pending');
+    const versionId = boundedId(value, 'versionId'),
+      version = store.getVersion(versionId);
+    requireContract(version !== null, `Unknown adopted base version: ${versionId}`);
+    requireContract(version.profileId === profileId, 'The adopted base belongs to another profile');
+    requireContract(
+      version.engineVersion === engineVersion,
+      'The adopted base targets another engine',
+    );
+    if (currentGeneration.baseVersionId !== versionId)
+      currentGeneration = { ...currentGeneration, baseVersionId: versionId };
+    return snapshot(currentGeneration);
+  }
+
   function trackJob(value: unknown): LearningEpochJobTracking {
     let identity: Identity;
     try {
@@ -1224,6 +1246,7 @@ export function createLearningEpochBarrier(services: LearningEpochServices): Lea
       pendingState === null ? null : barrierRecord(pendingState),
     requestChange,
     resolve,
+    adoptBase,
     trackJob,
     isCurrent,
     stats: (): LearningEpochStats =>

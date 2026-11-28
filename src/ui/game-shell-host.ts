@@ -63,6 +63,8 @@ export interface GameShellHostOptions {
   readonly onOpenProgress?: () => boolean;
   /** PBI 277: deschide panoul provocărilor live; opțional, montat numai când există. */
   readonly onOpenChallenges?: () => boolean;
+  /** PBI 274: deschide profilul învățat, istoricul și importul; opțional. */
+  readonly onOpenProfile?: () => boolean;
   /** PBI 278: „Salvează jocul în fișier”; absența portului nu montează acțiunea. */
   readonly onSaveGame?: () => GameShellFileResult | Promise<GameShellFileResult>;
   /** PBI 278: un fișier citit este validat și rezumat; înlocuirea cere confirmarea separată. */
@@ -310,6 +312,14 @@ export function createGameShellHost(options: GameShellHostOptions): GameShellHos
     challengesButton.setAttribute('data-shell-action', 'challenges');
     challengesButton.setAttribute('aria-haspopup', 'dialog');
   }
+  const profileButton = options.onOpenProfile === undefined ? null : doc.createElement('button');
+  if (profileButton !== null) {
+    profileButton.type = 'button';
+    profileButton.textContent = 'Profil';
+    profileButton.title = 'Profilul învățat, istoricul și importul';
+    profileButton.setAttribute('data-shell-action', 'profile');
+    profileButton.setAttribute('aria-haspopup', 'dialog');
+  }
   const settingsButton = options.onOpenSettings === undefined ? null : doc.createElement('button');
   if (settingsButton !== null) {
     settingsButton.type = 'button';
@@ -345,6 +355,7 @@ export function createGameShellHost(options: GameShellHostOptions): GameShellHos
   if (missionsButton !== null) bar.append(missionsButton);
   if (progressButton !== null) bar.append(progressButton);
   if (challengesButton !== null) bar.append(challengesButton);
+  if (profileButton !== null) bar.append(profileButton);
   if (settingsButton !== null) bar.append(settingsButton);
   if (saveButton !== null) bar.append(saveButton);
   if (loadButton !== null) bar.append(loadButton);
@@ -484,6 +495,7 @@ export function createGameShellHost(options: GameShellHostOptions): GameShellHos
     (missionsButton === null ? 0 : 1) +
     (progressButton === null ? 0 : 1) +
     (challengesButton === null ? 0 : 1) +
+    (profileButton === null ? 0 : 1) +
     (settingsButton === null ? 0 : 1) +
     (saveButton === null ? 0 : 1) +
     (loadButton === null ? 0 : 1) +
@@ -570,6 +582,9 @@ export function createGameShellHost(options: GameShellHostOptions): GameShellHos
         panelOpen || (kind !== 'READY' && kind !== 'PLAYING' && kind !== 'PAUSED');
     if (challengesButton !== null)
       challengesButton.hidden =
+        panelOpen || (kind !== 'READY' && kind !== 'PLAYING' && kind !== 'PAUSED');
+    if (profileButton !== null)
+      profileButton.hidden =
         panelOpen || (kind !== 'READY' && kind !== 'PLAYING' && kind !== 'PAUSED');
     if (settingsButton !== null)
       settingsButton.hidden =
@@ -720,6 +735,10 @@ export function createGameShellHost(options: GameShellHostOptions): GameShellHos
   const onChallenges = (): void => {
     if (panelOpen) return;
     options.onOpenChallenges?.();
+  };
+  const onProfile = (): void => {
+    if (panelOpen) return;
+    options.onOpenProfile?.();
   };
   const onSettings = (): void => {
     if (panelOpen || saveOpen) return;
@@ -943,6 +962,7 @@ export function createGameShellHost(options: GameShellHostOptions): GameShellHos
   missionsButton?.addEventListener('click', onMissions);
   progressButton?.addEventListener('click', onProgress);
   challengesButton?.addEventListener('click', onChallenges);
+  profileButton?.addEventListener('click', onProfile);
   settingsButton?.addEventListener('click', onSettings);
   saveButton?.addEventListener('click', onSave);
   loadButton?.addEventListener('click', onLoad);
@@ -1016,6 +1036,7 @@ export function createGameShellHost(options: GameShellHostOptions): GameShellHos
       missionsButton?.removeEventListener('click', onMissions);
       progressButton?.removeEventListener('click', onProgress);
       challengesButton?.removeEventListener('click', onChallenges);
+      profileButton?.removeEventListener('click', onProfile);
       settingsButton?.removeEventListener('click', onSettings);
       saveButton?.removeEventListener('click', onSave);
       loadButton?.removeEventListener('click', onLoad);
