@@ -193,13 +193,24 @@ function laneAt(route: AutoRoute, distanceM: number): RouteLane {
   return route.lanes[index]!;
 }
 
-export function createVehicleAutoDrive(options: VehicleAutoDriveOptions): VehicleAutoDrive {
-  requireContract(options !== null && typeof options === 'object', 'Auto-drive options required');
+export interface AutoDriveOrigin {
+  readonly laneId: string;
+  readonly longitudinalM: number;
+}
+
+/**
+ * The single lane-projection rule used by both the driver and the host's preflight. A start that
+ * cannot be projected onto a TAXI lane is a refusal, not a driver construction: the host checks
+ * this before queuing an AUTO boundary, so an off-road M press never prepares one.
+ */
+export function findAutoDriveOrigin(options: {
+  readonly graph: LaneGraph;
+  readonly map: RoadMap;
+  readonly start: AutoDriveStart;
+}): AutoDriveOrigin | null {
+  requireContract(options !== null && typeof options === 'object', 'Auto-drive origin options');
   requireContract(options.graph !== undefined, 'Auto-drive requires the lane graph');
-  requireContract(options.planner !== undefined, 'Auto-drive requires the route planner');
   const map: RoadMap = parseRoadMap(options.map);
-  const seed = deriveVehicleSeed(options.seed ?? 257, options.vehicleId);
-  const mechanics = vehicleClass(options.classId);
   const lanes = map.lanes
     .filter((lane) => lane.access.includes('TAXI'))
     .map((lane) => lane.id)
@@ -236,7 +247,29 @@ export function createVehicleAutoDrive(options: VehicleAutoDriveOptions): Vehicl
       bestLateral = projection.distanceM;
     }
   }
-  requireContract(origin !== null, 'Auto-drive start is not on a TAXI lane');
+  return origin === null ? null : Object.freeze({ laneId: origin, longitudinalM: originDistanceM });
+}
+
+export function createVehicleAutoDrive(options: VehicleAutoDriveOptions): VehicleAutoDrive {
+  requireContract(options !== null && typeof options === 'object', 'Auto-drive options required');
+  requireContract(options.graph !== undefined, 'Auto-drive requires the lane graph');
+  requireContract(options.planner !== undefined, 'Auto-drive requires the route planner');
+  const map: RoadMap = parseRoadMap(options.map);
+  const seed = deriveVehicleSeed(options.seed ?? 257, options.vehicleId);
+  const mechanics = vehicleClass(options.classId);
+  const lanes = map.lanes
+    .filter((lane) => lane.access.includes('TAXI'))
+    .map((lane) => lane.id)
+    .sort();
+  requireContract(lanes.length > 0, 'Auto-drive requires TAXI lanes');
+  const found = findAutoDriveOrigin({
+    graph: options.graph,
+    map: options.map,
+    start: options.start,
+  });
+  requireContract(found !== null, 'Auto-drive start is not on a TAXI lane');
+  const origin = found.laneId,
+    originDistanceM = found.longitudinalM;
 
   let route: AutoRoute | null = null,
     distanceM = 0,

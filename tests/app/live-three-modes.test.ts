@@ -27,8 +27,18 @@ interface Fixture {
   readonly segments: LiveModeSegments;
 }
 
-function fixture(learningEligible = true): Fixture {
+function fixture(learningEligible = true, offRoad = false): Fixture {
   const world = createCompositionWorld();
+  const vehicles = offRoad
+    ? world.vehicles.map((vehicle) =>
+        vehicle.vehicleId === 'taxi-01'
+          ? {
+              ...vehicle,
+              positionM: { ...vehicle.positionM, x: 5000, z: 5000 },
+            }
+          : vehicle,
+      )
+    : world.vehicles;
   const ambient = createAmbientTraffic({
     map: world.map,
     graph: world.graph,
@@ -65,7 +75,7 @@ function fixture(learningEligible = true): Fixture {
     start: world.spawn,
     control: createDefaultSettings('271-test').input.control,
     context: CONTEXT,
-    vehicles: world.vehicles,
+    vehicles,
     traffic: ambient.traffic,
     map: world.map,
     graph: world.graph,
@@ -238,6 +248,30 @@ function runMatrix(vehicleId: string, exactAll: boolean): readonly TransitionRec
     close(f);
   }
 }
+
+test('271: AUTO off the carriageway is refused, not a fatal composition fault', () => {
+  const f = fixture(true, true);
+  try {
+    f.model.step({ tick: 1 });
+    f.model.selectVehicle('taxi-01');
+    assert.equal(f.model.requestModeAction('M'), true);
+    f.model.step({ tick: 2 });
+    assert.equal(vehicleOf(f, 'taxi-01').controlMode, 'MANUAL');
+
+    // Refused before a 069 boundary is prepared, so the car stays MANUAL and the game keeps
+    // playing instead of reaching the fatal ERROR screen.
+    assert.equal(f.model.requestModeAction('M'), false);
+    assert.doesNotThrow(() => f.model.step({ tick: 3 }));
+    assert.equal(vehicleOf(f, 'taxi-01').controlMode, 'MANUAL');
+    assert.equal(f.model.playerVehicleId(), 'taxi-01');
+    const refusal = f.model.frame.events.find((event) =>
+      event.detail.startsWith('AUTO_UNAVAILABLE'),
+    );
+    assert.match(refusal?.detail ?? '', /Auto-drive start is not on a TAXI lane/);
+  } finally {
+    close(f);
+  }
+});
 
 test('271: all six taxi transitions open/close one 069 segment at the accepted tick', () => {
   const records = runMatrix('taxi-01', true);

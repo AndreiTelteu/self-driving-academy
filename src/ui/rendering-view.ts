@@ -133,6 +133,22 @@ export function createRenderingView(root: HTMLDivElement) {
   const eligibilityText = gameHud.querySelector<HTMLElement>('.game-hud__eligibility');
   modeButton?.addEventListener('click', modeClick);
   learningButton?.addEventListener('click', learningClick);
+  // Transient refusal text. It reuses the existing (always hidden) enter-vehicle hint pill, so
+  // the HUD layout and the 153 contract stay unchanged while the message is visible.
+  const hint = gameHud.querySelector<HTMLElement>('.game-hud__hint');
+  const hintHtml = hint?.innerHTML ?? '';
+  let playNotice: string | null = null;
+  let playNoticeUpdates = 0;
+  const showPlayNotice = (message: string): void => {
+    playNotice = message;
+    // The HUD is refreshed every six 60 Hz ticks (~100 ms), so 45 updates is about 4.5 s.
+    playNoticeUpdates = 45;
+    if (hint) {
+      hint.textContent = message;
+      hint.hidden = false;
+      hint.dataset.notice = 'true';
+    }
+  };
 
   // 251: butoanele din ecranul de start și meniul de pauză
   const startSettingsButton = startScreen.querySelector('[data-action="settings"]');
@@ -245,7 +261,20 @@ export function createRenderingView(root: HTMLDivElement) {
               : 'Învățare neeligibilă';
         if (eligibilityText.textContent !== eligibility) eligibilityText.textContent = eligibility;
       }
+      if (playNotice !== null) {
+        playNoticeUpdates -= 1;
+        if (playNoticeUpdates <= 0) {
+          playNotice = null;
+          if (hint) {
+            hint.innerHTML = hintHtml;
+            hint.hidden = true;
+            delete hint.dataset.notice;
+          }
+        }
+      }
     },
+    /** Transient refusal for a mode action that the live world cannot accept (e.g. off-road AUTO). */
+    showPlayNotice,
     show(state: RenderingState | ApplicationState): void {
       section.dataset.state = state.kind;
       section.setAttribute('aria-busy', String(state.kind === 'LOADING'));

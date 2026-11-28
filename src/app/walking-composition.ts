@@ -69,7 +69,11 @@ import {
   vehicleBodiesOverlap,
   type VehicleCollisionWorld,
 } from './vehicle-collision';
-import { createVehicleAutoDrive, type VehicleAutoDrive } from './vehicle-auto-drive';
+import {
+  createVehicleAutoDrive,
+  findAutoDriveOrigin,
+  type VehicleAutoDrive,
+} from './vehicle-auto-drive';
 import type { CivilActorSnapshot, CivilTraffic, CivilTrafficVehicleObservation } from '../fleet';
 import type { ContractContext } from '../sessions';
 import type { ControlPreferences } from '../settings';
@@ -1163,6 +1167,25 @@ export function createV3Composition(options: CompositionOptions): V3Composition 
     const vehicle = controlledVehicle();
     return vehicle === null || vehicle.controlMode === 'AUTO' ? null : vehicle;
   };
+  /** AUTO needs a TAXI lane under the car; refuses before a 069 boundary is prepared. */
+  const canStartAutoDrive = (vehicle: CompositionVehicle): boolean => {
+    if (options.map === undefined || options.graph === undefined) return false;
+    try {
+      return (
+        findAutoDriveOrigin({
+          graph: options.graph,
+          map: options.map,
+          start: {
+            x: vehicle.positionM.x,
+            z: vehicle.positionM.z,
+            yawRad: vehicle.yawRad,
+          },
+        }) !== null
+      );
+    } catch {
+      return false;
+    }
+  };
   const applyVehicleModeTo = (
     vehicle: CompositionVehicle,
     mode: ControlMode,
@@ -1197,21 +1220,32 @@ export function createV3Composition(options: CompositionOptions): V3Composition 
       if (planner === null || options.map === undefined || options.graph === undefined) return null;
       let drive = autoDrives.get(vehicle.vehicleId);
       if (drive === undefined) {
-        drive = createVehicleAutoDrive({
-          graph: options.graph,
-          planner,
-          map: options.map,
-          vehicleId: vehicle.vehicleId,
-          classId: vehicle.classId,
-          start: {
-            x: vehicle.positionM.x,
-            z: vehicle.positionM.z,
-            yawRad: vehicle.yawRad,
-          },
-          // PBI 271: resuming AUTO from the current physical state, not from a standstill.
-          initialSpeedMps: Math.abs(vehicle.speedMps),
-          seed: 257,
-        });
+        try {
+          drive = createVehicleAutoDrive({
+            graph: options.graph,
+            planner,
+            map: options.map,
+            vehicleId: vehicle.vehicleId,
+            classId: vehicle.classId,
+            start: {
+              x: vehicle.positionM.x,
+              z: vehicle.positionM.z,
+              yawRad: vehicle.yawRad,
+            },
+            // PBI 271: resuming AUTO from the current physical state, not from a standstill.
+            initialSpeedMps: Math.abs(vehicle.speedMps),
+            seed: 257,
+          });
+        } catch (error: unknown) {
+          // Off the carriageway there is no TAXI lane to start from. That is a refusal, not a
+          // fatal composition fault: keep the car in MANUAL and report the reason to the host.
+          emit(
+            'MODE_REFUSED',
+            `AUTO_UNAVAILABLE: ${error instanceof Error ? error.message : String(error)}`,
+            tick,
+          );
+          return null;
+        }
         autoDrives.set(vehicle.vehicleId, drive);
       }
       autoResumeCoast.add(vehicle.vehicleId);
@@ -2071,6 +2105,10 @@ export function createV3Composition(options: CompositionOptions): V3Composition 
       emit('MODE_REFUSED', `ALREADY_${from}`, tick);
       return false;
     }
+    if (to === 'AUTO' && !canStartAutoDrive(target)) {
+      emit('MODE_REFUSED', 'AUTO_UNAVAILABLE: Auto-drive start is not on a TAXI lane', tick);
+      return false;
+    }
     modeAttempts += 1;
     pendingMode = Object.freeze({ vehicleId: target.vehicleId, mode: to });
     pendingEntry = null;
@@ -2171,6 +2209,14 @@ export function createV3Composition(options: CompositionOptions): V3Composition 
     }
     if (vehicle.controlMode === 'AUTO') {
       emit('RELEASE_REFUSED', `ALREADY_AUTO: ${vehicle.vehicleId}`, atTick);
+      return false;
+    }
+    if (!canStartAutoDrive(vehicle)) {
+      emit(
+        'RELEASE_REFUSED',
+        `AUTO_UNAVAILABLE: ${vehicle.vehicleId} is not on a TAXI lane`,
+        atTick,
+      );
       return false;
     }
     if (!releaseVehicleToAuto(vehicle, atTick)) {

@@ -886,6 +886,8 @@ export {
   VEHICLE_AUTO_DRIVE_POLICY,
   VEHICLE_AUTO_DRIVE_VERSION,
   createVehicleAutoDrive,
+  findAutoDriveOrigin,
+  type AutoDriveOrigin,
   type AutoDrivePose,
   type AutoDriveReport,
   type AutoDriveStart,

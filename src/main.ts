@@ -2012,6 +2012,9 @@ const focusBinding = bindPauseFocusInput({
   },
 });
 
+/** One HUD notice per refused AUTO attempt; the composition keeps the event for 64 entries. */
+let lastAutoRefusalKey: string | null = null;
+
 /** Snapshot compact pentru bucla fixă; compunerea rămâne proprietarul stării. */
 function captureCompositionSnapshot() {
   return composition
@@ -2447,6 +2450,24 @@ const application = createApplicationLifecycle({
       // apelează porturile declarate. Aici nu există un al doilea `composition.step`.
       shell.step(step.tick);
       const frame = composition.composition.frame;
+      // AUTO needs a TAXI lane to start from. Off the carriageway the composition refuses instead
+      // of throwing; show the reason in the HUD's status line rather than a fatal error screen.
+      // The request is queued between ticks, so the event tick can be one behind the stepped tick.
+      let autoRefusal: (typeof frame.events)[number] | undefined;
+      for (let index = frame.events.length - 1; index >= 0; index -= 1) {
+        const event = frame.events[index]!;
+        if (event.kind === 'MODE_REFUSED' && event.detail.startsWith('AUTO_UNAVAILABLE')) {
+          autoRefusal = event;
+          break;
+        }
+      }
+      if (autoRefusal !== undefined) {
+        const key = `${autoRefusal.tick}:${autoRefusal.detail}`;
+        if (key !== lastAutoRefusalKey) {
+          lastAutoRefusalKey = key;
+          view.showPlayNotice('AUTO nu poate porni aici: du mașina pe o bandă de taxi.');
+        }
+      }
       // PBI 257: HUD-ul central se actualizează din frame-ul autoritativ, la ~10 Hz.
       if (step.tick % 6 === 0) {
         const canControl =
