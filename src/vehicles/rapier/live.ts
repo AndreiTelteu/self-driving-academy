@@ -34,7 +34,7 @@ import type { VehicleAvailability } from '../damage-port';
 import { createStableId, readContext, requireContract } from '../../sessions';
 import type { ContractContext } from '../../sessions';
 import type { RoadSurfaceId } from '../road-surfaces';
-import { createRapierProbe } from './index';
+import { createRapierProbe, type RapierGroundSpec } from './index';
 
 export const LIVE_VEHICLE_PHYSICS_VERSION = '282-live-rapier-v1' as const;
 
@@ -108,6 +108,8 @@ export interface LiveVehiclePhysicsOptions {
   readonly staticBoxes?: readonly LivePhysicsStaticBox[];
   readonly recovery?: LivePhysicsRecoveryLocator;
   readonly historyCapacity?: number;
+  /** The flat floor under the whole playable map; defaults to the legacy 500 m half-extent. */
+  readonly ground?: RapierGroundSpec;
 }
 
 export interface LiveVehicleRegistration {
@@ -414,6 +416,7 @@ export async function createLiveVehiclePhysics(
     staticBoxes = [],
     recovery: recoveryLocator,
     historyCapacity,
+    ground: groundSpec,
   } = options;
   // The composition carries learningEpoch as well; domain contracts accept exactly the four
   // ContractContext fields, so the live owner binds its own exact copy once.
@@ -421,7 +424,7 @@ export async function createLiveVehiclePhysics(
     readContext(suppliedContext as unknown as Record<string, unknown>),
   ) as ContractContext;
   const initial = tickValue(initialTick);
-  const probe: PhysicsProbe = await createRapierProbe(clock, surfaceId);
+  const probe: PhysicsProbe = await createRapierProbe(clock, surfaceId, groundSpec);
   const damage = createVehicleDamage(
     context,
     {

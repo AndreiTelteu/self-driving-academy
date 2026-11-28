@@ -109,6 +109,26 @@ viewport, deci următorul pas este instanțierea flotei (un singur draw per grup
 per mașină) și măsurarea FPS pe hardware-ul de referință. Până atunci, pe GPU integrat se poate
 folosi presetul **Scăzută** sau **Adaptare automată**.
 
+## 5. Căderea prin hartă la marginea de nord
+
+Poziția citită din minimapa trimisă: marcajul este la ~27% din stânga și ~27% din sus. Proiecția
+074 este nord-sus, cu `x` crescând spre est și `y` desenat invers față de `z`; pentru bounds
+`-40…760`, marcajul cade la **x ≈ 180–230, z ≈ 510–545**, chiar dincolo de 500.
+
+**Cauza:** planșeul Rapier era un cuboid fix de `±500 m` în jurul originii, dar harta are bounds
+`(-40, -40) … (760, 760)` și limita jucabilă `-28 … 748`. Banda `x` sau `z` între **500 și 748**
+nu avea podea: mașina putea conduce normal pe acolo și apoi cădea la infinit.
+
+**Reparat:**
+- `createRapierProbe` primește un `RapierGroundSpec`; `createLiveVehiclePhysics` îl propagă, iar
+  `main.ts` îl derivă din `layout.boundsM` plus 120 m de margine. Pentru harta curentă planșeul
+  acoperă `x/z ∈ [-160, 880]`, centrat la `(360, 360)`. Validarea recuperării 030 folosește acum
+  aceleași dimensiuni, nu valorile fixe 500/0.
+- Plasă de siguranță: dacă mașina jucătorului coboară sub `y = -2`, hostul cere recuperarea 030
+  pe următorul tick și afișează „Ai căzut sub hartă — te readuc pe o bandă sigură.”
+- Regresie: `tests/vehicles/physics.test.ts` pune o mașină la `(700, 700)` pe un planșeu derivat
+  din layout și verifică faptul că rămâne deasupra solului după 120 de tick-uri.
+
 ## Limitări
 
 - Nu există încă playtest uman cu cinci participanți (0/5) și nici FPS/frame pe hardware-ul de

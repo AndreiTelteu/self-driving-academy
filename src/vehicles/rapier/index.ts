@@ -32,10 +32,30 @@ import { withRecoveryShapeQuery } from './recovery-shape-query';
 import { recoveryFailureText } from '../recovery-diagnostic';
 const WHEEL_IDS = Object.freeze(['front-left', 'front-right', 'rear-left', 'rear-right']);
 
+/** The flat physics floor. The live map is larger than the old fixed 500 m half-extent. */
+export interface RapierGroundSpec {
+  readonly halfExtentsM: Readonly<{ x: number; z: number }>;
+  readonly centerM: Readonly<{ x: number; z: number }>;
+}
+
+const DEFAULT_GROUND: RapierGroundSpec = Object.freeze({
+  halfExtentsM: Object.freeze({ x: 500, z: 500 }),
+  centerM: Object.freeze({ x: 0, z: 0 }),
+});
+
+function validateGroundSpec(spec: RapierGroundSpec): RapierGroundSpec {
+  for (const value of [spec.halfExtentsM.x, spec.halfExtentsM.z, spec.centerM.x, spec.centerM.z])
+    finite(value, -10000, 10000);
+  if (spec.halfExtentsM.x < 100 || spec.halfExtentsM.z < 100)
+    throw new RangeError('Physics ground must cover at least 100 m');
+  return spec;
+}
+
 /** Private Rapier composition: every callback below belongs to the same probe, never game caller. */
 function createNativeRecoveryPort(
   world: RAPIER.World,
   ground: RAPIER.Collider,
+  groundSpec: RapierGroundSpec,
   context: ContractContext,
   ports: {
     guard<T>(work: () => T): T;
@@ -99,16 +119,16 @@ function createNativeRecoveryPort(
       !ground.isSensor() &&
       ground.parent() === null &&
       groundShape instanceof RAPIER.Cuboid &&
-      groundPosition.x === 0 &&
+      groundPosition.x === groundSpec.centerM.x &&
       groundPosition.y === -0.5 &&
-      groundPosition.z === 0 &&
+      groundPosition.z === groundSpec.centerM.z &&
       groundRotation.x === 0 &&
       groundRotation.y === 0 &&
       groundRotation.z === 0 &&
       groundRotation.w === 1 &&
-      groundShape.halfExtents.x === 500 &&
+      groundShape.halfExtents.x === groundSpec.halfExtentsM.x &&
       groundShape.halfExtents.y === 0.5 &&
-      groundShape.halfExtents.z === 500;
+      groundShape.halfExtents.z === groundSpec.halfExtentsM.z;
     const invalid =
       !groundValid ||
       !recoveryFootprintFits(d.road, d.pose, halfX, halfZ) ||
@@ -270,8 +290,10 @@ function vector(v: PhysicsVector) {
 export async function createRapierProbe(
   clock: () => number = () => performance.now(),
   surfaceId: RoadSurfaceId = 'dry-asphalt',
+  groundSpec: RapierGroundSpec = DEFAULT_GROUND,
 ): Promise<PhysicsProbe> {
   const surface = roadSurface(surfaceId);
+  const groundSpecValue = validateGroundSpec(groundSpec);
   await (initialized ??= RAPIER.init());
   if (activeWorlds >= PHYSICS_CONFIG.worlds)
     throw new RangeError('Physics world admission capacity');
@@ -287,8 +309,12 @@ export async function createRapierProbe(
       world.numSolverIterations = PHYSICS_CONFIG.solverIterations;
       world.maxCcdSubsteps = PHYSICS_CONFIG.ccdSubsteps;
       const ground = world.createCollider(
-        RAPIER.ColliderDesc.cuboid(500, 0.5, 500)
-          .setTranslation(0, -0.5, 0)
+        RAPIER.ColliderDesc.cuboid(
+          groundSpecValue.halfExtentsM.x,
+          0.5,
+          groundSpecValue.halfExtentsM.z,
+        )
+          .setTranslation(groundSpecValue.centerM.x, -0.5, groundSpecValue.centerM.z)
           .setFriction(surface.groundFriction),
       );
       const cars = new Map<
@@ -828,7 +854,7 @@ export async function createRapierProbe(
                 'Recovery world already bound',
               );
             if (!recoveryPort) {
-              recoveryPort = createNativeRecoveryPort(world, ground, bound, {
+              recoveryPort = createNativeRecoveryPort(world, ground, groundSpecValue, bound, {
                 guard(work) {
                   assertMutable();
                   collisionBusy = true;

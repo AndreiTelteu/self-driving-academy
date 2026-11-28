@@ -2014,6 +2014,8 @@ const focusBinding = bindPauseFocusInput({
 
 /** One HUD notice per refused AUTO attempt; the composition keeps the event for 64 entries. */
 let lastAutoRefusalKey: string | null = null;
+/** At most one automatic fall recovery per second. */
+let lastFallRecoveryTick = -Infinity;
 
 /** Snapshot compact pentru bucla fixă; compunerea rămâne proprietarul stării. */
 function captureCompositionSnapshot() {
@@ -2101,6 +2103,10 @@ const application = createApplicationLifecycle({
           };
           // PBI 282: one live Rapier world for the composition cars. Buildings are named 028
           // obstacles, so a wall impact is a real contact with a real 029 incident.
+          // The floor must cover the whole layout: the old fixed ±500 m plane ended inside the
+          // 700 m city, so a car could drive past 500 m and fall through the map.
+          const layoutBounds = world.layout.boundsM;
+          const groundMarginM = 120;
           ownedPhysics = await createLiveVehiclePhysics({
             context: compositionContext,
             initialTick: 0,
@@ -2121,6 +2127,16 @@ const application = createApplicationLifecycle({
               });
             }),
             recovery: createRecoveryRoadProvider(world.graph),
+            ground: {
+              centerM: {
+                x: (layoutBounds.minM.x + layoutBounds.maxM.x) / 2,
+                z: (layoutBounds.minM.z + layoutBounds.maxM.z) / 2,
+              },
+              halfExtentsM: {
+                x: (layoutBounds.maxM.x - layoutBounds.minM.x) / 2 + groundMarginM,
+                z: (layoutBounds.maxM.z - layoutBounds.minM.z) / 2 + groundMarginM,
+              },
+            },
           });
           // PBI 285: one audio engine and one destruction composition over the same physics owner.
           // The engine creates its Web Audio context only from the first player gesture.
@@ -2450,6 +2466,21 @@ const application = createApplicationLifecycle({
       // apelează porturile declarate. Aici nu există un al doilea `composition.step`.
       shell.step(step.tick);
       const frame = composition.composition.frame;
+      // Safety net for any future floor gap: a player car below the ground is recovered on the
+      // next tick instead of falling forever. The layout-derived floor already covers the map.
+      const playerVehicle =
+        frame.playerVehicleId === null
+          ? null
+          : (frame.vehicles.find((vehicle) => vehicle.vehicleId === frame.playerVehicleId) ?? null);
+      if (
+        playerVehicle !== null &&
+        playerVehicle.positionM.y < -2 &&
+        step.tick - lastFallRecoveryTick > 60 &&
+        composition.composition.requestRecovery()
+      ) {
+        lastFallRecoveryTick = step.tick;
+        view.showPlayNotice('Ai căzut sub hartă — te readuc pe o bandă sigură.');
+      }
       // AUTO needs a TAXI lane to start from. Off the carriageway the composition refuses instead
       // of throwing; show the reason in the HUD's status line rather than a fatal error screen.
       // The request is queued between ticks, so the event tick can be one behind the stepped tick.

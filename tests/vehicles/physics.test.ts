@@ -58,6 +58,25 @@ test('identical 60Hz physics at 30/60/144 render FPS, including settings', async
   assert.equal(PHYSICS_CONFIG.solverIterations, 8);
   assert.equal(PHYSICS_CONFIG.ccdSubsteps, 4);
 });
+test('the physics floor covers the whole map beyond the old 500 m half-extent', async () => {
+  const world = await createRapierProbe(undefined, 'dry-asphalt', {
+    halfExtentsM: { x: 900, z: 900 },
+    centerM: { x: 300, z: 300 },
+  });
+  try {
+    world.addCar('far', { x: 700, y: 0.8, z: 700 });
+    const input = new Map<string, never>();
+    for (let i = 0; i < 120; i++) world.step(input, false);
+    const pose = world.project('far');
+    assert.ok(
+      pose.position.y > 0.2,
+      `the car fell through the map at y=${pose.position.y.toFixed(2)}`,
+    );
+  } finally {
+    world.dispose();
+  }
+});
+
 test('many-contact fixture retains cars and simplified colliders outside camera', async () => {
   const { world, inputs } = await manyContacts();
   let maxContacts = 0;
