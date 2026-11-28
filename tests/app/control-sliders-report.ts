@@ -356,7 +356,8 @@ export function runControlSlidersReport(): ControlSlidersReport {
           [point.x, point.y, point.z].every((value) => Number.isFinite(value)),
         ) &&
         pose.fovRadians >= Math.PI / 3 - 1e-9 &&
-        pose.fovRadians <= (100 * Math.PI) / 180 + 1e-9,
+        // 017/250 add up to 8° of speed extension above the configured base FOV.
+        pose.fovRadians <= (108 * Math.PI) / 180 + 1e-9,
     ),
     chaseStable =
       chaseCamera.first !== null &&

@@ -171,7 +171,15 @@ async function runBrowserCapture() {
   const address = server.address();
   const origin = `http://127.0.0.1:${typeof address === 'object' && address !== null ? address.port : 0}`;
 
-  const browser = await chromium.launch({ headless: true });
+  const executablePath =
+    process.env.PLAYWRIGHT_EXECUTABLE ??
+    (process.platform === 'win32'
+      ? 'C:/Program Files/Google/Chrome/Application/chrome.exe'
+      : null);
+  const browser = await chromium.launch({
+    headless: true,
+    ...(executablePath === null ? {} : { executablePath }),
+  });
   const browserLabel = `Chromium ${browser.version()}`;
   const captures = [];
   const pageErrors = [];

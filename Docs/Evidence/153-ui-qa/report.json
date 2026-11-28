@@ -3,7 +3,7 @@
   "generatedBy": "scripts/run-ui-qa-report.mjs",
   "command": "npm run qa:ui",
   "oracleRule": "Un rezultat este PASS numai dacă fiecare verificare a scenariului are numărul real în limitele declarate; un scenariu STRESS nu este ascuns, ci raportat ca finding.",
-  "browser": "Chromium 156.0.8078.4",
+  "browser": "Chromium 157.0.8103.51",
   "viewports": [
     {
       "id": "1280x720",
@@ -54,7 +54,7 @@
   "scenarios": [
     {
       "screenshot": "capture-hud-1280x720.png",
-      "bytes": 124153,
+      "bytes": 124269,
       "scenario": "hud",
       "viewport": "1280x720",
       "tier": "CONTRACT",
@@ -145,9 +145,9 @@
               "id": "fleet",
               "scroll": {
                 "scrollHeight": 2153,
-                "clientHeight": 206,
+                "clientHeight": 174,
                 "overflowY": "auto",
-                "maxHeight": "324px"
+                "maxHeight": "292px"
               }
             }
           ],
@@ -215,12 +215,12 @@
         "controls": 36,
         "surfaces": 4,
         "tabStops": 14,
-        "overlaps": 0
+        "overlaps": 1
       }
     },
     {
       "screenshot": "capture-hud-1920x1080.png",
-      "bytes": 173012,
+      "bytes": 170257,
       "scenario": "hud",
       "viewport": "1920x1080",
       "tier": "CONTRACT",
@@ -311,9 +311,9 @@
               "id": "fleet",
               "scroll": {
                 "scrollHeight": 1829,
-                "clientHeight": 566,
+                "clientHeight": 534,
                 "overflowY": "auto",
-                "maxHeight": "684px"
+                "maxHeight": "652px"
               }
             }
           ],
@@ -381,12 +381,12 @@
         "controls": 36,
         "surfaces": 4,
         "tabStops": 14,
-        "overlaps": 0
+        "overlaps": 1
       }
     },
     {
       "screenshot": "capture-hud-zoom-150.png",
-      "bytes": 63225,
+      "bytes": 66937,
       "scenario": "hud",
       "viewport": "zoom-150",
       "tier": "CONTRACT",
@@ -561,7 +561,7 @@
     },
     {
       "screenshot": "capture-hud-zoom-200.png",
-      "bytes": 66503,
+      "bytes": 70067,
       "scenario": "hud",
       "viewport": "zoom-200",
       "tier": "CONTRACT",
@@ -736,7 +736,7 @@
     },
     {
       "screenshot": "capture-hud-zoom-200-720.png",
-      "bytes": 46929,
+      "bytes": 47549,
       "scenario": "hud",
       "viewport": "zoom-200-720",
       "tier": "STRESS",
@@ -849,6 +849,30 @@
           "pass": false,
           "actual": [
             {
+              "id": "hud",
+              "rect": {
+                "x": 16,
+                "y": 16,
+                "width": 240,
+                "height": 354.84,
+                "right": 256,
+                "bottom": 370.84
+              },
+              "bottomOverflowPx": 10.84
+            },
+            {
+              "id": "minimap",
+              "rect": {
+                "x": 464,
+                "y": 16,
+                "width": 160,
+                "height": 405.14,
+                "right": 624,
+                "bottom": 421.14
+              },
+              "bottomOverflowPx": 61.14
+            },
+            {
               "id": "fleet",
               "rect": {
                 "x": 16,
@@ -873,7 +897,7 @@
               "bottomOverflowPx": 24
             }
           ],
-          "detail": "Surfaces outside the viewport: fleet (bottom 476 > 360), notifications (bottom 384 > 360)."
+          "detail": "Surfaces outside the viewport: hud (bottom 370.84 > 360), minimap (bottom 421.14 > 360), fleet (bottom 476 > 360), notifications (bottom 384 > 360)."
         },
         {
           "id": "tab-order",
@@ -938,7 +962,7 @@
     },
     {
       "screenshot": "capture-fleet-1280x720.png",
-      "bytes": 124909,
+      "bytes": 124111,
       "scenario": "fleet",
       "viewport": "1280x720",
       "tier": "CONTRACT",
@@ -1029,9 +1053,9 @@
               "id": "fleet",
               "scroll": {
                 "scrollHeight": 2153,
-                "clientHeight": 206,
+                "clientHeight": 174,
                 "overflowY": "auto",
-                "maxHeight": "324px"
+                "maxHeight": "292px"
               }
             }
           ],
@@ -1099,12 +1123,12 @@
         "controls": 36,
         "surfaces": 4,
         "tabStops": 14,
-        "overlaps": 0
+        "overlaps": 1
       }
     },
     {
       "screenshot": "capture-fleet-zoom-200-720.png",
-      "bytes": 46929,
+      "bytes": 47549,
       "scenario": "fleet",
       "viewport": "zoom-200-720",
       "tier": "STRESS",
@@ -1217,6 +1241,30 @@
           "pass": false,
           "actual": [
             {
+              "id": "hud",
+              "rect": {
+                "x": 16,
+                "y": 16,
+                "width": 240,
+                "height": 354.84,
+                "right": 256,
+                "bottom": 370.84
+              },
+              "bottomOverflowPx": 10.84
+            },
+            {
+              "id": "minimap",
+              "rect": {
+                "x": 464,
+                "y": 16,
+                "width": 160,
+                "height": 405.14,
+                "right": 624,
+                "bottom": 421.14
+              },
+              "bottomOverflowPx": 61.14
+            },
+            {
               "id": "fleet",
               "rect": {
                 "x": 16,
@@ -1241,7 +1289,7 @@
               "bottomOverflowPx": 24
             }
           ],
-          "detail": "Surfaces outside the viewport: fleet (bottom 476 > 360), notifications (bottom 384 > 360)."
+          "detail": "Surfaces outside the viewport: hud (bottom 370.84 > 360), minimap (bottom 421.14 > 360), fleet (bottom 476 > 360), notifications (bottom 384 > 360)."
         },
         {
           "id": "tab-order",
@@ -1306,7 +1354,7 @@
     },
     {
       "screenshot": "capture-notifications-1280x720.png",
-      "bytes": 124015,
+      "bytes": 123533,
       "scenario": "notifications",
       "viewport": "1280x720",
       "tier": "CONTRACT",
@@ -1397,9 +1445,9 @@
               "id": "fleet",
               "scroll": {
                 "scrollHeight": 2153,
-                "clientHeight": 206,
+                "clientHeight": 174,
                 "overflowY": "auto",
-                "maxHeight": "324px"
+                "maxHeight": "292px"
               }
             }
           ],
@@ -1467,12 +1515,12 @@
         "controls": 36,
         "surfaces": 4,
         "tabStops": 14,
-        "overlaps": 0
+        "overlaps": 1
       }
     },
     {
       "screenshot": "capture-notifications-zoom-150.png",
-      "bytes": 60588,
+      "bytes": 64269,
       "scenario": "notifications",
       "viewport": "zoom-150",
       "tier": "CONTRACT",
@@ -1647,7 +1695,7 @@
     },
     {
       "screenshot": "capture-profile-1280x720.png",
-      "bytes": 232325,
+      "bytes": 225174,
       "scenario": "profile",
       "viewport": "1280x720",
       "tier": "CONTRACT",
@@ -1738,9 +1786,9 @@
               "id": "fleet",
               "scroll": {
                 "scrollHeight": 2153,
-                "clientHeight": 206,
+                "clientHeight": 174,
                 "overflowY": "auto",
-                "maxHeight": "324px"
+                "maxHeight": "292px"
               }
             },
             {
@@ -1804,12 +1852,12 @@
         "controls": 37,
         "surfaces": 5,
         "tabStops": 1,
-        "overlaps": 0
+        "overlaps": 1
       }
     },
     {
       "screenshot": "capture-profile-1920x1080.png",
-      "bytes": 329817,
+      "bytes": 317410,
       "scenario": "profile",
       "viewport": "1920x1080",
       "tier": "CONTRACT",
@@ -1900,9 +1948,9 @@
               "id": "fleet",
               "scroll": {
                 "scrollHeight": 1829,
-                "clientHeight": 566,
+                "clientHeight": 534,
                 "overflowY": "auto",
-                "maxHeight": "684px"
+                "maxHeight": "652px"
               }
             },
             {
@@ -1966,12 +2014,12 @@
         "controls": 37,
         "surfaces": 5,
         "tabStops": 1,
-        "overlaps": 0
+        "overlaps": 1
       }
     },
     {
       "screenshot": "capture-profile-zoom-150.png",
-      "bytes": 124961,
+      "bytes": 124926,
       "scenario": "profile",
       "viewport": "zoom-150",
       "tier": "CONTRACT",
@@ -2142,7 +2190,7 @@
     },
     {
       "screenshot": "capture-profile-zoom-200.png",
-      "bytes": 146320,
+      "bytes": 145482,
       "scenario": "profile",
       "viewport": "zoom-200",
       "tier": "CONTRACT",
@@ -2313,7 +2361,7 @@
     },
     {
       "screenshot": "capture-profile-zoom-200-720.png",
-      "bytes": 81930,
+      "bytes": 81293,
       "scenario": "profile",
       "viewport": "zoom-200-720",
       "tier": "STRESS",
@@ -2435,6 +2483,30 @@
           "pass": false,
           "actual": [
             {
+              "id": "hud",
+              "rect": {
+                "x": 16,
+                "y": 16,
+                "width": 240,
+                "height": 354.84,
+                "right": 256,
+                "bottom": 370.84
+              },
+              "bottomOverflowPx": 10.84
+            },
+            {
+              "id": "minimap",
+              "rect": {
+                "x": 464,
+                "y": 16,
+                "width": 160,
+                "height": 405.14,
+                "right": 624,
+                "bottom": 421.14
+              },
+              "bottomOverflowPx": 61.14
+            },
+            {
               "id": "fleet",
               "rect": {
                 "x": 16,
@@ -2459,7 +2531,7 @@
               "bottomOverflowPx": 24
             }
           ],
-          "detail": "Surfaces outside the viewport: fleet (bottom 476 > 360), notifications (bottom 384 > 360)."
+          "detail": "Surfaces outside the viewport: hud (bottom 370.84 > 360), minimap (bottom 421.14 > 360), fleet (bottom 476 > 360), notifications (bottom 384 > 360)."
         },
         {
           "id": "tab-order",
@@ -2511,7 +2583,7 @@
     },
     {
       "screenshot": "capture-city-1280x720.png",
-      "bytes": 198974,
+      "bytes": 194808,
       "scenario": "city",
       "viewport": "1280x720",
       "tier": "CONTRACT",
@@ -2602,9 +2674,9 @@
               "id": "fleet",
               "scroll": {
                 "scrollHeight": 2153,
-                "clientHeight": 206,
+                "clientHeight": 174,
                 "overflowY": "auto",
-                "maxHeight": "324px"
+                "maxHeight": "292px"
               }
             },
             {
@@ -2671,12 +2743,12 @@
         "controls": 40,
         "surfaces": 5,
         "tabStops": 4,
-        "overlaps": 0
+        "overlaps": 1
       }
     },
     {
       "screenshot": "capture-city-1920x1080.png",
-      "bytes": 289667,
+      "bytes": 283046,
       "scenario": "city",
       "viewport": "1920x1080",
       "tier": "CONTRACT",
@@ -2767,9 +2839,9 @@
               "id": "fleet",
               "scroll": {
                 "scrollHeight": 1829,
-                "clientHeight": 566,
+                "clientHeight": 534,
                 "overflowY": "auto",
-                "maxHeight": "684px"
+                "maxHeight": "652px"
               }
             }
           ],
@@ -2827,12 +2899,12 @@
         "controls": 40,
         "surfaces": 5,
         "tabStops": 4,
-        "overlaps": 0
+        "overlaps": 1
       }
     },
     {
       "screenshot": "capture-settings-1280x720.png",
-      "bytes": 186108,
+      "bytes": 184837,
       "scenario": "settings",
       "viewport": "1280x720",
       "tier": "CONTRACT",
@@ -2923,9 +2995,9 @@
               "id": "fleet",
               "scroll": {
                 "scrollHeight": 2153,
-                "clientHeight": 206,
+                "clientHeight": 174,
                 "overflowY": "auto",
-                "maxHeight": "324px"
+                "maxHeight": "292px"
               }
             },
             {
@@ -2991,12 +3063,12 @@
         "controls": 53,
         "surfaces": 5,
         "tabStops": 3,
-        "overlaps": 0
+        "overlaps": 1
       }
     },
     {
       "screenshot": "capture-settings-zoom-150.png",
-      "bytes": 85321,
+      "bytes": 87703,
       "scenario": "settings",
       "viewport": "zoom-150",
       "tier": "CONTRACT",
@@ -3169,7 +3241,7 @@
     },
     {
       "screenshot": "capture-settings-zoom-200.png",
-      "bytes": 96948,
+      "bytes": 99318,
       "scenario": "settings",
       "viewport": "zoom-200",
       "tier": "CONTRACT",
@@ -3342,13 +3414,13 @@
     },
     {
       "screenshot": "capture-camera-1280x720.png",
-      "bytes": 195126,
+      "bytes": 188707,
       "scenario": "camera",
       "viewport": "1280x720",
       "tier": "CONTRACT",
       "surface": "camera",
       "region": "STANDARD",
-      "verdict": "FAIL",
+      "verdict": "PASS",
       "checks": [
         {
           "id": "viewport-mapping",
@@ -3367,14 +3439,14 @@
         },
         {
           "id": "text-legible",
-          "pass": false,
+          "pass": true,
           "actual": {
-            "minFontPx": 11.52,
-            "minFontDescriptor": "span \"Lină\"",
+            "minFontPx": 12,
+            "minFontDescriptor": "span.fleet-panel__caption \"Filtru\"",
             "minLineHeightRatio": 1.4,
             "minLineHeightDescriptor": "span \"Viteză\""
           },
-          "detail": "smallest visible text is 11.52 px with a 1.4 line-height ratio; the floor is 12 px and 1.4."
+          "detail": "smallest visible text is 12 px with a 1.4 line-height ratio; the floor is 12 px and 1.4."
         },
         {
           "id": "text-not-clipped",
@@ -3433,9 +3505,9 @@
               "id": "fleet",
               "scroll": {
                 "scrollHeight": 2153,
-                "clientHeight": 206,
+                "clientHeight": 174,
                 "overflowY": "auto",
-                "maxHeight": "324px"
+                "maxHeight": "292px"
               }
             }
           ],
@@ -3484,29 +3556,27 @@
           "detail": "Escape closed the dialog: true; focus restored: true."
         }
       ],
-      "failed": [
-        "text-legible"
-      ],
+      "failed": [],
       "numbers": {
         "effectiveWidthPx": 1280,
         "effectiveHeightPx": 720,
-        "minFontPx": 11.52,
+        "minFontPx": 12,
         "minLineHeightRatio": 1.4,
         "controls": 52,
         "surfaces": 5,
         "tabStops": 4,
-        "overlaps": 0
+        "overlaps": 1
       }
     },
     {
       "screenshot": "capture-kpis-1280x720.png",
-      "bytes": 167460,
+      "bytes": 161073,
       "scenario": "kpis",
       "viewport": "1280x720",
       "tier": "CONTRACT",
       "surface": "kpis",
       "region": "STANDARD",
-      "verdict": "FAIL",
+      "verdict": "PASS",
       "checks": [
         {
           "id": "viewport-mapping",
@@ -3525,53 +3595,20 @@
         },
         {
           "id": "text-legible",
-          "pass": false,
+          "pass": true,
           "actual": {
-            "minFontPx": 11,
-            "minFontDescriptor": "span.kpi-history__chart-group-label \"Luna 0\"",
+            "minFontPx": 12,
+            "minFontDescriptor": "span.fleet-panel__caption \"Filtru\"",
             "minLineHeightRatio": 1.4,
             "minLineHeightDescriptor": "span \"Viteză\""
           },
-          "detail": "smallest visible text is 11 px with a 1.4 line-height ratio; the floor is 12 px and 1.4."
+          "detail": "smallest visible text is 12 px with a 1.4 line-height ratio; the floor is 12 px and 1.4."
         },
         {
           "id": "text-not-clipped",
-          "pass": false,
-          "actual": [
-            {
-              "surface": "kpis",
-              "descriptor": "span.kpi-history__chart-group-value \"fără review-uri\"",
-              "text": "fără review-uri",
-              "scrollWidth": 36,
-              "clientWidth": 14,
-              "overflowX": "visible"
-            },
-            {
-              "surface": "kpis",
-              "descriptor": "span.kpi-history__chart-group-value \"fără review-uri\"",
-              "text": "fără review-uri",
-              "scrollWidth": 36,
-              "clientWidth": 14,
-              "overflowX": "visible"
-            },
-            {
-              "surface": "kpis",
-              "descriptor": "span.kpi-history__chart-group-value \"fără review-uri\"",
-              "text": "fără review-uri",
-              "scrollWidth": 36,
-              "clientWidth": 14,
-              "overflowX": "visible"
-            },
-            {
-              "surface": "kpis",
-              "descriptor": "span.kpi-history__chart-group-value \"fără review-uri\"",
-              "text": "fără review-uri",
-              "scrollWidth": 36,
-              "clientWidth": 14,
-              "overflowX": "visible"
-            }
-          ],
-          "detail": "4 text nodes overflow their box: kpis:span.kpi-history__chart-group-value \"fără review-uri\", kpis:span.kpi-history__chart-group-value \"fără review-uri\", kpis:span.kpi-history__chart-group-value \"fără review-uri\", kpis:span.kpi-history__chart-group-value \"fără review-uri\"."
+          "pass": true,
+          "actual": [],
+          "detail": "No visible text is clipped horizontally."
         },
         {
           "id": "text-not-overlapping",
@@ -3624,9 +3661,9 @@
               "id": "fleet",
               "scroll": {
                 "scrollHeight": 2153,
-                "clientHeight": 206,
+                "clientHeight": 174,
                 "overflowY": "auto",
-                "maxHeight": "324px"
+                "maxHeight": "292px"
               }
             }
           ],
@@ -3673,30 +3710,27 @@
           "detail": "Escape closed the dialog: true; focus restored: true."
         }
       ],
-      "failed": [
-        "text-legible",
-        "text-not-clipped"
-      ],
+      "failed": [],
       "numbers": {
         "effectiveWidthPx": 1280,
         "effectiveHeightPx": 720,
-        "minFontPx": 11,
+        "minFontPx": 12,
         "minLineHeightRatio": 1.4,
         "controls": 37,
         "surfaces": 5,
         "tabStops": 2,
-        "overlaps": 4
+        "overlaps": 5
       }
     },
     {
       "screenshot": "capture-kpis-1920x1080.png",
-      "bytes": 238350,
+      "bytes": 232990,
       "scenario": "kpis",
       "viewport": "1920x1080",
       "tier": "CONTRACT",
       "surface": "kpis",
       "region": "LARGE",
-      "verdict": "FAIL",
+      "verdict": "PASS",
       "checks": [
         {
           "id": "viewport-mapping",
@@ -3715,53 +3749,20 @@
         },
         {
           "id": "text-legible",
-          "pass": false,
+          "pass": true,
           "actual": {
-            "minFontPx": 11,
-            "minFontDescriptor": "span.kpi-history__chart-group-label \"Luna 0\"",
+            "minFontPx": 12,
+            "minFontDescriptor": "span.fleet-panel__caption \"Filtru\"",
             "minLineHeightRatio": 1.4,
             "minLineHeightDescriptor": "span \"Viteză\""
           },
-          "detail": "smallest visible text is 11 px with a 1.4 line-height ratio; the floor is 12 px and 1.4."
+          "detail": "smallest visible text is 12 px with a 1.4 line-height ratio; the floor is 12 px and 1.4."
         },
         {
           "id": "text-not-clipped",
-          "pass": false,
-          "actual": [
-            {
-              "surface": "kpis",
-              "descriptor": "span.kpi-history__chart-group-value \"fără review-uri\"",
-              "text": "fără review-uri",
-              "scrollWidth": 36,
-              "clientWidth": 14,
-              "overflowX": "visible"
-            },
-            {
-              "surface": "kpis",
-              "descriptor": "span.kpi-history__chart-group-value \"fără review-uri\"",
-              "text": "fără review-uri",
-              "scrollWidth": 36,
-              "clientWidth": 14,
-              "overflowX": "visible"
-            },
-            {
-              "surface": "kpis",
-              "descriptor": "span.kpi-history__chart-group-value \"fără review-uri\"",
-              "text": "fără review-uri",
-              "scrollWidth": 36,
-              "clientWidth": 14,
-              "overflowX": "visible"
-            },
-            {
-              "surface": "kpis",
-              "descriptor": "span.kpi-history__chart-group-value \"fără review-uri\"",
-              "text": "fără review-uri",
-              "scrollWidth": 36,
-              "clientWidth": 14,
-              "overflowX": "visible"
-            }
-          ],
-          "detail": "4 text nodes overflow their box: kpis:span.kpi-history__chart-group-value \"fără review-uri\", kpis:span.kpi-history__chart-group-value \"fără review-uri\", kpis:span.kpi-history__chart-group-value \"fără review-uri\", kpis:span.kpi-history__chart-group-value \"fără review-uri\"."
+          "pass": true,
+          "actual": [],
+          "detail": "No visible text is clipped horizontally."
         },
         {
           "id": "text-not-overlapping",
@@ -3814,9 +3815,9 @@
               "id": "fleet",
               "scroll": {
                 "scrollHeight": 1829,
-                "clientHeight": 566,
+                "clientHeight": 534,
                 "overflowY": "auto",
-                "maxHeight": "684px"
+                "maxHeight": "652px"
               }
             }
           ],
@@ -3863,19 +3864,16 @@
           "detail": "Escape closed the dialog: true; focus restored: true."
         }
       ],
-      "failed": [
-        "text-legible",
-        "text-not-clipped"
-      ],
+      "failed": [],
       "numbers": {
         "effectiveWidthPx": 1920,
         "effectiveHeightPx": 1080,
-        "minFontPx": 11,
+        "minFontPx": 12,
         "minLineHeightRatio": 1.4,
         "controls": 37,
         "surfaces": 5,
         "tabStops": 2,
-        "overlaps": 0
+        "overlaps": 1
       }
     }
   ],
@@ -3886,12 +3884,12 @@
       "tier": "CONTRACT",
       "surface": "hud",
       "widthPx": 352,
-      "heightPx": 313.44,
+      "heightPx": 337.91,
       "fontPx": 12,
       "lineHeightRatio": 1.4,
       "visibleRows": null,
-      "scrollHeight": 311,
-      "clientHeight": 311,
+      "scrollHeight": 336,
+      "clientHeight": 336,
       "verdict": "PASS"
     },
     {
@@ -3900,12 +3898,12 @@
       "tier": "CONTRACT",
       "surface": "hud",
       "widthPx": 352,
-      "heightPx": 322.42,
+      "heightPx": 348,
       "fontPx": 12,
       "lineHeightRatio": 1.4,
       "visibleRows": null,
-      "scrollHeight": 320,
-      "clientHeight": 320,
+      "scrollHeight": 346,
+      "clientHeight": 346,
       "verdict": "PASS"
     },
     {
@@ -3914,12 +3912,12 @@
       "tier": "CONTRACT",
       "surface": "hud",
       "widthPx": 240,
-      "heightPx": 332.63,
+      "heightPx": 354.84,
       "fontPx": 12,
       "lineHeightRatio": 1.4,
       "visibleRows": null,
-      "scrollHeight": 331,
-      "clientHeight": 331,
+      "scrollHeight": 353,
+      "clientHeight": 353,
       "verdict": "PASS"
     },
     {
@@ -3928,12 +3926,12 @@
       "tier": "CONTRACT",
       "surface": "hud",
       "widthPx": 240,
-      "heightPx": 332.63,
+      "heightPx": 354.84,
       "fontPx": 12,
       "lineHeightRatio": 1.4,
       "visibleRows": null,
-      "scrollHeight": 331,
-      "clientHeight": 331,
+      "scrollHeight": 353,
+      "clientHeight": 353,
       "verdict": "PASS"
     },
     {
@@ -3942,12 +3940,12 @@
       "tier": "STRESS",
       "surface": "hud",
       "widthPx": 240,
-      "heightPx": 332.63,
+      "heightPx": 354.84,
       "fontPx": 12,
       "lineHeightRatio": 1.4,
       "visibleRows": null,
-      "scrollHeight": 331,
-      "clientHeight": 331,
+      "scrollHeight": 353,
+      "clientHeight": 353,
       "verdict": "FAIL"
     },
     {
@@ -3956,12 +3954,12 @@
       "tier": "CONTRACT",
       "surface": "fleet",
       "widthPx": 384,
-      "heightPx": 324,
+      "heightPx": 292,
       "fontPx": 12,
       "lineHeightRatio": 1.4,
       "visibleRows": 30,
       "scrollHeight": 2153,
-      "clientHeight": 206,
+      "clientHeight": 174,
       "verdict": "PASS"
     },
     {
@@ -4153,12 +4151,12 @@
       "surface": "camera",
       "widthPx": 416,
       "heightPx": 648,
-      "fontPx": 11.52,
+      "fontPx": 12,
       "lineHeightRatio": 1.4,
       "visibleRows": null,
       "scrollHeight": 646,
       "clientHeight": 646,
-      "verdict": "FAIL"
+      "verdict": "PASS"
     },
     {
       "viewport": "1280x720",
@@ -4167,12 +4165,12 @@
       "surface": "kpis",
       "widthPx": 970,
       "heightPx": 690,
-      "fontPx": 11,
+      "fontPx": 12,
       "lineHeightRatio": 1.4,
       "visibleRows": null,
       "scrollHeight": 688,
       "clientHeight": 688,
-      "verdict": "FAIL"
+      "verdict": "PASS"
     },
     {
       "viewport": "1920x1080",
@@ -4181,12 +4179,12 @@
       "surface": "kpis",
       "widthPx": 970,
       "heightPx": 778,
-      "fontPx": 11,
+      "fontPx": 12,
       "lineHeightRatio": 1.4,
       "visibleRows": null,
       "scrollHeight": 776,
       "clientHeight": 776,
-      "verdict": "FAIL"
+      "verdict": "PASS"
     }
   ],
   "findings": [
@@ -4197,12 +4195,12 @@
       "surface": "hud",
       "viewport": "zoom-200-720",
       "check": "surface-inside-viewport",
-      "summary": "A surface is positioned outside the viewport. (Surfaces outside the viewport: fleet (bottom 476 > 360), notifications (bottom 384 > 360).)",
+      "summary": "A surface is positioned outside the viewport. (Surfaces outside the viewport: hud (bottom 370.84 > 360), minimap (bottom 421.14 > 360), fleet (bottom 476 > 360), notifications (bottom 384 > 360).)",
       "repro": [
         "npm run qa:ui -- --browser",
         "Deschide captura Docs/Evidence/153-ui-qa/capture-hud-zoom-200-720.png.",
         "Viewport 1280×720 la 200% zoom (640×360 CSS px efectivi).",
-        "Scenariul „hud”, verificarea `surface-inside-viewport`: Surfaces outside the viewport: fleet (bottom 476 > 360), notifications (bottom 384 > 360)."
+        "Scenariul „hud”, verificarea `surface-inside-viewport`: Surfaces outside the viewport: hud (bottom 370.84 > 360), minimap (bottom 421.14 > 360), fleet (bottom 476 > 360), notifications (bottom 384 > 360)."
       ]
     },
     {
@@ -4212,12 +4210,12 @@
       "surface": "fleet",
       "viewport": "zoom-200-720",
       "check": "surface-inside-viewport",
-      "summary": "A surface is positioned outside the viewport. (Surfaces outside the viewport: fleet (bottom 476 > 360), notifications (bottom 384 > 360).)",
+      "summary": "A surface is positioned outside the viewport. (Surfaces outside the viewport: hud (bottom 370.84 > 360), minimap (bottom 421.14 > 360), fleet (bottom 476 > 360), notifications (bottom 384 > 360).)",
       "repro": [
         "npm run qa:ui -- --browser",
         "Deschide captura Docs/Evidence/153-ui-qa/capture-fleet-zoom-200-720.png.",
         "Viewport 1280×720 la 200% zoom (640×360 CSS px efectivi).",
-        "Scenariul „fleet”, verificarea `surface-inside-viewport`: Surfaces outside the viewport: fleet (bottom 476 > 360), notifications (bottom 384 > 360)."
+        "Scenariul „fleet”, verificarea `surface-inside-viewport`: Surfaces outside the viewport: hud (bottom 370.84 > 360), minimap (bottom 421.14 > 360), fleet (bottom 476 > 360), notifications (bottom 384 > 360)."
       ]
     },
     {
@@ -4227,87 +4225,12 @@
       "surface": "profile",
       "viewport": "zoom-200-720",
       "check": "surface-inside-viewport",
-      "summary": "A surface is positioned outside the viewport. (Surfaces outside the viewport: fleet (bottom 476 > 360), notifications (bottom 384 > 360).)",
+      "summary": "A surface is positioned outside the viewport. (Surfaces outside the viewport: hud (bottom 370.84 > 360), minimap (bottom 421.14 > 360), fleet (bottom 476 > 360), notifications (bottom 384 > 360).)",
       "repro": [
         "npm run qa:ui -- --browser",
         "Deschide captura Docs/Evidence/153-ui-qa/capture-profile-zoom-200-720.png.",
         "Viewport 1280×720 la 200% zoom (640×360 CSS px efectivi).",
-        "Scenariul „profile”, verificarea `surface-inside-viewport`: Surfaces outside the viewport: fleet (bottom 476 > 360), notifications (bottom 384 > 360)."
-      ]
-    },
-    {
-      "id": "D4",
-      "severity": "MEDIUM",
-      "tier": "CONTRACT",
-      "surface": "camera",
-      "viewport": "1280x720",
-      "check": "text-legible",
-      "summary": "Visible text falls below the 12 CSS px / 1.4 line-height floor. (smallest visible text is 11.52 px with a 1.4 line-height ratio; the floor is 12 px and 1.4.)",
-      "repro": [
-        "npm run qa:ui -- --browser",
-        "Deschide captura Docs/Evidence/153-ui-qa/capture-camera-1280x720.png.",
-        "Viewport 1280×720 la 100% zoom (1280×720 CSS px efectivi).",
-        "Scenariul „camera”, verificarea `text-legible`: smallest visible text is 11.52 px with a 1.4 line-height ratio; the floor is 12 px and 1.4."
-      ]
-    },
-    {
-      "id": "D5",
-      "severity": "MEDIUM",
-      "tier": "CONTRACT",
-      "surface": "kpis",
-      "viewport": "1280x720",
-      "check": "text-legible",
-      "summary": "Visible text falls below the 12 CSS px / 1.4 line-height floor. (smallest visible text is 11 px with a 1.4 line-height ratio; the floor is 12 px and 1.4.)",
-      "repro": [
-        "npm run qa:ui -- --browser",
-        "Deschide captura Docs/Evidence/153-ui-qa/capture-kpis-1280x720.png.",
-        "Viewport 1280×720 la 100% zoom (1280×720 CSS px efectivi).",
-        "Scenariul „kpis”, verificarea `text-legible`: smallest visible text is 11 px with a 1.4 line-height ratio; the floor is 12 px and 1.4."
-      ]
-    },
-    {
-      "id": "D6",
-      "severity": "MEDIUM",
-      "tier": "CONTRACT",
-      "surface": "kpis",
-      "viewport": "1280x720",
-      "check": "text-not-clipped",
-      "summary": "Visible text overflows or is clipped by its own box. (4 text nodes overflow their box: kpis:span.kpi-history__chart-group-value \"fără review-uri\", kpis:span.kpi-history__chart-group-value \"fără review-uri\", kpis:span.kpi-history__chart-group-value \"fără review-uri\", kpis:span.kpi-history__chart-group-value \"fără review-uri\".)",
-      "repro": [
-        "npm run qa:ui -- --browser",
-        "Deschide captura Docs/Evidence/153-ui-qa/capture-kpis-1280x720.png.",
-        "Viewport 1280×720 la 100% zoom (1280×720 CSS px efectivi).",
-        "Scenariul „kpis”, verificarea `text-not-clipped`: 4 text nodes overflow their box: kpis:span.kpi-history__chart-group-value \"fără review-uri\", kpis:span.kpi-history__chart-group-value \"fără review-uri\", kpis:span.kpi-history__chart-group-value \"fără review-uri\", kpis:span.kpi-history__chart-group-value \"fără review-uri\"."
-      ]
-    },
-    {
-      "id": "D7",
-      "severity": "MEDIUM",
-      "tier": "CONTRACT",
-      "surface": "kpis",
-      "viewport": "1920x1080",
-      "check": "text-legible",
-      "summary": "Visible text falls below the 12 CSS px / 1.4 line-height floor. (smallest visible text is 11 px with a 1.4 line-height ratio; the floor is 12 px and 1.4.)",
-      "repro": [
-        "npm run qa:ui -- --browser",
-        "Deschide captura Docs/Evidence/153-ui-qa/capture-kpis-1920x1080.png.",
-        "Viewport 1920×1080 la 100% zoom (1920×1080 CSS px efectivi).",
-        "Scenariul „kpis”, verificarea `text-legible`: smallest visible text is 11 px with a 1.4 line-height ratio; the floor is 12 px and 1.4."
-      ]
-    },
-    {
-      "id": "D8",
-      "severity": "MEDIUM",
-      "tier": "CONTRACT",
-      "surface": "kpis",
-      "viewport": "1920x1080",
-      "check": "text-not-clipped",
-      "summary": "Visible text overflows or is clipped by its own box. (4 text nodes overflow their box: kpis:span.kpi-history__chart-group-value \"fără review-uri\", kpis:span.kpi-history__chart-group-value \"fără review-uri\", kpis:span.kpi-history__chart-group-value \"fără review-uri\", kpis:span.kpi-history__chart-group-value \"fără review-uri\".)",
-      "repro": [
-        "npm run qa:ui -- --browser",
-        "Deschide captura Docs/Evidence/153-ui-qa/capture-kpis-1920x1080.png.",
-        "Viewport 1920×1080 la 100% zoom (1920×1080 CSS px efectivi).",
-        "Scenariul „kpis”, verificarea `text-not-clipped`: 4 text nodes overflow their box: kpis:span.kpi-history__chart-group-value \"fără review-uri\", kpis:span.kpi-history__chart-group-value \"fără review-uri\", kpis:span.kpi-history__chart-group-value \"fără review-uri\", kpis:span.kpi-history__chart-group-value \"fără review-uri\"."
+        "Scenariul „profile”, verificarea `surface-inside-viewport`: Surfaces outside the viewport: hud (bottom 370.84 > 360), minimap (bottom 421.14 > 360), fleet (bottom 476 > 360), notifications (bottom 384 > 360)."
       ]
     }
   ],
@@ -4316,11 +4239,11 @@
     "contractCaptures": 19,
     "stressCaptures": 3,
     "checks": 308,
-    "passed": 300,
-    "failed": 8,
-    "contractFailed": 5,
-    "contractPass": false,
-    "findings": 8,
-    "verdict": "FAIL"
+    "passed": 305,
+    "failed": 3,
+    "contractFailed": 0,
+    "contractPass": true,
+    "findings": 3,
+    "verdict": "PASS"
   }
 }

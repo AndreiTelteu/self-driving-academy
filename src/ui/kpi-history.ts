@@ -80,16 +80,17 @@ const BODY_STYLE = 'max-height:min(64vh,30rem);overflow:auto;padding-right:0.25r
 const CLOSE_STYLE =
   'appearance:none;border:1px solid #9edbb5;border-radius:0.375rem;background:transparent;' +
   'color:#f3f7fb;padding:0.25rem 0.6rem;font:inherit;cursor:pointer;';
-const PLOT_STYLE = 'display:flex;gap:0.25rem;align-items:flex-end;height:6rem;margin:0.25rem 0;';
+const PLOT_STYLE = 'display:flex;gap:0.25rem;align-items:flex-end;height:8rem;margin:0.25rem 0;';
 const CELL_STYLE = 'text-align:left;padding:0.2rem 0.4rem;border-bottom:1px solid #2d4a3f;';
 const TABLE_STYLE = 'border-collapse:collapse;width:100%;font-size:0.8125rem;margin:0.5rem 0 1rem;';
 const FIGURE_STYLE = 'margin:0 0 1rem;';
 const CAPTION_STYLE = 'font-size:0.8125rem;color:#b9cfc5;';
 const GROUP_STYLE = 'flex:1 1 0;min-width:0;display:flex;flex-direction:column;gap:0.15rem;';
-const GROUP_BARS_STYLE = 'display:flex;gap:0.1rem;align-items:flex-end;height:5rem;';
+const GROUP_BARS_STYLE = 'display:flex;gap:0.1rem;align-items:flex-end;height:4.5rem;';
 const GROUP_LABEL_STYLE =
-  'font-size:0.6875rem;color:#b9cfc5;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;';
-const GROUP_VALUE_STYLE = 'font-size:0.6875rem;color:#f3f7fb;';
+  'font-size:0.75rem;color:#b9cfc5;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;';
+const GROUP_VALUE_STYLE =
+  'font-size:0.75rem;line-height:1.4;text-align:center;overflow-wrap:anywhere;color:#f3f7fb;';
 
 /** Actual bar: solid token accent; projected bar: outlined, so the series differ beyond colour. */
 const ACTUAL_BAR_STYLE = 'flex:1 1 0;min-height:1px;background:#9edbb5;';
