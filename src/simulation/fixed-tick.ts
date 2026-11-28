@@ -4,6 +4,13 @@ export const FIXED_TICK_HZ = 60;
 export const FIXED_DT_SECONDS = 1 / FIXED_TICK_HZ;
 export const MAX_STEPS_PER_FRAME = 4;
 export const OVERLOAD_DEBT_MS = 250;
+/**
+ * Longest wall interval the host admits as simulation debt in one frame when it opts in. A single
+ * slow frame (shader compilation, GC, a stalled compositor) must not pause a live game that is
+ * otherwise keeping up; only debt accumulated across several frames reaches `OVERLOAD_DEBT_MS`.
+ * The excess wall time is dropped: the simulation loses time instead of freezing on a pause menu.
+ */
+export const MAX_FRAME_DELTA_MS = 100;
 const STEP_MS = 1000 / FIXED_TICK_HZ;
 // A sub-nanosecond tolerance prevents representational error from losing a boundary tick.
 const BOUNDARY_EPSILON_MS = 1e-7;
@@ -43,6 +50,12 @@ export interface FixedTickFrame<T, View> {
 }
 export interface FixedTickOptions<T, View> {
   readonly initialTick?: number;
+  /**
+   * Opt-in wall-time cap per frame (ms). When set, every interval above it is dropped instead of
+   * being admitted as simulation debt. Omit for the strict 008 behavior, where any interval over
+   * `OVERLOAD_DEBT_MS` pauses the loop.
+   */
+  readonly maxFrameDeltaMs?: number;
   /** Return a finite plain-data tree; the loop owns a frozen defensive copy. */
   readonly captureSnapshot: () => T;
   /** Synchronous, tick-addressed commands only; callbacks must return undefined. */
@@ -114,6 +127,15 @@ export function createFixedTickLoop<T, View>(
   options: FixedTickOptions<T, View>,
 ): FixedTickLoop<T, View> {
   const initialTick = readTick(options.initialTick ?? 0);
+  const configuredMaxFrameDeltaMs = options.maxFrameDeltaMs;
+  const maxFrameDeltaMs = configuredMaxFrameDeltaMs ?? Number.POSITIVE_INFINITY;
+  requireContract(
+    configuredMaxFrameDeltaMs === undefined ||
+      (Number.isFinite(configuredMaxFrameDeltaMs) &&
+        configuredMaxFrameDeltaMs >= 1000 / FIXED_TICK_HZ &&
+        configuredMaxFrameDeltaMs <= 60000),
+    'maxFrameDeltaMs must be a finite interval between one fixed step and 60 s',
+  );
   let tick = initialTick;
   let status: FixedTickStatus = 'running';
   let clockMs: number | null = null;
@@ -143,8 +165,11 @@ export function createFixedTickLoop<T, View>(
   };
   const admitTime = (now: number) => {
     const elapsed = clockMs === null ? 0 : now - clockMs;
+    // Wall time stays real for telemetry; only the simulation backlog is capped. A long frame
+    // therefore loses simulated time instead of pausing or spiralling.
+    const admitted = Math.min(elapsed, maxFrameDeltaMs);
     const nextReal = number(activeRealMs + elapsed, 0, Number.MAX_SAFE_INTEGER);
-    const nextDebt = number(debtMs + elapsed, 0, Number.MAX_SAFE_INTEGER);
+    const nextDebt = number(debtMs + admitted, 0, Number.MAX_SAFE_INTEGER);
     activeRealMs = nextReal;
     debtMs = nextDebt;
   };

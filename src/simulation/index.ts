@@ -8,6 +8,7 @@ export {
   FIXED_TICK_HZ,
   FIXED_DT_SECONDS,
   MAX_STEPS_PER_FRAME,
+  MAX_FRAME_DELTA_MS,
   OVERLOAD_DEBT_MS,
 } from './fixed-tick';
 export type {

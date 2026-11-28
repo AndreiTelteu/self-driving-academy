@@ -1,4 +1,4 @@
-import { createFixedTickLoop } from '../simulation';
+import { createFixedTickLoop, MAX_FRAME_DELTA_MS } from '../simulation';
 import type { FixedTickFrame, FixedTickLoop, FixedTickOptions } from '../simulation';
 import type { BackendPreference } from '../rendering';
 import type { RenderSession } from './rendering-lifecycle';
@@ -114,7 +114,11 @@ export function createApplicationLifecycle<T, View>(services: LifecycleServices<
         if (result.state.fault) throw result.state.fault.error;
         services.present?.(result);
         if (result.state.status === 'overload') {
-          show({ kind: 'PAUSED', rendererKind: backend.rendererKind, reason: 'overload' });
+          // The loop already bounds catch-up at four steps per frame, so a debt spike cannot
+          // spiral. Pausing the whole game on a warm-up/GC hitch is hostile: auto-recover and
+          // let the next frames drain the debt (visible as a short catch-up). 008 still exposes
+          // the overload state and its explicit recovery, but the host no longer shows the menu.
+          loop.resume(services.now());
         }
       }
       backend.render();
@@ -142,7 +146,12 @@ export function createApplicationLifecycle<T, View>(services: LifecycleServices<
             return;
           }
           backend = created;
-          loop = createFixedTickLoop(services.createSimulation());
+          // The host owns browser frame pacing: a single slow frame (GPU warm-up, GC, compositor
+          // hiccup) loses time instead of pausing a game that is otherwise keeping up.
+          loop = createFixedTickLoop({
+            ...services.createSimulation(),
+            maxFrameDeltaMs: MAX_FRAME_DELTA_MS,
+          });
           loop.pause(services.now());
           disposers.push(
             services.subscribeResize(() => {

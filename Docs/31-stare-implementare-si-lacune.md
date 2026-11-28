@@ -359,7 +359,7 @@ Dovezile sunt în [Evidence/270-company-dashboard](Evidence/270-company-dashboar
 Refuzurile sunt închise: MANUAL/AUTO `SKIPPED_MANUAL`, LEARNING neeligibil `SKIPPED_INELIGIBLE`, segment incomplet `SKIPPED_INCOMPLETE`, epocă/profil străin `STALE_JOB`, dovezi insuficiente `INSUFFICIENT_EVIDENCE` fără versiune, compoziție neschimbată `NO_CHANGE`. Restore/import/profil nou folosesc bariera 205: închid generația, anulează joburile 103, incrementează epoca, publică ținta și păstrează starea fizică; un import invalid nu are niciun efect. Un rezultat târziu este `STALE_JOB` și nu publică nimic, inclusiv când sosește după ce pipeline-ul a fost eliberat.
 
 - Dovezi: `npm run learning:live` (30/30), `npm run learning:live:cost`, `npm run learning:live:fixture` (22/22 în Chromium, fixture determinist peste modulele reale 272/103/221/109/110/205), `npm run learning:live:probe` (4/9, probă live limitată), în [Evidence/273-live-learning](Evidence/273-live-learning/README.md).
-- Limitări: proba live headless cu SwiftShader intră în pauze de overload, iar singura fereastră eligibilă apare la finalul segmentului (tick 841 din 849), prea târziu pentru prefixul de 10 s; proba deterministă de browser publică însă versiunea și o aplică pe toată flota. UI-ul de profil rămâne 274, setările 279, fizica 282 și persistența 278.
+- Limitări: proba live headless cu SwiftShader a intrat în pauze de overload pe buildul probei, iar singura fereastră eligibilă apare la finalul segmentului (tick 841 din 849), prea târziu pentru prefixul de 10 s; proba deterministă de browser publică însă versiunea și o aplică pe toată flota. Din 287 hostul auto-recuperează overload-ul, deci shell-ul nu mai îngheață pe un hitch. UI-ul de profil rămâne 274, setările 279, fizica 282 și persistența 278.
 
 **Documentație:** [Învățarea stilului](10-invatarea-stilului.md) · [Profiluri și propagare](12-profiluri-si-propagare.md) · [Worker-ul de learning](learning-worker.md) · [Pipeline-ul de profil](profile-pipeline.md) · [Activarea profilului](profile-activation.md) · [Bariera de generație](learning-epoch.md) · [Pipeline-ul live](live-learning.md) · [Starea implementării și lacunele](31-stare-implementare-si-lacune.md)
 
@@ -549,13 +549,13 @@ progres sau XP. Focusul, Tab, Escape, contrastul și lipsa listenerilor globali 
 - Nu există încălcări observabile pentru jucător și nici consecințe în review.
 - Nu există o probă de browser cu roșu, STOP și conflict.
 
-**Stare:** Implementat local la 28 noiembrie 2026: un singur controller 036 avansează fazele, 050/051/037 separă roșul, oprirea completă, rolling stop-ul și linia, 038/052 folosesc un sidecar authored și observații reale, 053 execută prin plannerul 041, iar 054 cere recuperare explicită. Raportul determinist are `deadlockStalls: 0` pentru 40 și 56 de actori, iar fixture-ul Chromium trece 5/5 (AI oprit la roșu, jucător pe roșu, notificare). Shell-ul Babylon complet rămâne limitat de pauza 012 `overload` în randarea software headless; proba de browser nu este un gate hardware.
+**Stare:** Implementat local la 28 noiembrie 2026: un singur controller 036 avansează fazele, 050/051/037 separă roșul, oprirea completă, rolling stop-ul și linia, 038/052 folosesc un sidecar authored și observații reale, 053 execută prin plannerul 041, iar 054 cere recuperare explicită. Raportul determinist are `deadlockStalls: 0` pentru 40 și 56 de actori, iar fixture-ul Chromium trece 5/5 (AI oprit la roșu, jucător pe roșu, notificare). Shell-ul Babylon complet a fost limitat la rularea probei de pauza 012 `overload` în randarea software headless; din 287 hostul auto-recuperează overload-ul, dar proba de browser nu este un gate hardware.
 
 **Documentație:** [Autonomie și trafic](06-autonomie-si-trafic.md) · [Semaforare](signals.md) · [Politica STOP](stop-policy.md) · [Regulile STOP](stop-rules.md) · [Prioritate](priority-rules.md) · [Yield](yield-policy.md) · [Schimbarea benzii](lane-change-policy.md) · [Blocaj și reintrare](blocked-recovery.md) · [Conflictele intersecțiilor](intersection-conflicts.md) · [Starea implementării și lacunele](31-stare-implementare-si-lacune.md)
 
 **PBI:** [283](../PBI/README.md) · **Dependențe:** 260, 262, 282.
 
-**Stare:** Done la 28 noiembrie 2026. Shell-ul Babylon complet rămâne limitat de pauza 012 `overload` în randarea software headless; proba de browser folosește fixture-ul Chromium peste modulele reale și nu este un gate hardware.
+**Stare:** Done la 28 noiembrie 2026. Shell-ul Babylon complet a fost limitat la rularea probei de pauza 012 `overload` în randarea software headless; din 287 hostul auto-recuperează overload-ul, dar proba de browser folosește fixture-ul Chromium peste modulele reale și nu este un gate hardware.
 
 ### 284 — Traficul civil complet autonom și preluarea oricărei mașini
 
@@ -618,7 +618,7 @@ Dovezile sunt în [Evidence/284-civil-autonomy](Evidence/284-civil-autonomy/READ
 
 **PBI:** [287](../PBI/README.md) · **Dependențe:** 259, 260, 261, 262, 263, 264, 265, 266, 267, 268, 269, 270, 271, 272, 273, 274, 275, 276, 277, 278, 279, 280, 281, 282, 283, 284, 285, 286.
 
-**Stare:** In Progress la 28 noiembrie 2026 — blocat pe criteriile explicite de release: playtest uman cu minimum 5 participanți (0/5) și FPS/frame pe hardware real pe aceeași revizie (`NOT_VALIDATED`). Defectele de contract UI din 153 au fost reparate (305/308, 0 contract failures, 3 stress findings la zoom 200%). Checklist-ul rulat este cel V1 162 (`NOT_VALIDATED`, 4 PASS / 7 FAIL / 2 NOT_RUN) și nu înlocuiește un checklist V4; nu se declară release-ul închis.
+**Stare:** In Progress la 28 noiembrie 2026 — blocat pe criteriile explicite de release: playtest uman cu minimum 5 participanți (0/5) și FPS/frame pe hardware real pe aceeași revizie (`NOT_VALIDATED`). Defectele de contract UI din 153 au fost reparate (305/308, 0 contract failures, 3 stress findings la zoom 200%), iar verificarea live a găsit și reparat două defecte reale: jocul își dădea pauză singur pe un hitch de warm-up (`overload`) și roțile GLB orbitau mașina în loc să rămână pe pivot. Checklist-ul rulat este cel V1 162 (`NOT_VALIDATED`, 4 PASS / 7 FAIL / 2 NOT_RUN) și nu înlocuiește un checklist V4; nu se declară release-ul închis.
 
 
 ## Legături istorice

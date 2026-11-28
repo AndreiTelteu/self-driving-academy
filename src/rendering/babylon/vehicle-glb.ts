@@ -22,7 +22,7 @@ import { Mesh } from '@babylonjs/core/Meshes/mesh.js';
 import { PBRMaterial } from '@babylonjs/core/Materials/PBR/pbrMaterial.js';
 import { TransformNode } from '@babylonjs/core/Meshes/transformNode.js';
 import { Color3 } from '@babylonjs/core/Maths/math.color.js';
-import { Matrix, Quaternion, Vector3 } from '@babylonjs/core/Maths/math.vector.js';
+import { Quaternion, Vector3 } from '@babylonjs/core/Maths/math.vector.js';
 import type { Scene } from '@babylonjs/core/scene.js';
 import type { VehicleClassKey, VehicleMaterialGroup } from '../vehicle-geometry';
 import { vehiclePaintMultiplier } from '../vehicle-body';
@@ -85,9 +85,13 @@ function materialOf(mesh: AbstractMesh): PBRMaterial | null {
   return material instanceof PBRMaterial ? material : null;
 }
 
-function centreOf(mesh: AbstractMesh): Vector3 {
-  mesh.computeWorldMatrix(true);
-  return mesh.getBoundingInfo().boundingBox.centerWorld.clone();
+/**
+ * The wheel rig overwrites each mesh node's imported rotation with the model yaw, so the centre
+ * must be read from the geometry's own local box. Using `centerWorld` here bakes the imported node
+ * rotation into the offset and the wheel orbits the car once `spinRad` accumulates.
+ */
+function localCentreOf(mesh: AbstractMesh): Vector3 {
+  return mesh.getBoundingInfo().boundingBox.center.clone();
 }
 
 function glbIdFor(driverKind: 'TAXI' | 'CIVILIAN'): string {
@@ -145,8 +149,12 @@ export function createGlbVehicleRig(options: GlbVehicleRigOptions): GlbVehicleRi
     mesh.alwaysSelectAsActiveMesh = true;
     const group = groupForName(mesh.name);
     if (WHEEL_GROUPS.has(group)) {
-      const centre = centreOf(mesh);
-      const key = `${centre.x < 0 ? 'L' : 'R'}:${centre.z < 0 ? 'B' : 'F'}`;
+      const centre = localCentreOf(mesh);
+      mesh.computeWorldMatrix(true);
+      // Track the node's worldside position only to group the four corners: the geometry itself
+      // stays in local space, where the centre is the point that must meet the spin origin.
+      const world = mesh.getBoundingInfo().boundingBox.centerWorld;
+      const key = `${world.x < 0 ? 'L' : 'R'}:${world.z < 0 ? 'B' : 'F'}`;
       const bucket = wheelBuckets.get(key) ?? [];
       bucket.push(mesh);
       wheelBuckets.set(key, bucket);
@@ -198,11 +206,20 @@ export function createGlbVehicleRig(options: GlbVehicleRigOptions): GlbVehicleRi
     const spin = new TransformNode(`vehicle:${entityId}:wheel-spin:${wheelId}`, scene);
     spin.parent = pivot;
     spin.rotationQuaternion = Quaternion.Identity();
+    // The GLB vertices are authored in model space, so each wheel mesh is centred at `centre`.
+    // The spin node sits at the wheel centre; translating the mesh by the rotated (project-space)
+    // centre puts its geometry around the spin origin. Without this offset the whole wheel orbits
+    // the car as `spinRad` accumulates (the "flying wheels" defect).
+    // The mesh lives under `spin`, not under `holder`: its rotated geometry is centred at
+    // `(localX, centre.y, localZ)`, without the holder's vertical model offset. The pivot itself
+    // keeps that offset because it is a direct child of the vehicle root.
+    const centreX = localX,
+      centreY = centre.y,
+      centreZ = localZ;
     for (const mesh of bucket) {
       mesh.parent = spin;
       mesh.rotationQuaternion = rotation.clone();
-      mesh.position.setAll(0);
-      mesh.setPivotMatrix(Matrix.Translation(-centre.x, -centre.y, -centre.z), false);
+      mesh.position.set(-centreX, -centreY, -centreZ);
     }
     pivots.set(wheelId, pivot);
     spinNodes.set(wheelId, spin);

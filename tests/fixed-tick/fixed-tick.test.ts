@@ -9,12 +9,13 @@ import {
 } from '../../src/simulation/index.ts';
 
 const dtMs = 1000 / FIXED_TICK_HZ;
-function fixture(initialTick = 0) {
+function fixture(initialTick = 0, options: { maxFrameDeltaMs?: number } = {}) {
   const mutable = { position: 0, nested: { values: [0] } };
   const commands: number[] = [];
   const stepDurations: number[] = [];
   const loop = createFixedTickLoop({
     initialTick,
+    ...options,
     captureSnapshot: () => mutable,
     step: ({ tick, dtSeconds }) => {
       commands.push(tick);
@@ -109,6 +110,31 @@ test('overload pauses before steps; explicit recovery drains preserved debt with
   assert.ok(loop.getState().debtSeconds < 1e-10);
   assert.equal(loop.frame(frameClock + dtMs).steps, 1);
   assert.equal(loop.getState().tick, 61);
+});
+
+test('opt-in maxFrameDeltaMs drops one stall instead of pausing, and still pauses sustained overload', () => {
+  // One long frame (shader compilation, GC) must not pause a game that keeps up afterwards.
+  const hitch = fixture(0, { maxFrameDeltaMs: 100 }).loop;
+  hitch.frame(0);
+  const stalled = hitch.frame(1000);
+  assert.equal(stalled.state.status, 'running');
+  assert.equal(stalled.steps, MAX_STEPS_PER_FRAME);
+  assert.ok(
+    Math.abs(stalled.state.debtSeconds - (100 - MAX_STEPS_PER_FRAME * dtMs) / 1000) < 1e-12,
+  );
+  assert.equal(stalled.state.activeRealSeconds, 1);
+  assert.equal(hitch.frame(1100).state.status, 'running');
+  assert.equal(hitch.frame(1200).state.status, 'running');
+
+  // Debt that keeps growing across frames is a real overload and still pauses explicitly.
+  const sustained = fixture(0, { maxFrameDeltaMs: 100 }).loop;
+  sustained.frame(0);
+  let status = 'running';
+  for (let frame = 1; frame <= 12 && status === 'running'; frame += 1) {
+    status = sustained.frame(frame * 200).state.status;
+  }
+  assert.equal(status, 'overload');
+  assert.throws(() => fixture(0, { maxFrameDeltaMs: 5 }), /maxFrameDeltaMs/);
 });
 
 test('250 ms threshold is inclusive and a larger debt explicitly overloads', () => {

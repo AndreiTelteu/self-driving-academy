@@ -102,7 +102,7 @@ test('ready and manual pause render without advancing ticks; resume excludes pau
   f.app.dispose();
 });
 
-test('visibility resumes only background pause; overload requires explicit recovery', async () => {
+test('visibility resumes only background pause; overload self-recovers without a pause menu', async () => {
   const f = fixture();
   await f.app.load();
   f.app.play();
@@ -122,18 +122,20 @@ test('visibility resumes only background pause; overload requires explicit recov
   f.hide(false);
   assert.equal(f.app.getState().kind, 'PAUSED');
   f.app.play();
-  f.frame(2000);
-  assert.deepEqual(f.app.getState(), {
-    kind: 'PAUSED',
-    rendererKind: 'WEBGL2',
-    reason: 'overload',
-  });
-  const tick = f.read().tick;
-  f.frame(3000);
-  assert.equal(f.read().tick, tick);
-  f.app.play();
-  f.frame(3000);
-  assert.equal(f.read().tick, tick + 4);
+  // A single slow frame is a hitch, not an overload: the host caps admitted wall time. Sustained
+  // debt growth is a real overload, but the host drains it at the loop's bounded catch-up rate
+  // instead of freezing the game on a pause menu.
+  f.frame(1120);
+  assert.equal(f.app.getState().kind, 'PLAYING');
+  const before = f.read().tick;
+  let now = 1120;
+  for (let frame = 0; frame < 12; frame += 1) {
+    now += 200;
+    f.frame(now);
+    assert.equal(f.app.getState().kind, 'PLAYING');
+    assert.ok(f.read().tick - before <= (frame + 1) * 4);
+  }
+  assert.ok(f.read().tick > before, 'the world keeps advancing through an overload');
   f.app.dispose();
 });
 

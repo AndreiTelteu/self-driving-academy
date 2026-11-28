@@ -173,9 +173,7 @@ async function runBrowserCapture() {
 
   const executablePath =
     process.env.PLAYWRIGHT_EXECUTABLE ??
-    (process.platform === 'win32'
-      ? 'C:/Program Files/Google/Chrome/Application/chrome.exe'
-      : null);
+    (process.platform === 'win32' ? 'C:/Program Files/Google/Chrome/Application/chrome.exe' : null);
   const browser = await chromium.launch({
     headless: true,
     ...(executablePath === null ? {} : { executablePath }),

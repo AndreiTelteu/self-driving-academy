@@ -36,6 +36,7 @@ Capturile din [auditul din 16 noiembrie 2026](Evidence/visual-audit-2026-11-16/R
 - **Prezentarea nu scrie în simulare.** Shaderele, LOD-ul și post-procesarea citesc numai snapshoturi. Calitatea nu schimbă colliderele.
 - **Asseturile sunt licențiate explicit.** Geometria și texturile procedurale rămân create pentru proiect, iar modelele importate sunt CC0 (domeniu public), cu sursa, licența și octeții reali în inventarul 150. Nu se copiază un joc existent. Din 2026-11-24 (PBI 254) personajul, taxiul, sedanul, copacii, lămpile și băncile sunt modele 3D CC0 de la Innerscene, nu forme procedurale; rig-ul procedural rămâne numai ca fallback pentru testele headless.
 - **Fiecare PBI are o dovadă înainte/după.** Harnessul de capturi 239 produce aceleași cadre, cu aceeași cameră și seed, înainte și după schimbare. Comparația este inclusă în dovezi.
+- **Bug reparat în rig-ul GLB (287).** Fiecare mesh de roată are geometria în spațiul modelului și o rotație importată pe nod; recentrarea pe `centerWorld` înainte de a suprascrie acea rotație transforma offset-ul într-o orbită, deci roțile „săreau” în sus pe măsură ce `spinRad` creștea. Acum centrul se citește din cutia locală, rotită cu yaw-ul modelului, iar `tests/rendering/vehicle-glb.test.ts` verifică faptul că centrul fiecărei roți rămâne pe pivot pentru spin 0…112,6 rad.
 - **WebGPU și WebGL2 rămân coerente.** Tone mappingul și spațiul de culoare dau aceeași imagine pe ambele backenduri, conform [WebGPU și performanță](17-webgpu-si-performanta.md).
 
 ## Harnessul de capturi (PBI 239)
