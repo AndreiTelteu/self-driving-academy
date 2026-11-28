@@ -127,7 +127,7 @@ Boardul 001–258 a fost retras. Boardul curent are 29 de taskuri, 259–287, to
 Reguli actualizate:
 
 - Un task Done trebuie să aibă comportament observabil în joc, nu doar module și teste izolate.
-- Gate-urile vechi 220/224/221–223 nu mai există ca taskuri. Contractul de performanță rămâne [Docs/25](../Docs/25-performanta-contracte-si-benchmark.md), iar gate-ul final este [287](../PBI/To Do/287-v4-final-qa-release.md).
+- Gate-urile vechi 220/224/221–223 nu mai există ca taskuri. Contractul de performanță rămâne [Docs/25](../Docs/25-performanta-contracte-si-benchmark.md), iar gate-ul final este [287](README.md).
 - Pentru orice task cu `performance_checks`, păstrează baseline-ul, măsoară aceeași probă și raportează separat costul. FPS-ul headless/software nu înlocuiește hardware-ul real.
 - Un release nu se declară închis cât timp 287 are criterii deschise.
 - Docs/21, Docs/31 și PBI/README se actualizează în același commit cu orice schimbare de scope.
