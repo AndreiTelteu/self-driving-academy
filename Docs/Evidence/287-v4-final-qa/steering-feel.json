@@ -1,0 +1,157 @@
+{
+  "version": "287-steering-feel-v1",
+  "generatedAt": "2026-11-29T12:37:14.170Z",
+  "commit": "9e88f2850f44d67935419bf1ef877510b6fff50b",
+  "status": "PASS",
+  "model": "progressive hold authority = base + (1-base)·(hold/ramp)²; ramp = 0.7 s × (2/rise) × (1 + 0.9·speed/35); release/direction change resets the hold; speed envelope unchanged",
+  "rows": [
+    {
+      "speedMps": 0,
+      "envelope": 1,
+      "holds": {
+        "50": 0.0847,
+        "100": 0.0988,
+        "200": 0.1551,
+        "400": 0.3804,
+        "600": 0.7474,
+        "800": 1,
+        "1200": 1
+      },
+      "spam": {
+        "max": 0.0988,
+        "average": 0.0421
+      },
+      "releaseReset": 0.0333
+    },
+    {
+      "speedMps": 10,
+      "envelope": 0.9673,
+      "holds": {
+        "50": 0.0803,
+        "100": 0.0889,
+        "200": 0.1234,
+        "400": 0.2613,
+        "600": 0.4911,
+        "800": 0.8129,
+        "1200": 0.9673
+      },
+      "spam": {
+        "max": 0.0889,
+        "average": 0.039
+      },
+      "releaseReset": 0.0333
+    },
+    {
+      "speedMps": 20,
+      "envelope": 0.8694,
+      "holds": {
+        "50": 0.0713,
+        "100": 0.0767,
+        "200": 0.098,
+        "400": 0.1834,
+        "600": 0.3258,
+        "800": 0.5251,
+        "1200": 0.8694
+      },
+      "spam": {
+        "max": 0.0767,
+        "average": 0.0345
+      },
+      "releaseReset": 0.0333
+    },
+    {
+      "speedMps": 30,
+      "envelope": 0.7061,
+      "holds": {
+        "50": 0.0575,
+        "100": 0.0607,
+        "200": 0.0734,
+        "400": 0.1241,
+        "600": 0.2086,
+        "800": 0.3269,
+        "1200": 0.6649
+      },
+      "spam": {
+        "max": 0.0607,
+        "average": 0.0274
+      },
+      "releaseReset": 0.0333
+    }
+  ],
+  "sensitivity": {
+    "0": 0.1281,
+    "50": 0.3804,
+    "100": 0.8274
+  },
+  "live": {
+    "first": 0.03333333333333333,
+    "held": 1,
+    "released": 0
+  },
+  "checks": [
+    {
+      "id": "tap-100ms-light",
+      "status": "PASS",
+      "detail": "0.0988 < 0.15"
+    },
+    {
+      "id": "hold-800ms-full",
+      "status": "PASS",
+      "detail": "1 > 0.9"
+    },
+    {
+      "id": "hold-vs-tap",
+      "status": "PASS",
+      "detail": "1 > 4 × 0.0988"
+    },
+    {
+      "id": "spam-cannot-out-turn",
+      "status": "PASS",
+      "detail": "0.0421"
+    },
+    {
+      "id": "high-speed-slower-tap",
+      "status": "PASS",
+      "detail": "0.0607 < 0.0988"
+    },
+    {
+      "id": "high-speed-slower-hold",
+      "status": "PASS",
+      "detail": "0.3269 < 1"
+    },
+    {
+      "id": "envelope-respected",
+      "status": "PASS",
+      "detail": "every command within the speed envelope"
+    },
+    {
+      "id": "sensitivity-monotonic",
+      "status": "PASS",
+      "detail": "0.1281 < 0.3804 < 0.8274"
+    },
+    {
+      "id": "deterministic",
+      "status": "PASS",
+      "detail": "two identical 800 ms traces are byte-equal"
+    },
+    {
+      "id": "live-composition-first-tick-light",
+      "status": "PASS",
+      "detail": "0.03333333333333333"
+    },
+    {
+      "id": "live-composition-hold-full",
+      "status": "PASS",
+      "detail": "1"
+    },
+    {
+      "id": "live-composition-release-zero",
+      "status": "PASS",
+      "detail": "0"
+    }
+  ],
+  "limitations": [
+    "Deterministic input trace, not a human playtest.",
+    "The physics/tyre response is unchanged; only the keyboard command envelope is measured here."
+  ]
+}

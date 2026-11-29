@@ -182,6 +182,13 @@ intern; boardings/completions erau re-sortate per cursă; hostul urca la trei pa
 rămânea la 50 ms. Dovezile reproductibile sunt
 [live-performance.json](live-performance.json) și [live-performance.md](live-performance.md).
 
+**Re-măsurare pe `9e88f285` (steering).** Sonda a rulat cu o a doua fereastră de joc deschisă
+(Chrome-ul utilizatorului) și a măsurat **10 FPS** (tick shell 26 ms, world 20 ms). Nu este o
+comparație validă: steering-ul nu atinge tick-ul de simulare (pe jos se face doar `clear()`), iar a
+doua fereastră consuma CPU/GPU. Dovada de performanță rămâne `c2e04256` (29,9 FPS p50); o
+re-măsurare curată pe commitul final, cu o singură fereastră de joc, este necesară înainte de
+release.
+
 ## 8. Steering progresiv la tastatură (handling QA)
 
 Direcția ținută nu mai sare direct la factorul de viteză. Filtrul 025 crește autoritatea cu
@@ -212,7 +219,8 @@ nu au fost modificate, deci senzația finală se validează în joc.
 - Nu există încă playtest uman cu cinci participanți (0/5); `fps-hardware` este măsurat pe laptopul
   de referință, dar captura WEBGL2 are avertismentul de reproductibilitate 220 pe main/tick/learning.
 - Proba live este pe o singură mașină și un singur profil de browser: 29,9 FPS p50, dar p95 50,1 ms;
-  nu este un playtest și nu promite 60 FPS pe hardware integrat.
+  nu este un playtest și nu promite 60 FPS pe hardware integrat. Re-măsurarea pe commitul de steering
+  cu o a doua fereastră de joc deschisă a dat 10 FPS și nu se folosește ca dovadă.
 - Steering-feel este un trace determinist de input la 60 Hz; senzația umană rămâne de validat în
   playtest, iar fizica/anvelopele nu au fost modificate.
 - Capturile 220 rămân pe `2cce112c`; optimizările live sunt pe `c2e04256` și nu au fost re-capturate
