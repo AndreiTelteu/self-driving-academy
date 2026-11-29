@@ -9,7 +9,14 @@ import {
 } from '../../src/simulation/index.ts';
 
 const dtMs = 1000 / FIXED_TICK_HZ;
-function fixture(initialTick = 0, options: { maxFrameDeltaMs?: number } = {}) {
+function fixture(
+  initialTick = 0,
+  options: {
+    maxFrameDeltaMs?: number;
+    maxStepsPerFrame?: number;
+    shedUnservedTime?: boolean;
+  } = {},
+) {
   const mutable = { position: 0, nested: { values: [0] } };
   const commands: number[] = [];
   const stepDurations: number[] = [];
@@ -68,6 +75,28 @@ test('first frame anchors time; fractional boundaries produce previous/current i
   assert.ok(Math.abs((halfway.interpolated?.position ?? -1) - 0.5) < 1e-10);
   assert.equal(halfway.state.snapshots?.previous.position, 0);
   assert.equal(halfway.state.snapshots?.current.position, 1);
+});
+
+test('host frame pacing caps catch-up at two steps and drops a still-owed step', () => {
+  const { loop, commands } = fixture(0, { maxStepsPerFrame: 2, shedUnservedTime: true });
+  loop.frame(0);
+  const first = loop.frame(50);
+  assert.equal(first.steps, 2);
+  assert.equal(first.state.debtSeconds, 0);
+  assert.equal(first.state.status, 'running');
+  assert.equal(commands.length, 2);
+  const next = loop.frame(84);
+  assert.equal(next.steps, 2);
+  assert.equal(loop.getState().tick, 4);
+  assert.ok(loop.getState().debtSeconds < 0.001);
+  assert.throws(
+    () => fixture(0, { maxStepsPerFrame: 0 }),
+    /maxStepsPerFrame must be an integer between one and four/,
+  );
+  assert.throws(
+    () => fixture(0, { maxStepsPerFrame: 5 }),
+    /maxStepsPerFrame must be an integer between one and four/,
+  );
 });
 
 test('catchup executes at most four constant steps and retains the rest of debt', () => {

@@ -78,6 +78,40 @@ test('normal/dense contexts match exhaustive IDs, lanes, leaders, signals and co
     bus.dispose();
   }
 });
+test('trusted internal frames build the same contexts and keep the scope/tick fences', () => {
+  const { map, policy, frame } = roadContextFixture(false);
+  const strict = createRoadContext(map, { priorityPolicy: policy, queryRadiusM: 60 });
+  const trusted = createRoadContext(map, { priorityPolicy: policy, queryRadiusM: 60 });
+  strict.updateFrame(frame);
+  trusted.updateFrame(frame, { trusted: true });
+  for (const actor of frame.vehicles)
+    assert.deepEqual(
+      projection(read(trusted, actor.id, true)),
+      projection(read(strict, actor.id, true)),
+    );
+  const tickAhead = {
+    ...frame,
+    tick: 1,
+    signals: frame.signals.map((signal) => ({ ...signal, tick: 1 })),
+  };
+  trusted.updateFrame(tickAhead, { trusted: true });
+  assert.throws(() => trusted.updateFrame(frame, { trusted: true }), /Stale road context tick/);
+  assert.throws(
+    () =>
+      trusted.updateFrame(
+        {
+          ...frame,
+          tick: 2,
+          sessionId: 'foreign-session',
+          signals: frame.signals.map((signal) => ({ ...signal, tick: 2 })),
+        },
+        { trusted: true },
+      ),
+    /Stale\/foreign road context world/,
+  );
+  strict.dispose();
+  trusted.dispose();
+});
 test('lateral, opposite-direction and overpass vehicles never become false leaders', () => {
   const { map, policy, frame } = roadContextFixture(false),
     subject = { ...frame.vehicles[4], positionM: { x: -110, y: 0, z: -20 }, distances: [] };

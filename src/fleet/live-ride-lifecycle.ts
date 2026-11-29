@@ -820,11 +820,15 @@ export function createLiveRideLifecycle(options: unknown): LiveRideLifecycle {
     });
   }
 
-  function rideView(ride: RideRecord): LiveRideLifecycleRideView {
+  function rideView(
+    ride: RideRecord,
+    boardings: ReadonlyMap<string, PickupBoarding>,
+    completions: ReadonlyMap<string, DropoffCompletion>,
+  ): LiveRideLifecycleRideView {
     const pickupAttempt = pickup.attempt(ride.rideId),
       dropoffAttempt = dropoff.attempt(ride.rideId),
-      boarding = pickup.boardings().find((entry) => entry.rideId === ride.rideId) ?? null,
-      completion = dropoff.completions().find((entry) => entry.rideId === ride.rideId) ?? null,
+      boarding = boardings.get(ride.rideId) ?? null,
+      completion = completions.get(ride.rideId) ?? null,
       receipt = terminalByRide.get(ride.rideId);
     return Object.freeze({
       rideId: ride.rideId,
@@ -900,6 +904,8 @@ export function createLiveRideLifecycle(options: unknown): LiveRideLifecycle {
 
   function snapshot(): LiveRideLifecycleSnapshot {
     if (disposed) return emptySnapshot();
+    const boardings = new Map(pickup.boardings().map((entry) => [entry.rideId, entry])),
+      completions = new Map(dropoff.completions().map((entry) => [entry.rideId, entry]));
     const active = lifecycle
         .active()
         .slice()
@@ -908,7 +914,7 @@ export function createLiveRideLifecycle(options: unknown): LiveRideLifecycle {
         .terminal()
         .slice()
         .sort((left, right) => compareText(left.rideId, right.rideId)),
-      views = [...active, ...terminal].map(rideView);
+      views = [...active, ...terminal].map((ride) => rideView(ride, boardings, completions));
     let waitingPickup = 0,
       boarding = 0,
       onboard = 0,

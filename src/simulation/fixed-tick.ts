@@ -56,6 +56,18 @@ export interface FixedTickOptions<T, View> {
    * `OVERLOAD_DEBT_MS` pauses the loop.
    */
   readonly maxFrameDeltaMs?: number;
+  /**
+   * Host frame-pacing cap (1…4, default 4). A host that renders at ~30 Hz can cap catch-up at two
+   * steps so a slow frame settles at 33 ms instead of spiralling into a three-step/50 ms cadence.
+   * The pure 008 default remains four.
+   */
+  readonly maxStepsPerFrame?: number;
+  /**
+   * Opt-in: when the cap is reached and a full step is still owed, drop that owed span instead of
+   * carrying it into the next frame. The simulation loses time (no fast-forward), which is the same
+   * policy as `maxFrameDeltaMs`; without it a 20 Hz host keeps owing a step and never recovers.
+   */
+  readonly shedUnservedTime?: boolean;
   /** Return a finite plain-data tree; the loop owns a frozen defensive copy. */
   readonly captureSnapshot: () => T;
   /** Synchronous, tick-addressed commands only; callbacks must return undefined. */
@@ -68,6 +80,8 @@ export interface FixedTickOptions<T, View> {
 }
 export interface FixedTickLoop<T, View> {
   frame(nowMs: number): FixedTickFrame<T, View>;
+  /** Host pacing knob (1…4); the default remains four for strict callers. */
+  setMaxStepsPerFrame(steps: number): void;
   pause(nowMs: number, reason?: 'manual' | 'background'): void;
   /** Explicit overload resumption drains debt without admitting additional wall time. */
   resume(nowMs: number): void;
@@ -136,6 +150,15 @@ export function createFixedTickLoop<T, View>(
         configuredMaxFrameDeltaMs <= 60000),
     'maxFrameDeltaMs must be a finite interval between one fixed step and 60 s',
   );
+  const configuredMaxSteps = options.maxStepsPerFrame;
+  const maxStepsPerFrame = (steps: number) =>
+    requireContract(
+      Number.isInteger(steps) && steps >= 1 && steps <= MAX_STEPS_PER_FRAME,
+      'maxStepsPerFrame must be an integer between one and four',
+    );
+  maxStepsPerFrame(configuredMaxSteps ?? MAX_STEPS_PER_FRAME);
+  let maxSteps = configuredMaxSteps ?? MAX_STEPS_PER_FRAME;
+  const shedUnservedTime = options.shedUnservedTime === true;
   let tick = initialTick;
   let status: FixedTickStatus = 'running';
   let clockMs: number | null = null;
@@ -203,7 +226,7 @@ export function createFixedTickLoop<T, View>(
       busy = true;
       try {
         if (status === 'running' || status === 'recovering') {
-          while (steps < MAX_STEPS_PER_FRAME && debtMs + BOUNDARY_EPSILON_MS >= STEP_MS) {
+          while (steps < maxSteps && debtMs + BOUNDARY_EPSILON_MS >= STEP_MS) {
             stage = 'step';
             attemptedTick = readTick(tick + 1);
             const result: unknown = options.step(
@@ -221,6 +244,8 @@ export function createFixedTickLoop<T, View>(
             debtMs = Math.max(0, debtMs - STEP_MS);
             steps += 1;
           }
+          if (shedUnservedTime && steps === maxSteps && debtMs + BOUNDARY_EPSILON_MS >= STEP_MS)
+            debtMs = 0;
           if (status === 'recovering' && debtMs + BOUNDARY_EPSILON_MS < STEP_MS) {
             status = 'running';
             recoveryPending = false;
@@ -239,6 +264,11 @@ export function createFixedTickLoop<T, View>(
         busy = false;
       }
       return Object.freeze({ state: getState(), steps, interpolated });
+    },
+    setMaxStepsPerFrame(steps: number) {
+      assertAvailable();
+      maxStepsPerFrame(steps);
+      maxSteps = steps;
     },
     pause(nowMs: number, reason: 'manual' | 'background' = 'manual') {
       assertAvailable();

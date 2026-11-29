@@ -202,7 +202,12 @@ export interface GameShellStatus {
   /** Un port sau lumea a eșuat într-un tick; shell-ul refuză orice pas până la o lume nouă. */
   readonly fault: string | null;
   readonly pause: PauseFocusStats;
-  readonly costs: Readonly<{ tick: GameShellCostSummary; present: GameShellCostSummary }>;
+  readonly costs: Readonly<{
+    tick: GameShellCostSummary;
+    present: GameShellCostSummary;
+    /** Per-port tick cost, in the shell order; `world` is the attached V3 composition step. */
+    systems: Readonly<Partial<Record<GameSystemId, GameShellCostSummary>>>;
+  }>;
   readonly disposed: boolean;
 }
 
@@ -329,6 +334,8 @@ export function createGameShell(options: GameShellOptions): GameShell {
   let maxActiveWorlds = 0;
   const systemSteps = new Map<GameSystemId, number>();
   for (const system of GAME_SYSTEMS) systemSteps.set(system.id, 0);
+  const systemSamples = new Map<GameSystemId, number[]>();
+  for (const system of GAME_SYSTEMS) systemSamples.set(system.id, []);
   const tickSamples: number[] = [];
   const presentSamples: number[] = [];
 
@@ -338,6 +345,16 @@ export function createGameShell(options: GameShellOptions): GameShell {
   const sample = (samples: number[], startedAt: number): void => {
     if (samples.length >= COST_SAMPLES) samples.shift();
     samples.push(Math.max(0, now() - startedAt));
+  };
+  // Per-port diagnostics use the real monotonic clock, never the injected host clock: reading the
+  // host clock twice per port would change its observable cadence in tests and fixtures.
+  const systemNow =
+    typeof performance !== 'undefined' && typeof performance.now === 'function'
+      ? () => performance.now()
+      : null;
+  const sampleDuration = (samples: number[], durationMs: number): void => {
+    if (samples.length >= COST_SAMPLES) samples.shift();
+    samples.push(Math.max(0, durationMs));
   };
   const statusOf = (): GameShellStatus => {
     const pause = pauseFocus.getState();
@@ -390,7 +407,18 @@ export function createGameShell(options: GameShellOptions): GameShell {
       reentrantTicks,
       fault,
       pause: pauseFocus.getStats(),
-      costs: Object.freeze({ tick: summarise(tickSamples), present: summarise(presentSamples) }),
+      costs: Object.freeze({
+        tick: summarise(tickSamples),
+        present: summarise(presentSamples),
+        systems: Object.freeze(
+          Object.fromEntries(
+            GAME_SYSTEMS.map((system) => [
+              system.id,
+              summarise(systemSamples.get(system.id) ?? []),
+            ]),
+          ),
+        ) as Readonly<Partial<Record<GameSystemId, GameShellCostSummary>>>,
+      }),
       disposed,
     });
   };
@@ -463,7 +491,10 @@ export function createGameShell(options: GameShellOptions): GameShell {
       try {
         for (const system of GAME_SYSTEMS) {
           if (system.id === 'world') {
+            const startedSystem = systemNow?.();
             world.step(tick);
+            if (startedSystem !== undefined && systemNow !== null)
+              sampleDuration(systemSamples.get('world')!, systemNow() - startedSystem);
             systemSteps.set('world', (systemSteps.get('world') ?? 0) + 1);
             continue;
           }
@@ -472,7 +503,10 @@ export function createGameShell(options: GameShellOptions): GameShell {
             portsAbsent += 1;
             continue;
           }
+          const startedPort = systemNow?.();
           port.step(tickContext);
+          if (startedPort !== undefined && systemNow !== null)
+            sampleDuration(systemSamples.get(system.id)!, systemNow() - startedPort);
           portsCalled += 1;
           systemSteps.set(system.id, (systemSteps.get(system.id) ?? 0) + 1);
         }

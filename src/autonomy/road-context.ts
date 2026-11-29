@@ -133,7 +133,7 @@ export interface RoadContextStats {
   readonly index: ReturnType<SpatialIndex['getStats']>;
 }
 export interface RoadContextEngine {
-  updateFrame(frame: RoadContextFrame): void;
+  updateFrame(frame: RoadContextFrame, options?: { readonly trusted?: boolean }): void;
   getContext(vehicleId: string, options?: { readonly force?: boolean }): RoadContext | null;
   invalidate(vehicleId: string, incarnation: number): boolean;
   /** Explicit new owner scope, including session switches. Clears all dynamic ownership. */
@@ -452,6 +452,41 @@ function prepare(
     throw error;
   }
 }
+/**
+ * Internal fast path for the one producer that builds `RoadContextFrame` on every tick
+ * (`civil-traffic.ts`). The frame is a locally constructed, typed projection: no caller data,
+ * accessors or foreign prototypes enter it. Validation/copying is skipped, but the scope/tick
+ * fences and the spatial/actor indexes are still built exactly as in `prepare`.
+ */
+function prepareTrusted(input: RoadContextFrame): PreparedFrame {
+  const index = createSpatialIndex();
+  try {
+    for (const vehicle of input.vehicles)
+      index.upsert({
+        id: vehicle.id,
+        incarnation: vehicle.incarnation,
+        kind: 'VEHICLE',
+        shape: { type: 'SPHERE', centerM: vehicle.positionM, radiusM: vehicle.radiusM },
+      });
+    for (const entity of input.obstacles) index.upsert(entity);
+    for (const entity of input.zones) index.upsert(entity);
+    const signalByMovement = new Map<string, Map<string, MovementSignal>>();
+    for (const signal of input.signals) {
+      const byMovement = signalByMovement.get(signal.intersectionId);
+      if (byMovement) byMovement.set(signal.movementId, signal);
+      else signalByMovement.set(signal.intersectionId, new Map([[signal.movementId, signal]]));
+    }
+    return {
+      frame: input,
+      index,
+      actors: new Map(input.vehicles.map((vehicle) => [vehicle.id, vehicle])),
+      signalByMovement,
+    };
+  } catch (error) {
+    index.dispose();
+    throw error;
+  }
+}
 function insideIntersection(map: RoadMap, intersectionId: string, p: Vector3): boolean {
   const junction = map.intersections.find((item) => item.id === intersectionId);
   if (!junction) return false;
@@ -673,11 +708,12 @@ export function createRoadContext(
     emptyIndex = createSpatialIndex();
   }
   return Object.freeze({
-    updateFrame(inputFrame: RoadContextFrame) {
+    updateFrame(inputFrame: RoadContextFrame, options?: { readonly trusted?: boolean }) {
       alive();
       busy = true;
       try {
-        const source = record(inputFrame),
+        const trusted = options?.trusted === true;
+        const source = trusted ? inputFrame : record(inputFrame),
           sourceSession = id(source.sessionId, 256),
           sourceEpoch = integer(source.worldEpoch),
           sourceTick = integer(source.tick);
@@ -686,7 +722,7 @@ export function createRoadContext(
           throw new Error('Stale/foreign road context world');
         if (current && sourceEpoch === current.frame.worldEpoch && sourceTick < current.frame.tick)
           throw new Error('Stale road context tick');
-        const next = prepare(inputFrame, map, conflicts);
+        const next = trusted ? prepareTrusted(inputFrame) : prepare(inputFrame, map, conflicts);
         const liveIdentities = [
           ...next.frame.vehicles.map((actor) => ({
             id: actor.id,

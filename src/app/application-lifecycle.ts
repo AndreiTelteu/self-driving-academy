@@ -1,4 +1,4 @@
-import { createFixedTickLoop, MAX_FRAME_DELTA_MS } from '../simulation';
+import { createFixedTickLoop, MAX_FRAME_DELTA_MS, MAX_STEPS_PER_FRAME } from '../simulation';
 import type { FixedTickFrame, FixedTickLoop, FixedTickOptions } from '../simulation';
 import type { BackendPreference } from '../rendering';
 import type { RenderSession } from './rendering-lifecycle';
@@ -44,6 +44,31 @@ export function createApplicationLifecycle<T, View>(services: LifecycleServices<
   let frame: number | undefined;
   let disposers: (() => void)[] = [];
   let disposed = false;
+  /** Host frame pacing: a sustained >40 ms cadence drops to two steps; 120 fast frames restore it. */
+  const SLOW_FRAME_MS = 40;
+  const SLOW_FRAMES_BEFORE_PACING = 8;
+  const FAST_FRAMES_BEFORE_CATCHUP = 120;
+  let lastFrameAt: number | null = null;
+  let slowFrames = 0;
+  let fastFrames = 0;
+  let pacedSteps = MAX_STEPS_PER_FRAME;
+  const observePacing = (elapsedMs: number): void => {
+    if (loop === undefined || elapsedMs <= 0) return;
+    if (elapsedMs > SLOW_FRAME_MS) {
+      slowFrames += 1;
+      fastFrames = 0;
+    } else {
+      fastFrames += 1;
+      slowFrames = 0;
+    }
+    if (pacedSteps === MAX_STEPS_PER_FRAME && slowFrames >= SLOW_FRAMES_BEFORE_PACING) {
+      pacedSteps = 2;
+      loop.setMaxStepsPerFrame(2);
+    } else if (pacedSteps === 2 && fastFrames >= FAST_FRAMES_BEFORE_CATCHUP) {
+      pacedSteps = MAX_STEPS_PER_FRAME;
+      loop.setMaxStepsPerFrame(MAX_STEPS_PER_FRAME);
+    }
+  };
   const show = (next: ApplicationState): void => {
     state = Object.freeze(next);
     services.show(state);
@@ -51,6 +76,10 @@ export function createApplicationLifecycle<T, View>(services: LifecycleServices<
   const release = (): void => {
     const cleanup = disposers;
     disposers = [];
+    lastFrameAt = null;
+    slowFrames = 0;
+    fastFrames = 0;
+    pacedSteps = MAX_STEPS_PER_FRAME;
     const ownedBackend = backend;
     const ownedLoop = loop;
     const ownedFrame = frame;
@@ -108,9 +137,13 @@ export function createApplicationLifecycle<T, View>(services: LifecycleServices<
     frame = undefined;
     if (disposed || !backend || !loop) return;
     try {
+      const now = services.now();
+      const elapsed = lastFrameAt === null ? 0 : now - lastFrameAt;
+      lastFrameAt = now;
       // READY/PAUSED still render, without calling the tick loop or admitting time.
       if (state.kind === 'PLAYING') {
-        const result = loop.frame(services.now());
+        observePacing(elapsed);
+        const result = loop.frame(now);
         if (result.state.fault) throw result.state.fault.error;
         services.present?.(result);
         if (result.state.status === 'overload') {
@@ -118,7 +151,7 @@ export function createApplicationLifecycle<T, View>(services: LifecycleServices<
           // spiral. Pausing the whole game on a warm-up/GC hitch is hostile: auto-recover and
           // let the next frames drain the debt (visible as a short catch-up). 008 still exposes
           // the overload state and its explicit recovery, but the host no longer shows the menu.
-          loop.resume(services.now());
+          loop.resume(now);
         }
       }
       backend.render();
@@ -151,6 +184,9 @@ export function createApplicationLifecycle<T, View>(services: LifecycleServices<
           loop = createFixedTickLoop({
             ...services.createSimulation(),
             maxFrameDeltaMs: MAX_FRAME_DELTA_MS,
+            // A step that a slow host cannot serve is dropped (the same policy as maxFrameDeltaMs)
+            // instead of being carried forward, so a 20–25 Hz cadence cannot spiral into 15 Hz.
+            shedUnservedTime: true,
           });
           loop.pause(services.now());
           disposers.push(

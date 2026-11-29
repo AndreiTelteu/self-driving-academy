@@ -582,8 +582,24 @@ function trafficHeadingFromCompositionYaw(yawRad: number): number {
   return normalizeAngle(Math.PI / 2 - yawRad);
 }
 
+/**
+ * `trafficActorVehicle` runs once per 058 actor on every tick. Resolving the lane with
+ * `layout.lanes.find` was O(actors × lanes) each tick; the layout is immutable, so the index is
+ * built once per layout.
+ */
+type LayoutLane = CityLayout['lanes'][number];
+const LANE_INDEX = new WeakMap<CityLayout, ReadonlyMap<string, LayoutLane>>();
+function laneById(layout: CityLayout, laneId: string): LayoutLane | undefined {
+  let index = LANE_INDEX.get(layout);
+  if (index === undefined) {
+    index = new Map(layout.lanes.map((lane) => [lane.laneId, lane]));
+    LANE_INDEX.set(layout, index);
+  }
+  return index.get(laneId);
+}
+
 function trafficActorVehicle(actor: CivilActorSnapshot, layout: CityLayout): CompositionVehicle {
-  const lane = layout.lanes.find((candidate) => candidate.laneId === actor.laneId);
+  const lane = laneById(layout, actor.laneId);
   return Object.freeze({
     vehicleId: actor.vehicleId,
     driverKind: actor.driverKind,

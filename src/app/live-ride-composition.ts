@@ -74,6 +74,11 @@ export interface LiveRideComposition {
   setTaxiStatus(taxiId: unknown, status: unknown): ReturnType<LiveRideLifecycle['setTaxiStatus']>;
   setServiceState(state: unknown): EtaServiceState;
   snapshot(): LiveRideCompositionSnapshot;
+  /**
+   * The 061 ride states only. The per-tick mission port needs just `rides`; it must not pay for one
+   * 147 visual frame per retained ride (that snapshot stays for tests, panels and debug reads).
+   */
+  rideStates(): LiveRideLifecycleSnapshot;
   /** One 147 frame for the selected/player taxi, or a reset frame when there is no ride. */
   passenger(input: LiveRidePassengerRequest): PassengerVisualFrame;
   /** One 073 HUD frame from the real registry, lifecycle and ETA. */
@@ -252,6 +257,7 @@ export function createLiveRideComposition(
       return lifecycle.setServiceState(state);
     },
     snapshot,
+    rideStates: () => lifecycle.snapshot(),
     passenger,
     hud(input: TaxiHudFrame): TaxiHudSnapshot {
       assertLive();

@@ -212,6 +212,24 @@ trec `--check`-ul. Captura WEBGL2 are un avertisment de reproductibilitate 220 p
 (29/29/81% spread, în bugetele absolute); este raportat, nu ascuns. Release-ul 287 rămâne In Progress
 pe playtest-ul uman și checklist-ul V4, nu pe performanță.
 
+**Gate-ul 220 nu este FPS-ul shell-ului complet.** Harness-ul 220 simulează flota cu o cameră fixă
+îndepărtată și nu montează HUD-ul, cursele live, misiunile, learning-ul, economia sau pietonii
+shell-ului; de aceea poate raporta 17 ms în timp ce jocul real rulează mult mai lent. Proba CDP pe
+buildul de producție la 1904×985, WebGPU, MEDIUM, cu 24 taxiuri + 40 civili + 96 pietoni, a găsit
+**13,8–15,3 FPS** înainte de optimizările din 29 noiembrie. Cauzele măsurate cu profilul CPU:
+fiecare cadru de pasager reconstruia hărțile de zone și noduri ale întregii hărți pentru **fiecare**
+cursă activă; `trafficActorVehicle` căuta banda cu `layout.lanes.find` pentru fiecare actor la
+fiecare tick; contextul rutier revalida și copia integral cadrul construit intern; iar hostul urca
+la trei pași per cadru și rămânea în cadenta de 50 ms. După cache-ul `WeakMap`, `rideStates()` fără
+cadrele 147, indexul de benzi, calea `trusted` a contextului rutier, indexul boardings/completions și
+reducerea catch-up-ului hostului la doi pași după 8 cadre consecutive peste 40 ms (cu renunțarea la
+pasul rămas), cu revenire la patru pași după 120 de cadre rapide, tick-ul shell a scăzut
+de la ~11,6 la ~9,3 ms, iar cadrul de la 50–66 la ~33–35 ms: **~29 FPS** pe aceeași mașină.
+`kernel-ul` 008 păstrează patru pași pentru apelanții stricti; doar hostul jocului coboară adaptiv
+la doi pași. Sonda reproductibilă este `npm run perf:live-fps` și scrie
+`Docs/Evidence/287-v4-final-qa/live-performance.json`. Ea nu înlocuiește playtest-ul uman de cinci
+participanți și nu se compară cu capturile 220.
+
 **Cinci repetări.** Miezul portabil rulează de cinci ori; toate cele cinci builduri au aceiași bytes
 (6 125 279 B, digest `3ac5f69c276c`), iar cele cinci probe structurale au același digest
 (`b6c188a777eb626e`) și aceleași 923 de elemente: variație 0. Pentru probele cronometrate nu se inventează

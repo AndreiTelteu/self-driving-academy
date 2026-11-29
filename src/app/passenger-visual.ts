@@ -13,7 +13,7 @@ import type {
   PassengerVisualLabels,
   PassengerVisualPhase,
 } from '../ui';
-import type { RoadMap } from '../world';
+import type { RoadMap, ServiceZone } from '../world';
 
 /**
  * 147 composition root. It reads the real 061 ride and the real 032 service-zone anchors and turns
@@ -150,6 +150,31 @@ function freezeOmission(omission: PassengerMarkerOmission): PassengerMarkerOmiss
 }
 
 /**
+ * The live snapshot asks for one frame per active ride on every tick, so rebuilding both lookup
+ * tables from the whole validated map each time was O(rides × nodes) with a large allocation
+ * churn. The map is immutable for its world epoch, so the tables are built once and reused; a
+ * non-drawable frame does not even need them.
+ */
+interface PassengerMapTables {
+  readonly zones: ReadonlyMap<string, ServiceZone>;
+  readonly nodes: ReadonlyMap<
+    string,
+    { readonly x: number; readonly y: number; readonly z: number }
+  >;
+}
+const MAP_TABLES = new WeakMap<RoadMap, PassengerMapTables>();
+function passengerMapTables(map: RoadMap): PassengerMapTables {
+  const cached = MAP_TABLES.get(map);
+  if (cached !== undefined) return cached;
+  const tables: PassengerMapTables = {
+    zones: new Map(map.serviceZones.map((zone) => [zone.id, zone])),
+    nodes: new Map(map.geometry.nodes.map((node) => [node.id, node.positionM])),
+  };
+  MAP_TABLES.set(map, tables);
+  return tables;
+}
+
+/**
  * Reads one frame from the real 061 ride and the real 032 anchors. A terminal or absent ride becomes
  * `NONE` with `reset: true`; a ride claimed by another taxi is treated as foreign and is not drawn.
  */
@@ -167,17 +192,17 @@ export function readPassengerVisualFrame(
     phase = drawable === undefined ? 'NONE' : phaseFor(drawable.state),
     occupancy = occupancyFor(phase),
     passengerVisible = visibleFor(phase),
-    zones = new Map(map.serviceZones.map((zone) => [zone.id, zone])),
-    nodes = new Map(map.geometry.nodes.map((node) => [node.id, node.positionM])),
     markers: PassengerMarker[] = [],
     omissions: PassengerMarkerOmission[] = [];
+  let tables: PassengerMapTables | undefined;
   const place = (rideRecord: RideRecord, role: 'PICKUP' | 'DROPOFF', zoneId: string): boolean => {
-    const zone = zones.get(zoneId);
+    tables ??= passengerMapTables(map);
+    const zone = tables.zones.get(zoneId);
     if (zone === undefined) {
       omissions.push(freezeOmission({ role, zoneId, reason: 'ZONE_MISSING' }));
       return false;
     }
-    const anchor = nodes.get(zone.anchorNodeId);
+    const anchor = tables.nodes.get(zone.anchorNodeId);
     if (anchor === undefined) {
       omissions.push(freezeOmission({ role, zoneId, reason: 'ANCHOR_MISSING' }));
       return false;

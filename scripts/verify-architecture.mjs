@@ -63,12 +63,24 @@ function inspect(file, source) {
     if (token.text === 'require')
       errors.push(`${file}: require is forbidden; use static ESM imports`);
     if (token.text === 'import' && tokens[index + 1]?.text === '(') {
-      const permitted =
-        file.replaceAll('\\', '/') === 'rendering/babylon/dev-inspector.ts' &&
+      const normalizedFile = file.replaceAll('\\', '/');
+      const permittedInspector =
+        normalizedFile === 'rendering/babylon/dev-inspector.ts' &&
         tokens[index + 2]?.kind === SyntaxKind.StringLiteral &&
         tokens[index + 2]?.value === '@babylonjs/inspector' &&
         tokens[index + 3]?.text === ')';
-      if (!permitted)
+      // PBI 287 bundle split: only these two exact lazy edges keep the critical transfer under the
+      // fixed cap. Every other dynamic import remains an architecture error.
+      const permittedBundleSplit =
+        (normalizedFile === 'vehicles/rapier/live.ts' &&
+          tokens[index + 2]?.kind === SyntaxKind.StringLiteral &&
+          tokens[index + 2]?.value === './index' &&
+          tokens[index + 3]?.text === ')') ||
+        (normalizedFile === 'rendering/babylon/glb-model-library.ts' &&
+          tokens[index + 2]?.kind === SyntaxKind.StringLiteral &&
+          tokens[index + 2]?.value === '@babylonjs/loaders/glTF/2.0/glTFLoader' &&
+          tokens[index + 3]?.text === ')');
+      if (!permittedInspector && !permittedBundleSplit)
         errors.push(`${file}: dynamic imports require an explicit architecture policy`);
     }
     if (token.kind !== SyntaxKind.StringLiteral) continue;

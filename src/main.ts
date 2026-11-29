@@ -911,10 +911,10 @@ const liveMissions = createLiveMissions({
       });
     },
     rides: () => {
-      const snapshot = ridesModules.composition?.snapshot();
+      const snapshot = ridesModules.composition?.rideStates();
       if (snapshot === undefined) return null;
       return Object.freeze({
-        rides: snapshot.rides.rides.map((ride) =>
+        rides: snapshot.rides.map((ride) =>
           Object.freeze({
             rideId: ride.rideId,
             taxiId: ride.taxiId,
@@ -3684,7 +3684,10 @@ interface V3DebugGlobal {
 }
 const debugGlobal: V3DebugGlobal = {
   ready: () => composition !== undefined,
-  read: () => composition?.read() ?? null,
+  read: () => {
+    const value = composition?.read() ?? null;
+    return value === null ? null : Object.freeze({ ...value, shellCosts: shell.status().costs });
+  },
   backend: () => composition?.backendInfo() ?? null,
   stats: () => composition?.stats() ?? null,
   shell: () => shell.status(),

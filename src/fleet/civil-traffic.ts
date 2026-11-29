@@ -1701,7 +1701,9 @@ class CivilTrafficImpl implements CivilTraffic {
       },
       discontinuity: false,
     };
-    this.road.updateFrame(frame);
+    // The frame above is built locally from typed actor state, never from caller data; the context
+    // engine can index it directly instead of re-validating every field and distance each tick.
+    this.road.updateFrame(frame, { trusted: true });
     this.kinds.clear();
     for (const actor of this.actors)
       this.kinds.set(actor.vehicle.vehicleId, actor.vehicle.driverKind);
