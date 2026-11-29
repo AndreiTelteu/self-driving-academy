@@ -170,7 +170,7 @@ const result = {
   })(),
   status: failed.length === 0 ? 'PASS' : 'FAIL',
   model:
-    'progressive hold authority = base + (1-base)·(hold/ramp)²; ramp = 0.7 s × (2/rise) × (1 + 0.9·speed/35); release/direction change resets the hold; speed envelope unchanged',
+    'progressive hold authority = base + (1-base)·(hold/ramp)²; ramp = 0.6 s × (2/rise) × (1 + 1.1·speed/35); release/direction change resets the hold; speed envelope unchanged',
   rows,
   sensitivity,
   live,

@@ -191,28 +191,47 @@ release.
 
 ## 8. Steering progresiv la tastatură (handling QA)
 
-Direcția ținută nu mai sare direct la factorul de viteză. Filtrul 025 crește autoritatea cu
-pătratul progresului ținerii peste o rampă de 0,7 s la sensibilitatea implicită; rampa se alungește
-cu viteza, iar o apăsare scurtă primește doar autoritatea de bază (8%). Releasing sau schimbarea
-direcției resetează ținerea, deci spam-ul nu poate depăși o ținere continuă. Plafonul de viteză și
-fizica anvelopelor rămân neschimbate.
+Direcția ținută nu mai sare direct la factorul de viteză. Filtrul 025 și compunerea live folosesc
+același shaper, care crește autoritatea cu pătratul progresului ținerii peste o rampă de 0,6 s la
+sensibilitatea implicită; rampa se alungește cu viteza, iar o apăsare scurtă primește doar
+autoritatea de bază (8%). Release-ul sau schimbarea direcției resetează ținerea, deci spam-ul nu
+poate depăși o ținere continuă. Plafonul de viteză și fizica anvelopelor rămân neschimbate.
 
 | Viteză | Envelope | 100 ms | 400 ms | 800 ms | Spam max | Spam mediu |
 |---:|---:|---:|---:|---:|---:|---:|
-| 0 m/s | 1,000 | 0,099 | 0,380 | 1,000 | 0,099 | 0,042 |
-| 10 m/s | 0,967 | 0,089 | 0,261 | 0,813 | 0,089 | 0,039 |
-| 20 m/s | 0,869 | 0,077 | 0,183 | 0,525 | 0,077 | 0,035 |
-| 30 m/s | 0,706 | 0,061 | 0,124 | 0,327 | 0,061 | 0,027 |
+| 0 m/s | 1,000 | 0,106 | 0,489 | 1,000 | 0,106 | 0,044 |
+| 10 m/s | 0,967 | 0,092 | 0,306 | 0,967 | 0,092 | 0,040 |
+| 20 m/s | 0,869 | 0,078 | 0,204 | 0,606 | 0,078 | 0,035 |
+| 30 m/s | 0,706 | 0,061 | 0,133 | 0,362 | 0,061 | 0,028 |
 
 Înainte, un tap de 100 ms ajungea la ~0,2 (rise 2/s), iar o ținere de 500 ms la 1,0; acum tapul
-dă ~0,1, ținerea de 800 ms dă 1,0, iar la 30 m/s aceeași ținere dă 0,327 din envelope-ul 0,706.
-Sonda `npm run feel:steering` scrie [steering-feel.json](steering-feel.json) și
-[steering-feel.md](steering-feel.md); raportul este **PASS 12/12** (tap vs hold, spam, viteză,
-envelope, sensibilitate monotonă, determinism și compunerea live: primul tick 0,033, ținere 1,0,
-release 0,0). Senzitivitatea la 24 tick-uri (0/50/100) este 0,128 / 0,380 / 0,827.
+dă ~0,1, ținerea de 800 ms dă 1,0, iar la 30 m/s aceeași ținere dă 0,362 din envelope-ul 0,706.
+Rampa a fost scurtată de la 0,7 la 0,6 s după feedback-ul de viraje de 90°: la 0 m/s, 400 ms dau
+acum 0,489 (înainte 0,380), fără să crească tap-ul peste 0,106. Sonda `npm run feel:steering` scrie
+[steering-feel.json](steering-feel.json) și [steering-feel.md](steering-feel.md); raportul este
+**PASS 12/12** (tap vs hold, spam, viteză, envelope, sensibilitate monotonă, determinism și
+compunerea live: primul tick 0,033, ținere 1,0, release 0,0). Senzitivitatea la 24 tick-uri
+(0/50/100) este 0,145 / 0,489 / 0,969.
 
 Limitare: proba este un trace determinist de input la 60 Hz, nu un playtest; fizica și anvelopele
 nu au fost modificate, deci senzația finală se validează în joc.
+
+## 9. Ieșire refuzată după impact (069)
+
+Reproducere deterministă pe compunerea live cu fizică: după un impact la viteză mare, apăsarea
+**G** cât timp mașina încă se mișcă refuză ieșirea (`VEHICLE_MOVING`), dar `modeOwner.rejectTick`
+verifica fence-ul de autoritate **dinaintea** tick-ului după ce tick-ul fusese deja acceptat, deci
+arunca `ContractValidationError: Intervention phase authority changed` și ajungea în ecranul fatal.
+Refuzul era o decizie normală, nu o eroare de lume.
+
+Reparația: `InterventionLifecycle.reject` acceptă tick-ul fizic avansat dacă autoritatea este încă
+cea acceptată, eliberează resursele pending față de un fence la tick-ul curent și avansează
+`acceptedTick`; doar o eroare reală de compunere folosește noul `abandon`, fără fence. Regresia
+`tests/app/live-three-modes.test.ts` („a refused exit while moving keeps the accepted tick”) a trecut
+8/8, iar după reparație ieșirea refuzată lasă tick-ul să avanseze, segmentul `OPEN` și autoritatea
+`VEHICLE/MANUAL`. HUD-ul afișează acum „Oprește mașina înainte să cobori.” pentru
+`VEHICLE_MOVING` și „Mașina este imobilizată — alege alt taxi sau recupereaz-o cu R.” pentru
+`IMMOBILIZED`.
 
 ## Limitări
 

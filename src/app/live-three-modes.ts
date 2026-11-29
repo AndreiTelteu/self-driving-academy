@@ -144,6 +144,8 @@ export interface LiveModeSegments {
   settleTick(plan: LiveModeTickPlan, acceptedVehicle: LiveModeVehicleContext | null): void;
   /** Called when the requested transition was refused and no authority changed. */
   rejectTick(plan: LiveModeTickPlan): void;
+  /** Fault path: discard a pending admission after a composition throw, without a world fence. */
+  abandonTick(plan: LiveModeTickPlan): void;
   observe(): LiveModeSegmentsReadModel;
   learningExposure(): LiveModeLearningExposure;
   /** Update the base/epoch used by segments opened after a 205 barrier; an open segment keeps its own. */
@@ -440,6 +442,11 @@ export function createLiveModeSegments(options: LiveModeSegmentsOptions): LiveMo
         throw new Error('271 mode reject tick does not match the prepared tick.');
       lifecycle.reject(pending.ticket);
       rejects += 1;
+      pending = null;
+    },
+    abandonTick(plan: LiveModeTickPlan): void {
+      if (disposed || pending === null || pending.plan.tick !== plan.tick) return;
+      lifecycle.abandon(pending.ticket);
       pending = null;
     },
     observe: observeInternal,

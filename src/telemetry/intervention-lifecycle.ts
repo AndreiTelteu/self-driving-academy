@@ -948,11 +948,65 @@ export function createInterventionLifecycle(
           pending?.ticket === ticket && !pending.committed && !pending.quarantined,
           'Cannot reject accepted/quarantined intervention',
         );
-        fence(pending.before);
-        const p = pending;
+        const p = pending,
+          current = authority();
+        if (current.tick === p.plan.tick) {
+          // The physical tick advanced but the requested transition was refused: the authority must
+          // still be the accepted one. Accept the tick and release the pending resources against a
+          // fence at this tick; a refused exit/entry is not a world fault.
+          requireContract(
+            current.identity === (active?.identity ?? null) &&
+              current.mode === (active?.mode ?? 'AUTO') &&
+              !current.suspended &&
+              current.fault === null,
+            'Intervention refused phase authority changed',
+          );
+          acceptedTick = current.tick;
+          p.before = Object.freeze({
+            authority: Object.freeze({ ...current, suspended: false, fault: null }),
+            target,
+            identities: Object.freeze(active === null ? [] : [active.identity]),
+          });
+        } else {
+          fence(p.before);
+        }
         rejectResources(p);
         pending = null;
       });
+    },
+    /**
+     * Fault-path cancellation for a composition that already threw after the physical tick. The
+     * authority fence cannot be trusted in a faulted world, so resources are released best-effort
+     * and the pending admission is cleared; the original fault remains the reported cause.
+     */
+    abandon(ticket: InterventionBoundaryTicket) {
+      run(() => {
+        requireContract(pending?.ticket === ticket, 'Intervention exact abandon ticket');
+        const p = pending;
+        for (const [key, needed, action] of [
+          ['intake', p.intakeReserved, () => ports.rejectIntake(p.intake!.operationId)],
+          ['events', p.eventsOpaque !== null, () => ports.events.reject(p.eventsOpaque!)],
+          ['record', p.recordOpaque !== null, () => ports.records.reject(p.recordOpaque!)],
+        ] as const) {
+          if (!needed) continue;
+          try {
+            action();
+          } catch {
+            // Best effort; the world is already faulted and the host retires this owner.
+          }
+          if (key === 'intake') p.intakeReserved = false;
+          if (key === 'events') {
+            p.eventsOpaque = null;
+            p.events = null;
+            p.eventsDone = true;
+          }
+          if (key === 'record') {
+            p.recordOpaque = null;
+            p.record = null;
+          }
+        }
+        pending = null;
+      }, true);
     },
     readBoundary(identity: BodyIdentity) {
       return run(() => {

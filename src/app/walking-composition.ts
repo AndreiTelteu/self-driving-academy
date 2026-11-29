@@ -176,6 +176,8 @@ export interface CompositionModeSegmentPort {
     acceptedVehicle: CompositionModeVehicleContext | null,
   ): void;
   rejectTick(plan: CompositionModeSegmentPlan): void;
+  /** Fault path: discard the pending boundary without fencing a faulted world. */
+  abandonTick(plan: CompositionModeSegmentPlan): void;
 }
 
 export interface CompositionVehicleSeed {
@@ -2652,7 +2654,7 @@ export function createV3Composition(options: CompositionOptions): V3Composition 
     } catch (error: unknown) {
       if (modeOwner !== null && modeBoundaryPrepared) {
         try {
-          modeOwner.rejectTick(modePlan);
+          modeOwner.abandonTick(modePlan);
         } catch {
           // The primary composition failure remains the reported cause; the 069 owner is retired by
           // the host on the next session/world boundary.

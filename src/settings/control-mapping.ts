@@ -18,9 +18,9 @@ export const KEYBOARD_MAPPING = Object.freeze({
    * tap only gets the base authority. The ramp stretches with speed, so a high-speed correction is
    * slower to build than a parking-lot turn. The maximum authority is still the speed envelope.
    */
-  steeringHoldRampSeconds: 0.7,
+  steeringHoldRampSeconds: 0.6,
   steeringHoldBaseAuthority: 0.08,
-  steeringHoldSpeedRamp: 0.9,
+  steeringHoldSpeedRamp: 1.1,
 });
 
 export interface KeyboardRates {

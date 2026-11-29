@@ -2014,6 +2014,7 @@ const focusBinding = bindPauseFocusInput({
 
 /** One HUD notice per refused AUTO attempt; the composition keeps the event for 64 entries. */
 let lastAutoRefusalKey: string | null = null;
+let lastInteractionNoticeKey: string | null = null;
 /** At most one automatic fall recovery per second. */
 let lastFallRecoveryTick = -Infinity;
 
@@ -2498,6 +2499,20 @@ const application = createApplicationLifecycle({
           lastAutoRefusalKey = key;
           view.showPlayNotice('AUTO nu poate porni aici: du mașina pe o bandă de taxi.');
         }
+      }
+      // A refused entry/exit is a normal decision, not a silent key. Surface the physical reason
+      // once per event so a crash that leaves the car moving or immobilized is understandable.
+      for (let index = frame.events.length - 1; index >= 0; index -= 1) {
+        const event = frame.events[index]!;
+        if (event.kind !== 'EXIT_REFUSED' && event.kind !== 'ENTER_REFUSED') continue;
+        const key = `${event.tick}:${event.kind}:${event.detail}`;
+        if (key === lastInteractionNoticeKey) break;
+        lastInteractionNoticeKey = key;
+        if (event.kind === 'EXIT_REFUSED' && event.detail.includes('VEHICLE_MOVING'))
+          view.showPlayNotice('Oprește mașina înainte să cobori.');
+        else if (event.kind === 'ENTER_REFUSED' && event.detail.includes('IMMOBILIZED'))
+          view.showPlayNotice('Mașina este imobilizată — alege alt taxi sau recupereaz-o cu R.');
+        break;
       }
       // PBI 257: HUD-ul central se actualizează din frame-ul autoritativ, la ~10 Hz.
       if (step.tick % 6 === 0) {

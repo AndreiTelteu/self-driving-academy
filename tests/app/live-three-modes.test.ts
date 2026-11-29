@@ -249,6 +249,32 @@ function runMatrix(vehicleId: string, exactAll: boolean): readonly TransitionRec
   }
 }
 
+test('271: a refused exit while moving keeps the accepted tick, not a fatal 069 fence', () => {
+  const f = fixture();
+  try {
+    f.model.step({ tick: 1 });
+    f.model.selectVehicle('taxi-01');
+    assert.equal(f.model.requestModeAction('M'), true);
+    let frame = f.model.step({ tick: 2 });
+    assert.equal(frame.authority.consumer, 'VEHICLE');
+    f.model.port.setAction('throttle', true);
+    for (let tick = 3; tick <= 120; tick += 1) frame = f.model.step({ tick });
+    assert.equal(frame.authority.consumer, 'VEHICLE');
+    f.model.port.setAction('throttle', false);
+    f.model.requestExit();
+    frame = f.model.step({ tick: 121 });
+    assert.equal(frame.authority.consumer, 'VEHICLE');
+    const refusal = frame.events.find((event) => event.kind === 'EXIT_REFUSED');
+    assert.ok(refusal, 'the moving exit is refused explicitly');
+    assert.match(refusal.detail, /VEHICLE_MOVING/);
+    assert.equal(f.segments.observe().active?.completeness, 'OPEN');
+    // The next tick starts from the accepted physical tick: no stale/pending 069 phase.
+    frame = f.model.step({ tick: 122 });
+    assert.equal(frame.authority.consumer, 'VEHICLE');
+  } finally {
+    close(f);
+  }
+});
 test('271: AUTO off the carriageway is refused, not a fatal composition fault', () => {
   const f = fixture(true, true);
   try {
