@@ -1,25 +1,25 @@
 {
   "version": "287-steering-feel-v1",
-  "generatedAt": "2026-11-29T12:37:14.170Z",
-  "commit": "9e88f2850f44d67935419bf1ef877510b6fff50b",
+  "generatedAt": "2026-11-29T13:48:33.757Z",
+  "commit": "eb420c5ee5c06986ffce5da624ff564c017f3bed",
   "status": "PASS",
-  "model": "progressive hold authority = base + (1-base)·(hold/ramp)²; ramp = 0.7 s × (2/rise) × (1 + 0.9·speed/35); release/direction change resets the hold; speed envelope unchanged",
+  "model": "progressive hold authority = base + (1-base)·(hold/ramp)²; ramp = 0.6 s × (2/rise) × (1 + 1.1·speed/35); release/direction change resets the hold; speed envelope unchanged",
   "rows": [
     {
       "speedMps": 0,
       "envelope": 1,
       "holds": {
-        "50": 0.0847,
-        "100": 0.0988,
-        "200": 0.1551,
-        "400": 0.3804,
-        "600": 0.7474,
+        "50": 0.0864,
+        "100": 0.1056,
+        "200": 0.1822,
+        "400": 0.4889,
+        "600": 0.8889,
         "800": 1,
         "1200": 1
       },
       "spam": {
-        "max": 0.0988,
-        "average": 0.0421
+        "max": 0.1056,
+        "average": 0.044
       },
       "releaseReset": 0.0333
     },
@@ -27,17 +27,17 @@
       "speedMps": 10,
       "envelope": 0.9673,
       "holds": {
-        "50": 0.0803,
-        "100": 0.0889,
-        "200": 0.1234,
-        "400": 0.2613,
-        "600": 0.4911,
-        "800": 0.8129,
+        "50": 0.081,
+        "100": 0.0917,
+        "200": 0.1346,
+        "400": 0.3064,
+        "600": 0.5926,
+        "800": 0.9673,
         "1200": 0.9673
       },
       "spam": {
-        "max": 0.0889,
-        "average": 0.039
+        "max": 0.0917,
+        "average": 0.0398
       },
       "releaseReset": 0.0333
     },
@@ -45,17 +45,17 @@
       "speedMps": 20,
       "envelope": 0.8694,
       "holds": {
-        "50": 0.0713,
-        "100": 0.0767,
-        "200": 0.098,
-        "400": 0.1834,
-        "600": 0.3258,
-        "800": 0.5251,
+        "50": 0.0716,
+        "100": 0.0779,
+        "200": 0.1031,
+        "400": 0.2036,
+        "600": 0.3711,
+        "800": 0.6057,
         "1200": 0.8694
       },
       "spam": {
-        "max": 0.0767,
-        "average": 0.0345
+        "max": 0.0779,
+        "average": 0.0348
       },
       "releaseReset": 0.0333
     },
@@ -63,25 +63,25 @@
       "speedMps": 30,
       "envelope": 0.7061,
       "holds": {
-        "50": 0.0575,
-        "100": 0.0607,
-        "200": 0.0734,
-        "400": 0.1241,
-        "600": 0.2086,
-        "800": 0.3269,
-        "1200": 0.6649
+        "50": 0.0577,
+        "100": 0.0613,
+        "200": 0.0756,
+        "400": 0.133,
+        "600": 0.2286,
+        "800": 0.3624,
+        "1200": 0.7061
       },
       "spam": {
-        "max": 0.0607,
-        "average": 0.0274
+        "max": 0.0613,
+        "average": 0.0276
       },
       "releaseReset": 0.0333
     }
   ],
   "sensitivity": {
-    "0": 0.1281,
-    "50": 0.3804,
-    "100": 0.8274
+    "0": 0.1454,
+    "50": 0.4889,
+    "100": 0.9689
   },
   "live": {
     "first": 0.03333333333333333,
@@ -92,7 +92,7 @@
     {
       "id": "tap-100ms-light",
       "status": "PASS",
-      "detail": "0.0988 < 0.15"
+      "detail": "0.1056 < 0.15"
     },
     {
       "id": "hold-800ms-full",
@@ -102,22 +102,22 @@
     {
       "id": "hold-vs-tap",
       "status": "PASS",
-      "detail": "1 > 4 × 0.0988"
+      "detail": "1 > 4 × 0.1056"
     },
     {
       "id": "spam-cannot-out-turn",
       "status": "PASS",
-      "detail": "0.0421"
+      "detail": "0.044"
     },
     {
       "id": "high-speed-slower-tap",
       "status": "PASS",
-      "detail": "0.0607 < 0.0988"
+      "detail": "0.0613 < 0.1056"
     },
     {
       "id": "high-speed-slower-hold",
       "status": "PASS",
-      "detail": "0.3269 < 1"
+      "detail": "0.3624 < 1"
     },
     {
       "id": "envelope-respected",
@@ -127,7 +127,7 @@
     {
       "id": "sensitivity-monotonic",
       "status": "PASS",
-      "detail": "0.1281 < 0.3804 < 0.8274"
+      "detail": "0.1454 < 0.4889 < 0.9689"
     },
     {
       "id": "deterministic",
