@@ -1,8 +1,8 @@
 {
   "version": "224-performance-gate-v1",
   "budgetVersion": "203-initial-1",
-  "commit": "332c0d23bbb5496d5bdcb7be6f14cddb6ab95524",
-  "measuredAt": "2026-11-28T23:48:23.526Z",
+  "commit": "2cce112c31ccacb1f8456d1f159ab4cf64a361ce",
+  "measuredAt": "2026-11-29T01:22:22.549Z",
   "manifest": {
     "digest": "10d78ab5c999215684c821a1f32fd7045392f0f6d8c140c54115d0f73475a21c",
     "modified": false
@@ -10,49 +10,49 @@
   "build": {
     "samples": [
       {
-        "javascriptBytes": 10624386,
+        "javascriptBytes": 5100522,
         "wasmBytes": 2646596,
         "cssBytes": 54826,
-        "gzipBytes": 4203836,
-        "artifactCount": 202,
-        "digest": "ad3d1239cee1b055d92afa2932a0adbbe88d773e67f9a0b7a8fc876cd6bc527a"
+        "gzipBytes": 2263337,
+        "artifactCount": 204,
+        "digest": "89d9942f6c910ba6e2dcf16af3be78297ee550438de85482fbdc7e8f237aab41"
       },
       {
-        "javascriptBytes": 10624386,
+        "javascriptBytes": 5100522,
         "wasmBytes": 2646596,
         "cssBytes": 54826,
-        "gzipBytes": 4203836,
-        "artifactCount": 202,
-        "digest": "ad3d1239cee1b055d92afa2932a0adbbe88d773e67f9a0b7a8fc876cd6bc527a"
+        "gzipBytes": 2263337,
+        "artifactCount": 204,
+        "digest": "89d9942f6c910ba6e2dcf16af3be78297ee550438de85482fbdc7e8f237aab41"
       },
       {
-        "javascriptBytes": 10624386,
+        "javascriptBytes": 5100522,
         "wasmBytes": 2646596,
         "cssBytes": 54826,
-        "gzipBytes": 4203836,
-        "artifactCount": 202,
-        "digest": "ad3d1239cee1b055d92afa2932a0adbbe88d773e67f9a0b7a8fc876cd6bc527a"
+        "gzipBytes": 2263337,
+        "artifactCount": 204,
+        "digest": "89d9942f6c910ba6e2dcf16af3be78297ee550438de85482fbdc7e8f237aab41"
       },
       {
-        "javascriptBytes": 10624386,
+        "javascriptBytes": 5100522,
         "wasmBytes": 2646596,
         "cssBytes": 54826,
-        "gzipBytes": 4203836,
-        "artifactCount": 202,
-        "digest": "ad3d1239cee1b055d92afa2932a0adbbe88d773e67f9a0b7a8fc876cd6bc527a"
+        "gzipBytes": 2263337,
+        "artifactCount": 204,
+        "digest": "89d9942f6c910ba6e2dcf16af3be78297ee550438de85482fbdc7e8f237aab41"
       },
       {
-        "javascriptBytes": 10624386,
+        "javascriptBytes": 5100522,
         "wasmBytes": 2646596,
         "cssBytes": 54826,
-        "gzipBytes": 4203836,
-        "artifactCount": 202,
-        "digest": "ad3d1239cee1b055d92afa2932a0adbbe88d773e67f9a0b7a8fc876cd6bc527a"
+        "gzipBytes": 2263337,
+        "artifactCount": 204,
+        "digest": "89d9942f6c910ba6e2dcf16af3be78297ee550438de85482fbdc7e8f237aab41"
       }
     ],
     "baseline": {
-      "commit": "332c0d23bbb5496d5bdcb7be6f14cddb6ab95524",
-      "javascriptBytes": 10624386,
+      "commit": "2cce112c31ccacb1f8456d1f159ab4cf64a361ce",
+      "javascriptBytes": 5100522,
       "wasmBytes": 2646596,
       "file": "Docs/Evidence/155-hardware-budget/build-transfer.json"
     },
@@ -187,12 +187,12 @@
       "files": [
         "Docs/Evidence/155-hardware-budget/report.json"
       ],
-      "revision": null,
+      "revision": "2cce112c31ccacb1f8456d1f159ab4cf64a361ce",
       "checks": 1,
-      "passed": 0,
-      "detail": "",
-      "reason": "155 gate FAILED",
-      "verdict": "FAIL"
+      "passed": 1,
+      "detail": "155: 27 PASS, 0 FAIL, 3 NOT_MEASURED declarate; --check exit 0",
+      "reason": "",
+      "verdict": "PASS"
     },
     {
       "id": "probe-soak-integrity",
@@ -344,7 +344,7 @@
   "hardware": {
     "measured": true,
     "reason": "",
-    "revision": "332c0d23bbb5",
+    "revision": "2cce112c31cc",
     "sameRevision": true,
     "files": [
       "Docs/Evidence/155-hardware-budget/report.json"
@@ -353,16 +353,16 @@
       {
         "backend": "WEBGPU",
         "workload": "maxim V1: 30 taxiuri / 40 civili",
-        "build": "332c0d23bbb5",
-        "frameP95Ms": 17,
+        "build": "2cce112c31cc",
+        "frameP95Ms": 16.9,
         "gpuP95Ms": null
       },
       {
         "backend": "WEBGL2",
         "workload": "maxim V1: 30 taxiuri / 40 civili",
-        "build": "332c0d23bbb5",
+        "build": "2cce112c31cc",
         "frameP95Ms": 17.1,
-        "gpuP95Ms": 1.101
+        "gpuP95Ms": 1.072
       }
     ]
   }

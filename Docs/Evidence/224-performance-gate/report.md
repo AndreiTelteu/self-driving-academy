@@ -1,27 +1,27 @@
 # PBI 224 — raport agregat al gate-ului de regresii de performanță
 
-Verdict structural: `FAIL` · verdict de release: `FAIL` · revizie `332c0d23bbb5` · manifest `203-initial-1` (nemodificat).
+Verdict structural: `PASS` · verdict de release: `PASS` · revizie `2cce112c31cc` · manifest `203-initial-1` (nemodificat).
 
 ## Sumar
 
-- Probe: **15 PASS**, **2 FAIL**, 0 NOT_VALIDATED
+- Probe: **17 PASS**, **0 FAIL**, 0 NOT_VALIDATED
 - Repetări: 5/5; cele 5 repetări produc aceiași bytes și aceeași probă structurală (variație 0)
-- Hardware FPS: măsurat pe revizia `332c0d23bbb5`; aceeași revizie
+- Hardware FPS: măsurat pe revizia `2cce112c31cc`; aceeași revizie
 
 ## Probe și motive
 
 | Probă | Criteriu | Fel | Verdict | Detaliu | Motiv | Dovadă |
 | --- | --- | --- | --- | --- | --- | --- |
-| bundle-critical-transfer · bundle JS+WASM sub capacitatea critică de transfer | Criteriul 1: bundle-ul și capacitățile resping depășirile | PORTABLE | `FAIL` | 12.66 MiB (13270982 B) din 8.00 MiB; JS 10624386 B + WASM 2646596 B, gzip 4203836 B, 202 artefacte | bundle-ul depășește capacitatea de 8.00 MiB cu 4.66 MiB | Docs/performance-budgets.json proposedCapacities.criticalJsWasmTransferBytes |
-| bundle-regression · bundle-ul nu crește peste pragul relativ confirmat | Criteriul 1: bundle-ul și capacitățile resping depășirile | PORTABLE | `PASS` | baseline 12.66 MiB (332c0d23bbb5); 0/5 repetări peste >10% și >5.00 MiB; prag de confirmare 3/5 | — | Docs/Evidence/155-hardware-budget/build-transfer.json + Docs/performance-budgets.json regressionProposal |
+| bundle-critical-transfer · bundle JS+WASM sub capacitatea critică de transfer | Criteriul 1: bundle-ul și capacitățile resping depășirile | PORTABLE | `PASS` | 7.39 MiB (7747118 B) din 8.00 MiB; JS 5100522 B + WASM 2646596 B, gzip 2263337 B, 204 artefacte | — | Docs/performance-budgets.json proposedCapacities.criticalJsWasmTransferBytes |
+| bundle-regression · bundle-ul nu crește peste pragul relativ confirmat | Criteriul 1: bundle-ul și capacitățile resping depășirile | PORTABLE | `PASS` | baseline 7.39 MiB (2cce112c31cc); 0/5 repetări peste >10% și >5.00 MiB; prag de confirmare 3/5 | — | Docs/Evidence/155-hardware-budget/build-transfer.json + Docs/performance-budgets.json regressionProposal |
 | capacity-render · draw calls, instanțe și obiecte Babylon sub capacitățile fixate | Criteriul 1: capacități structurale peste buget sunt respinse | PORTABLE | `PASS` | draw calls 52/128, instanțe thin 78/8192, batchuri 40/512, obiecte Babylon 12/4096, 923 elemente randate | — | Docs/performance-budgets.json resourceAdmissionContracts.rendering |
 | determinism · cinci repetări produc aceiași bytes și aceeași probă structurală | Criteriul 1: capacități structurale peste buget sunt respinse | PORTABLE | `PASS` | 5 builduri, 5 probe de randare; digesturi distincte: 1 build / 1 randare | — | repetițiile gate-ului |
 | soak-60min · soak de minimum 60 de minute și 20 de cicluri, cu platou | Criteriul 3: soak de minimum 60 de minute, 20 de cicluri, platou, baseline neschimbat | EVIDENCE | `PASS` | 60.001 min, 20 cicluri (20 curate), 7/7 tendințe PLATEAU, heap +1.82 MiB din 5.00 MiB, coadă max 1 joburi / 4 B, throttling OBSERVED | — | Docs/Evidence/224-performance-gate/soak/report.json |
-| fps-hardware · FPS și frame p95 pe hardware real, pe aceeași revizie și ambele backenduri | Criteriul 1: gate-ul FPS se închide numai pe hardware real, aceeași revizie | EVIDENCE | `PASS` | WEBGPU maxim V1: 30 taxiuri / 40 civili p95 17 ms, GPU null (fără timer) · WEBGL2 maxim V1: 30 taxiuri / 40 civili p95 17.1 ms, GPU 1.101 ms | — | Docs/Evidence/155-hardware-budget/report.json |
+| fps-hardware · FPS și frame p95 pe hardware real, pe aceeași revizie și ambele backenduri | Criteriul 1: gate-ul FPS se închide numai pe hardware real, aceeași revizie | EVIDENCE | `PASS` | WEBGPU maxim V1: 30 taxiuri / 40 civili p95 16.9 ms, GPU null (fără timer) · WEBGL2 maxim V1: 30 taxiuri / 40 civili p95 17.1 ms, GPU 1.072 ms | — | Docs/Evidence/155-hardware-budget/report.json |
 | probe-render-budget · proba 157 (buget de randare) este curentă față de sursă | Criteriul 1: capacități structurale peste buget sunt respinse | EVIDENCE | `PASS` | 157: 17 PASS, 0 FAIL, 2 NOT_MEASURED; --check exit 0, captura 26511205284a | — | Docs/Evidence/157-render-budget/report.json |
 | probe-simulation-budget · proba 158 (buget de simulare) este curentă față de sursă | Criteriul 2: learning, recorder, autosave, KPI și XP pe workload maxim V1 și ambele backenduri | EVIDENCE | `PASS` | 158: decizii PASS, estimare PASS, transferuri PASS, 3 echivalențe IDENTICAL; --check exit 0 | — | Docs/Evidence/158-simulation-budget/report.json |
 | probe-traffic-benchmark · proba 156 (benchmark de flotă/trafic) este curentă față de sursă | Criteriul 2: learning, recorder, autosave, KPI și XP pe workload maxim V1 și ambele backenduri | EVIDENCE | `PASS` | 156: 36 PASS, 0 FAIL, 12 STRESS, 60 REPORTED; --check exit 0 | — | Docs/Evidence/156-traffic-benchmark/report.json |
-| probe-hardware-budget · proba 155 (hardware și bugete) este curentă față de sursă | Criteriul 2: learning, recorder, autosave, KPI și XP pe workload maxim V1 și ambele backenduri | EVIDENCE | `FAIL` | — | 155 gate FAILED | Docs/Evidence/155-hardware-budget/report.json |
+| probe-hardware-budget · proba 155 (hardware și bugete) este curentă față de sursă | Criteriul 2: learning, recorder, autosave, KPI și XP pe workload maxim V1 și ambele backenduri | EVIDENCE | `PASS` | 155: 27 PASS, 0 FAIL, 3 NOT_MEASURED declarate; --check exit 0 | — | Docs/Evidence/155-hardware-budget/report.json |
 | probe-soak-integrity · raportul soak 159 este curent față de măsurătoarea comisă | Criteriul 3: soak de minimum 60 de minute, 20 de cicluri, platou, baseline neschimbat | EVIDENCE | `PASS` | 159: SOAK_PASS, 60.002 min, 20 cicluri, commit 917a7de9; --check exit 0 | — | Docs/Evidence/159-soak/report.json |
 | gameplay-systems-max-v1 · learning, recorder+autosave și XP trec pe workload maxim V1 (156) | Criteriul 2: learning, recorder, autosave, KPI și XP pe workload maxim V1 și ambele backenduri | EVIDENCE | `PASS` | workload maxim V1 30/40: 12 rânduri de gate, sisteme BASELINE, LEARNING, RECORDER_AUTOSAVE, XP, tick p95 maxim 7.00 ms din 8 ms | — | Docs/Evidence/156-traffic-benchmark/report.json |
 | destruction-effects-audio · distrugere, efecte și audio în buget (227/228/149) | Criteriul 4: distrugere, efecte și audio în buget | EVIDENCE | `PASS` | 227: 24/24 verificări, 20 cicluri de reset cu 35 corpuri; 228: 20/20, max 4 voci impact și 24 reacții/incident; 149: 32/32, 1/14 voci active. Frame: NOT_MEASURED declarat | — | Docs/Evidence/227-destructible-decor/report.json, Docs/Evidence/228-destruction-feedback/report.json, Docs/Evidence/149-audio-feedback/report.json |
@@ -32,7 +32,7 @@ Verdict structural: `FAIL` · verdict de release: `FAIL` · revizie `332c0d23bbb
 
 ## Stabilitate pe repetări
 
-- Bytes per repetare: 13270982 B · 13270982 B · 13270982 B · 13270982 B · 13270982 B
+- Bytes per repetare: 7747118 B · 7747118 B · 7747118 B · 7747118 B · 7747118 B
 - Digesturi de randare: `28bbf6c74d4b0d9e` · `28bbf6c74d4b0d9e` · `28bbf6c74d4b0d9e` · `28bbf6c74d4b0d9e` · `28bbf6c74d4b0d9e`
 - cele 5 repetări produc aceiași bytes și aceeași probă structurală (variație 0)
 

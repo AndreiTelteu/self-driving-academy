@@ -103,6 +103,10 @@ Serverul (`scripts/fleet-gate-server.mjs`) face build-ul de producție, identifi
   (0 browsere străine, High performance, load 4,9/5,8%, hostul agentului ține media de idle peste
   10%). Captura WEBGL2 are un fișier `failure` pentru o încercare reluată; cele 5 rulări valide
   sunt complete (`acceptance: PASS`).
+- `20261129T005500000Z`, `20261129T011000000Z` — capturi după split-ul lazy pe `2cce112c`:
+  WEBGPU frame p95 16,9 ms, WEBGL2 17,1 ms, GPU 1,072 ms. WEBGL2 are un avertisment de
+  reproductibilitate 220 pe main/tick/learning (29/29/81% spread, în bugetele absolute); frame-ul
+  și GPU-ul sunt stabile. `fps-hardware` PASS prin raportul 155.
 
 Arhivele de sursă duplicată au fost păstrate doar pentru preflight-ul valid, captura dinainte de corecții și cele două capturi acceptate; rapoartele celorlalte capturi rămân, dar arhiva lor de sursă a fost eliminată pentru a limita dimensiunea depozitului.
 

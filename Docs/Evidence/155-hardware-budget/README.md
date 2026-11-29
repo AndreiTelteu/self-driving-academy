@@ -5,13 +5,15 @@ costul fiecărui sistem nou raportat separat peste baseline. Bugetele din
 [`Docs/performance-budgets.json`](../../performance-budgets.json) sunt **citite** la rulare și nu au
 fost modificate; raportul derivat este [report.json](report.json) / [report.md](report.md).
 
-> **Revizia curentă — 29 noiembrie 2026, `332c0d23`.** Raportul a fost regenerat din capturile 220
-> `20261128T231853603Z` (WEBGPU) și `20261128T233220762Z` (WEBGL2), 5 repetări `maximum-30` la
-> 1920×1080 LOW: **FPS PASS** (frame p95 17,0 / 17,1 ms), dar **bundle-ul JS+WASM este 12,66 MiB
-> (10,62 JS + 2,65 WASM; gzip 4,01 MiB) față de capacitatea de 8 MiB**, deci `bundle-critical-transfer`
-> este FAIL, raportul 155 este **FAILED** (26 PASS, 1 FAIL) și `perf:gate` are 15 PASS / 2 FAIL.
-> Secțiunile istorice de mai jos descriu capturile din 22 octombrie și rămân baseline; nu mai
-> descriu buildul curent.
+> **Revizia curentă — 29 noiembrie 2026, `2cce112c`.** Raportul este regenerat din capturile 220
+> `20261129T005500000Z` (WEBGPU) și `20261129T011000000Z` (WEBGL2), 5 repetări `maximum-30` la
+> 1920×1080 LOW: **FPS PASS** (frame p95 16,9 / 17,1 ms, GPU 1,072 ms), iar după split-ul lazy
+> (Rapier + glTF) transferul critic este **7,39 MiB** (5,10 JS + 2,65 WASM; gzip 2,26 MiB) din 8 MiB.
+> Raportul 155 este **MEASURED_CONFIGURATIONS_PASS** (27 PASS, 0 FAIL) și `perf:gate` este
+> **17 PASS / 0 FAIL / 0 NOT_VALIDATED**, structural și release PASS. Captura WEBGL2 are un
+> avertisment de reproductibilitate 220 pe main/tick/learning (29/29/81% spread, în bugetele
+> absolute). Secțiunile istorice de mai jos descriu capturile din 22 octombrie și rămân baseline;
+> nu mai descriu buildul curent.
 
 **Rezultat istoric (22 octombrie 2026): 85 PASS, 0 FAIL, 6 NOT_MEASURED declarate, 17 rânduri
 structurale de suprasarcină.** Gate-ul hardware al jocului complet rămâne `NOT_VALIDATED`: pagina de

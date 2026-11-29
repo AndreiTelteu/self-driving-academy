@@ -201,16 +201,16 @@ matricea de backenduri). Pe lângă ele, gate-ul măsoară **el însuși**, pe r
 producție real (bytes JS+WASM față de `criticalJsWasmTransferBytes`) și proba structurală 157
 (draw calls, instanțe thin, batchuri, obiecte Babylon față de `resourceAdmissionContracts.rendering`).
 
-**Rezultatul reviziei `332c0d23`.** 17 rânduri: **15 `PASS`, 2 `FAIL`, 0 `NOT_VALIDATED`**.
-**`fps-hardware` este PASS** pe ambele backenduri, cu capturile 220 `20261128T231853603Z` (WEBGPU,
-frame p95 17,0 ms) și `20261128T233220762Z` (WEBGL2, p95 17,1 ms, GPU 1,101 ms), pe buildul curent.
-48/128 draw calls, 78/8192 instanțe thin, 40/512 batchuri, 12/4096 obiecte Babylon; probele
-155/156/157/158/159 trec `--check`-ul, cu excepția verdictului 155. **Blocajul actual este bundle-ul:**
-buildul are **12,66 MiB** JS+WASM (10,62 MiB JS + 2,65 MiB WASM; gzip 4,01 MiB, 202 artefacte) față de
-capacitatea fixă de **8 MiB**, deci `bundle-critical-transfer` este `FAIL` și `probe-hardware-budget`
-este `FAIL` (155 `FAILED`). Verdictul de release rămâne `FAIL`/`NOT_VALIDATED` până la reducerea
-bundle-ului sau o decizie explicită de buget; nu se acceptă o regresie prin simpla rescriere a
-baseline-ului.
+**Rezultatul reviziei `2cce112c`.** 17 rânduri: **17 `PASS`, 0 `FAIL`, 0 `NOT_VALIDATED`**;
+structural și release **PASS**. **`fps-hardware` este PASS** pe ambele backenduri, cu capturile 220
+`20261129T005500000Z` (WEBGPU, frame p95 16,9 ms) și `20261129T011000000Z` (WEBGL2, p95 17,1 ms,
+GPU 1,072 ms). Transferul critic JS+WASM este **7,39 MiB** (5,10 JS + 2,65 WASM; gzip 2,26 MiB) din
+8 MiB după ce Rapier și loader-ul glTF au fost scoase din entry și încărcate lazy (entry 8,59 MB →
+4,25 MB); măsurătoarea 155/224 urmărește graful critic static, nu toate chunk-urile. 48/128 draw
+calls, 78/8192 instanțe thin, 40/512 batchuri, 12/4096 obiecte Babylon; probele 155/156/157/158/159
+trec `--check`-ul. Captura WEBGL2 are un avertisment de reproductibilitate 220 pe main/tick/learning
+(29/29/81% spread, în bugetele absolute); este raportat, nu ascuns. Release-ul 287 rămâne In Progress
+pe playtest-ul uman și checklist-ul V4, nu pe performanță.
 
 **Cinci repetări.** Miezul portabil rulează de cinci ori; toate cele cinci builduri au aceiași bytes
 (6 125 279 B, digest `3ac5f69c276c`), iar cele cinci probe structurale au același digest

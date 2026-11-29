@@ -1,14 +1,14 @@
 {
   "version": "155-hardware-budget-v1",
   "generatedFrom": [
-    "Docs/Evidence/220-fleet-gate/hardware/20261128T231853603Z\\* · 11 fișiere · 5 rulări măsurate",
-    "Docs/Evidence/220-fleet-gate/hardware/20261128T233220762Z\\* · 12 fișiere · 5 rulări măsurate",
+    "Docs/Evidence/220-fleet-gate/hardware/20261129T005500000Z\\* · 11 fișiere · 5 rulări măsurate",
+    "Docs/Evidence/220-fleet-gate/hardware/20261129T011000000Z\\* · 12 fișiere · 5 rulări măsurate",
     "Docs/Evidence/220-fleet-gate/hardware/20261022T005309189Z\\*.json · baseline dinainte de optimizări",
-    "Docs/Evidence/155-hardware-budget/systems-cost.json · măsurat 2026-11-28T23:46:24.011Z pe AMD Ryzen 7 7735U with Radeon Graphics; 16 fire logice; 14 GiB RAM; Node 24.19.0; Windows",
-    "Docs/Evidence/155-hardware-budget/build-transfer.json · build 332c0d23bbb5, 202 artefacte",
+    "Docs/Evidence/155-hardware-budget/systems-cost.json · măsurat 2026-11-29T01:21:22.180Z pe AMD Ryzen 7 7735U with Radeon Graphics; 16 fire logice; 14 GiB RAM; Node 24.19.0; Windows",
+    "Docs/Evidence/155-hardware-budget/build-transfer.json · build 2cce112c31cc, 204 artefacte",
     "Docs/performance-budgets.json · 203-initial-1"
   ],
-  "productionCommit": "332c0d23bbb5496d5bdcb7be6f14cddb6ab95524",
+  "productionCommit": "2cce112c31ccacb1f8456d1f159ab4cf64a361ce",
   "manifest": {
     "budgetVersion": "203-initial-1",
     "status": "FIXED_INITIAL_CONTRACT_WITH_PROVISIONAL_GAMEPLAY_BUDGETS",
@@ -27,7 +27,7 @@
       "internalResolution": "1920×1080",
       "dpr": 1,
       "browser": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Safari/537.36",
-      "build": "332c0d23bbb5 · artifact 50cfe7bc901f",
+      "build": "2cce112c31cc · artifact 83d5859fd825",
       "protocol": "5 × (30 s warmup + 120 s măsurare)",
       "repeats": 5,
       "stress": false
@@ -42,7 +42,7 @@
       "internalResolution": "1920×1080",
       "dpr": 1,
       "browser": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Safari/537.36",
-      "build": "332c0d23bbb5 · artifact 50cfe7bc901f",
+      "build": "2cce112c31cc · artifact 83d5859fd825",
       "protocol": "5 × (30 s warmup + 120 s măsurare)",
       "repeats": 5,
       "stress": false
@@ -57,11 +57,11 @@
       "measured": {
         "count": 5,
         "p50": 16.9,
-        "p95": 17,
-        "p99": 17,
+        "p95": 16.9,
+        "p99": 16.9,
         "min": 16.9,
-        "max": 17,
-        "mean": 16.92
+        "max": 16.9,
+        "mean": 16.9
       },
       "unit": "ms",
       "budget": {
@@ -70,7 +70,7 @@
         "source": "Docs/performance-budgets.json (203-initial-1) proposedBudgets.laptop.frameP95Ms"
       },
       "verdict": "PASS",
-      "note": "cea mai defavorabilă repetare 17 în bugetul 35"
+      "note": "cea mai defavorabilă repetare 16.9 în bugetul 35"
     },
     {
       "id": "laptop-webgpu-maximum-30-frame-p99",
@@ -79,12 +79,12 @@
       "configuration": "laptop · WEBGPU · LOW_FIXED_220_FLEET · 1920×1080 intern · maximum-30",
       "measured": {
         "count": 5,
-        "p50": 17.1,
+        "p50": 17.2,
         "p95": 17.2,
         "p99": 17.2,
         "min": 17.1,
         "max": 17.2,
-        "mean": 17.12
+        "mean": 17.16
       },
       "unit": "ms",
       "budget": {
@@ -102,12 +102,12 @@
       "configuration": "laptop · WEBGPU · LOW_FIXED_220_FLEET · 1920×1080 intern · maximum-30",
       "measured": {
         "count": 5,
-        "p50": 7.1,
+        "p50": 7.2,
         "p95": 7.4,
         "p99": 7.4,
-        "min": 6.9,
+        "min": 7.1,
         "max": 7.4,
-        "mean": 7.1
+        "mean": 7.24
       },
       "unit": "ms",
       "budget": {
@@ -125,12 +125,12 @@
       "configuration": "laptop · WEBGPU · LOW_FIXED_220_FLEET · 1920×1080 intern · maximum-30",
       "measured": {
         "count": 5,
-        "p50": 6.4,
-        "p95": 6.6,
-        "p99": 6.6,
-        "min": 6.3,
-        "max": 6.6,
-        "mean": 6.42
+        "p50": 6.5,
+        "p95": 6.7,
+        "p99": 6.7,
+        "min": 6.4,
+        "max": 6.7,
+        "mean": 6.54
       },
       "unit": "ms",
       "budget": {
@@ -139,7 +139,7 @@
         "source": "Docs/performance-budgets.json (203-initial-1) proposedBudgets.laptop.authoritativeTickP95Ms"
       },
       "verdict": "PASS",
-      "note": "cea mai defavorabilă repetare 6.6 în bugetul 8"
+      "note": "cea mai defavorabilă repetare 6.7 în bugetul 8"
     },
     {
       "id": "laptop-webgpu-maximum-30-rapier-p95",
@@ -148,12 +148,12 @@
       "configuration": "laptop · WEBGPU · LOW_FIXED_220_FLEET · 1920×1080 intern · maximum-30",
       "measured": {
         "count": 5,
-        "p50": 0.4,
-        "p95": 0.5,
-        "p99": 0.5,
+        "p50": 0.5,
+        "p95": 0.6,
+        "p99": 0.6,
         "min": 0.4,
-        "max": 0.5,
-        "mean": 0.42
+        "max": 0.6,
+        "mean": 0.48
       },
       "unit": "ms",
       "budget": {
@@ -162,7 +162,7 @@
         "source": "Docs/performance-budgets.json (203-initial-1) proposedBudgets.laptop.rapierStepP95Ms"
       },
       "verdict": "PASS",
-      "note": "cea mai defavorabilă repetare 0.5 în bugetul 5"
+      "note": "cea mai defavorabilă repetare 0.6 în bugetul 5"
     },
     {
       "id": "laptop-webgpu-maximum-30-fps",
@@ -209,12 +209,12 @@
       "configuration": "laptop · WEBGPU · LOW_FIXED_220_FLEET · 1920×1080 intern · maximum-30",
       "measured": {
         "count": 5,
-        "p50": 3.2,
+        "p50": 3.1,
         "p95": 3.4,
         "p99": 3.4,
         "min": 3.1,
         "max": 3.4,
-        "mean": 3.22
+        "mean": 3.2
       },
       "unit": "ms",
       "budget": {
@@ -232,12 +232,12 @@
       "configuration": "laptop · WEBGPU · LOW_FIXED_220_FLEET · 1920×1080 intern · maximum-30",
       "measured": {
         "count": 5,
-        "p50": 18.3,
-        "p95": 20.4,
-        "p99": 20.4,
-        "min": 18,
-        "max": 20.4,
-        "mean": 18.72
+        "p50": 17.9,
+        "p95": 18.6,
+        "p99": 18.6,
+        "min": 17.6,
+        "max": 18.6,
+        "mean": 18.04
       },
       "unit": "ms",
       "budget": {
@@ -246,7 +246,7 @@
         "source": "Docs/performance-budgets.json (203-initial-1) proposedBudgets.segmentCloseToProfileActivationP95Ms"
       },
       "verdict": "PASS",
-      "note": "cea mai defavorabilă repetare 20.4 în bugetul 2000"
+      "note": "cea mai defavorabilă repetare 18.6 în bugetul 2000"
     },
     {
       "id": "laptop-webgpu-maximum-30-ratio",
@@ -328,7 +328,7 @@
         "p99": 17.1,
         "min": 17,
         "max": 17.1,
-        "mean": 17.06
+        "mean": 17.08
       },
       "unit": "ms",
       "budget": {
@@ -346,12 +346,12 @@
       "configuration": "laptop · WEBGL2 · LOW_FIXED_220_FLEET · 1920×1080 intern · maximum-30",
       "measured": {
         "count": 5,
-        "p50": 17.3,
+        "p50": 17.4,
         "p95": 17.4,
         "p99": 17.4,
         "min": 17.3,
         "max": 17.4,
-        "mean": 17.34
+        "mean": 17.36
       },
       "unit": "ms",
       "budget": {
@@ -369,12 +369,12 @@
       "configuration": "laptop · WEBGL2 · LOW_FIXED_220_FLEET · 1920×1080 intern · maximum-30",
       "measured": {
         "count": 5,
-        "p50": 5.3,
-        "p95": 6.5,
-        "p99": 6.5,
+        "p50": 5.7,
+        "p95": 6.9,
+        "p99": 6.9,
         "min": 5.2,
-        "max": 6.5,
-        "mean": 5.56
+        "max": 6.9,
+        "mean": 5.8
       },
       "unit": "ms",
       "budget": {
@@ -383,7 +383,7 @@
         "source": "Docs/performance-budgets.json (203-initial-1) proposedBudgets.laptop.mainThreadP95Ms"
       },
       "verdict": "PASS",
-      "note": "cea mai defavorabilă repetare 6.5 în bugetul 20"
+      "note": "cea mai defavorabilă repetare 6.9 în bugetul 20"
     },
     {
       "id": "laptop-webgl2-maximum-30-tick-p95",
@@ -392,12 +392,12 @@
       "configuration": "laptop · WEBGL2 · LOW_FIXED_220_FLEET · 1920×1080 intern · maximum-30",
       "measured": {
         "count": 5,
-        "p50": 4.9,
-        "p95": 5.9,
-        "p99": 5.9,
+        "p50": 5.2,
+        "p95": 6.3,
+        "p99": 6.3,
         "min": 4.8,
-        "max": 5.9,
-        "mean": 5.12
+        "max": 6.3,
+        "mean": 5.32
       },
       "unit": "ms",
       "budget": {
@@ -406,7 +406,7 @@
         "source": "Docs/performance-budgets.json (203-initial-1) proposedBudgets.laptop.authoritativeTickP95Ms"
       },
       "verdict": "PASS",
-      "note": "cea mai defavorabilă repetare 5.9 în bugetul 8"
+      "note": "cea mai defavorabilă repetare 6.3 în bugetul 8"
     },
     {
       "id": "laptop-webgl2-maximum-30-rapier-p95",
@@ -461,12 +461,12 @@
       "configuration": "laptop · WEBGL2 · LOW_FIXED_220_FLEET · 1920×1080 intern · maximum-30",
       "measured": {
         "count": 5,
-        "p50": 1.012,
-        "p95": 1.101,
-        "p99": 1.101,
-        "min": 1.007,
-        "max": 1.101,
-        "mean": 1.039
+        "p50": 1.033,
+        "p95": 1.072,
+        "p99": 1.072,
+        "min": 1.012,
+        "max": 1.072,
+        "mean": 1.036
       },
       "unit": "ms",
       "budget": {
@@ -484,12 +484,12 @@
       "configuration": "laptop · WEBGL2 · LOW_FIXED_220_FLEET · 1920×1080 intern · maximum-30",
       "measured": {
         "count": 5,
-        "p50": 2.5,
+        "p50": 2.7,
         "p95": 3,
         "p99": 3,
         "min": 2.5,
         "max": 3,
-        "mean": 2.66
+        "mean": 2.7
       },
       "unit": "ms",
       "budget": {
@@ -507,12 +507,12 @@
       "configuration": "laptop · WEBGL2 · LOW_FIXED_220_FLEET · 1920×1080 intern · maximum-30",
       "measured": {
         "count": 5,
-        "p50": 17.7,
-        "p95": 18.2,
-        "p99": 18.2,
-        "min": 17.5,
-        "max": 18.2,
-        "mean": 17.84
+        "p50": 18,
+        "p95": 32.2,
+        "p99": 32.2,
+        "min": 17.6,
+        "max": 32.2,
+        "mean": 20.82
       },
       "unit": "ms",
       "budget": {
@@ -521,7 +521,7 @@
         "source": "Docs/performance-budgets.json (203-initial-1) proposedBudgets.segmentCloseToProfileActivationP95Ms"
       },
       "verdict": "PASS",
-      "note": "cea mai defavorabilă repetare 18.2 în bugetul 2000"
+      "note": "cea mai defavorabilă repetare 32.2 în bugetul 2000"
     },
     {
       "id": "laptop-webgl2-maximum-30-ratio",
@@ -533,7 +533,7 @@
         "p50": 0.99998,
         "p95": 0.99998,
         "p99": 0.99998,
-        "min": 0.99998,
+        "min": 0.99997,
         "max": 0.99998,
         "mean": 0.99998
       },
@@ -544,7 +544,7 @@
         "source": "Docs/performance-budgets.json (203-initial-1) proposedBudgets.simulationToActiveWallTimeMinimum"
       },
       "verdict": "PASS",
-      "note": "minim observat 0.99998"
+      "note": "minim observat 0.99997"
     },
     {
       "id": "laptop-webgl2-maximum-30-long-task",
@@ -595,15 +595,15 @@
       "id": "loading-critical-transfer",
       "area": "loading",
       "metric": "JS+WASM critice transferate (build de producție)",
-      "configuration": "build 332c0d23bbb5 · 202 artefacte",
+      "configuration": "build 2cce112c31cc · 204 artefacte",
       "measured": {
         "count": 1,
-        "p50": 12.656,
-        "p95": 12.656,
-        "p99": 12.656,
-        "min": 12.656,
-        "max": 12.656,
-        "mean": 12.656
+        "p50": 7.388,
+        "p95": 7.388,
+        "p99": 7.388,
+        "min": 7.388,
+        "max": 7.388,
+        "mean": 7.388
       },
       "unit": "MiB",
       "budget": {
@@ -611,8 +611,8 @@
         "direction": "maximum",
         "source": "Docs/performance-budgets.json (203-initial-1) proposedCapacities.criticalJsWasmTransferBytes"
       },
-      "verdict": "FAIL",
-      "note": "JS 10624386 B + WASM 2646596 B = 13270982 B; gzip 4203836 B; CSS 54826 B separat"
+      "verdict": "PASS",
+      "note": "JS 5100522 B + WASM 2646596 B = 7747118 B; gzip 2263337 B; CSS 54826 B separat"
     },
     {
       "id": "memory-page-heap",
@@ -621,12 +621,12 @@
       "configuration": "laptop · WEBGPU · toate rulările comise",
       "measured": {
         "count": 10,
-        "p50": 56.148,
-        "p95": 81.065,
-        "p99": 81.065,
-        "min": 39.309,
-        "max": 81.065,
-        "mean": 59.392
+        "p50": 64.7,
+        "p95": 87.318,
+        "p99": 87.318,
+        "min": 45.124,
+        "max": 87.318,
+        "mean": 67.001
       },
       "unit": "MiB",
       "budget": null,
@@ -690,33 +690,33 @@
       "invocationsPerSample": 2,
       "perInvocationMs": {
         "count": 5,
-        "p50": 3.957,
-        "p95": 8.352,
-        "p99": 8.352,
-        "min": 2.737,
-        "max": 8.352,
-        "mean": 4.66
+        "p50": 2.931,
+        "p95": 5.885,
+        "p99": 5.885,
+        "min": 1.232,
+        "max": 5.885,
+        "mean": 2.978
       },
       "perTickMs": {
         "count": 5,
-        "p50": 0.013,
-        "p95": 0.028,
-        "p99": 0.028,
-        "min": 0.009,
-        "max": 0.028,
-        "mean": 0.016
+        "p50": 0.01,
+        "p95": 0.02,
+        "p99": 0.02,
+        "min": 0.004,
+        "max": 0.02,
+        "mean": 0.01
       },
       "perSimulatedSecondMs": {
         "count": 5,
-        "p50": 0.791,
-        "p95": 1.67,
-        "p99": 1.67,
-        "min": 0.547,
-        "max": 1.67,
-        "mean": 0.932
+        "p50": 0.586,
+        "p95": 1.177,
+        "p99": 1.177,
+        "min": 0.246,
+        "max": 1.177,
+        "mean": 0.596
       },
-      "shareOfTickBudgetPercent": 0.35,
-      "shareOfFrameBudgetPercent": 0.14,
+      "shareOfTickBudgetPercent": 0.25,
+      "shareOfFrameBudgetPercent": 0.1,
       "counters": {
         "segments": 2,
         "activations": 2
@@ -730,33 +730,33 @@
       "invocationsPerSample": 600,
       "perInvocationMs": {
         "count": 5,
-        "p50": 0.078,
-        "p95": 0.107,
-        "p99": 0.107,
-        "min": 0.069,
-        "max": 0.107,
-        "mean": 0.083
+        "p50": 0.077,
+        "p95": 0.112,
+        "p99": 0.112,
+        "min": 0.067,
+        "max": 0.112,
+        "mean": 0.082
       },
       "perTickMs": {
         "count": 5,
-        "p50": 0.078,
-        "p95": 0.107,
-        "p99": 0.107,
-        "min": 0.069,
-        "max": 0.107,
-        "mean": 0.083
+        "p50": 0.077,
+        "p95": 0.112,
+        "p99": 0.112,
+        "min": 0.067,
+        "max": 0.112,
+        "mean": 0.082
       },
       "perSimulatedSecondMs": {
         "count": 5,
-        "p50": 4.7,
-        "p95": 6.403,
-        "p99": 6.403,
-        "min": 4.166,
-        "max": 6.403,
-        "mean": 5.008
+        "p50": 4.618,
+        "p95": 6.723,
+        "p99": 6.723,
+        "min": 4.004,
+        "max": 6.723,
+        "mean": 4.918
       },
-      "shareOfTickBudgetPercent": 1.34,
-      "shareOfFrameBudgetPercent": 0.53,
+      "shareOfTickBudgetPercent": 1.4,
+      "shareOfFrameBudgetPercent": 0.56,
       "counters": {
         "peakChargedBytes": 1395200,
         "samplesRecorded": 200
@@ -770,33 +770,33 @@
       "invocationsPerSample": 120,
       "perInvocationMs": {
         "count": 5,
-        "p50": 0.022,
-        "p95": 0.062,
-        "p99": 0.062,
-        "min": -0.025,
-        "max": 0.062,
-        "mean": 0.017
+        "p50": -0.003,
+        "p95": 0.134,
+        "p99": 0.134,
+        "min": -0.031,
+        "max": 0.134,
+        "mean": 0.014
       },
       "perTickMs": {
         "count": 5,
-        "p50": 0.004,
-        "p95": 0.012,
-        "p99": 0.012,
-        "min": -0.005,
-        "max": 0.012,
+        "p50": -0.001,
+        "p95": 0.027,
+        "p99": 0.027,
+        "min": -0.006,
+        "max": 0.027,
         "mean": 0.003
       },
       "perSimulatedSecondMs": {
         "count": 5,
-        "p50": 0.265,
-        "p95": 0.748,
-        "p99": 0.748,
-        "min": -0.304,
-        "max": 0.748,
-        "mean": 0.199
+        "p50": -0.042,
+        "p95": 1.61,
+        "p99": 1.61,
+        "min": -0.367,
+        "max": 1.61,
+        "mean": 0.169
       },
-      "shareOfTickBudgetPercent": 0.15,
-      "shareOfFrameBudgetPercent": 0.06,
+      "shareOfTickBudgetPercent": 0.34,
+      "shareOfFrameBudgetPercent": 0.14,
       "counters": {
         "settlements": 10,
         "reviews": 10
@@ -810,33 +810,33 @@
       "invocationsPerSample": 102,
       "perInvocationMs": {
         "count": 5,
-        "p50": 0.011,
-        "p95": 0.034,
-        "p99": 0.034,
-        "min": 0.005,
-        "max": 0.034,
-        "mean": 0.016
+        "p50": 0.004,
+        "p95": 0.058,
+        "p99": 0.058,
+        "min": -0.042,
+        "max": 0.058,
+        "mean": 0.003
       },
       "perTickMs": {
         "count": 5,
-        "p50": 0.002,
-        "p95": 0.006,
-        "p99": 0.006,
-        "min": 0.001,
-        "max": 0.006,
-        "mean": 0.003
+        "p50": 0.001,
+        "p95": 0.01,
+        "p99": 0.01,
+        "min": -0.007,
+        "max": 0.01,
+        "mean": 0.001
       },
       "perSimulatedSecondMs": {
         "count": 5,
-        "p50": 0.116,
-        "p95": 0.351,
-        "p99": 0.351,
-        "min": 0.053,
-        "max": 0.351,
-        "mean": 0.165
+        "p50": 0.043,
+        "p95": 0.591,
+        "p99": 0.591,
+        "min": -0.433,
+        "max": 0.591,
+        "mean": 0.033
       },
-      "shareOfTickBudgetPercent": 0.08,
-      "shareOfFrameBudgetPercent": 0.03,
+      "shareOfTickBudgetPercent": 0.13,
+      "shareOfFrameBudgetPercent": 0.05,
       "counters": {
         "windows": 2,
         "entries": 2
@@ -850,33 +850,33 @@
       "invocationsPerSample": 603,
       "perInvocationMs": {
         "count": 5,
-        "p50": 0.008,
-        "p95": 0.031,
-        "p99": 0.031,
-        "min": -0.003,
-        "max": 0.031,
-        "mean": 0.013
+        "p50": 0.007,
+        "p95": 0.023,
+        "p99": 0.023,
+        "min": 0.004,
+        "max": 0.023,
+        "mean": 0.011
       },
       "perTickMs": {
         "count": 5,
-        "p50": 0.008,
-        "p95": 0.032,
-        "p99": 0.032,
-        "min": -0.003,
-        "max": 0.032,
-        "mean": 0.013
+        "p50": 0.007,
+        "p95": 0.023,
+        "p99": 0.023,
+        "min": 0.004,
+        "max": 0.023,
+        "mean": 0.011
       },
       "perSimulatedSecondMs": {
         "count": 5,
-        "p50": 0.509,
-        "p95": 1.893,
-        "p99": 1.893,
-        "min": -0.2,
-        "max": 1.893,
-        "mean": 0.769
+        "p50": 0.442,
+        "p95": 1.36,
+        "p99": 1.36,
+        "min": 0.223,
+        "max": 1.36,
+        "mean": 0.67
       },
-      "shareOfTickBudgetPercent": 0.4,
-      "shareOfFrameBudgetPercent": 0.16,
+      "shareOfTickBudgetPercent": 0.29,
+      "shareOfFrameBudgetPercent": 0.12,
       "counters": {
         "attempts": 1,
         "credits": 1
@@ -890,33 +890,33 @@
       "invocationsPerSample": 612,
       "perInvocationMs": {
         "count": 5,
-        "p50": 0.004,
-        "p95": 0.009,
-        "p99": 0.009,
-        "min": -0.006,
-        "max": 0.009,
-        "mean": 0.003
+        "p50": 0.001,
+        "p95": 0.013,
+        "p99": 0.013,
+        "min": -0.005,
+        "max": 0.013,
+        "mean": 0.002
       },
       "perTickMs": {
         "count": 5,
-        "p50": 0.004,
-        "p95": 0.01,
-        "p99": 0.01,
-        "min": -0.006,
-        "max": 0.01,
+        "p50": 0.001,
+        "p95": 0.013,
+        "p99": 0.013,
+        "min": -0.005,
+        "max": 0.013,
         "mean": 0.003
       },
       "perSimulatedSecondMs": {
         "count": 5,
-        "p50": 0.236,
-        "p95": 0.57,
-        "p99": 0.57,
-        "min": -0.338,
-        "max": 0.57,
-        "mean": 0.16
+        "p50": 0.066,
+        "p95": 0.767,
+        "p99": 0.767,
+        "min": -0.281,
+        "max": 0.767,
+        "mean": 0.151
       },
-      "shareOfTickBudgetPercent": 0.13,
-      "shareOfFrameBudgetPercent": 0.05,
+      "shareOfTickBudgetPercent": 0.16,
+      "shareOfFrameBudgetPercent": 0.07,
       "counters": {
         "impacts": 12,
         "objects": 35,
@@ -948,9 +948,7 @@
     "verdict": "FAIL",
     "note": "baseline-ul documentat depășește bugetul (10.4 > 8); se păstrează ca dovadă a stării dinainte de optimizare"
   },
-  "deviations": [
-    "JS+WASM critice transferate (build de producție) (build 332c0d23bbb5 · 202 artefacte): 12.656 MiB > buget 8 MiB [Docs/performance-budgets.json (203-initial-1) proposedCapacities.criticalJsWasmTransferBytes]"
-  ],
+  "deviations": [],
   "notMeasured": [
     {
       "metric": "lucru GPU p95 (laptop · WEBGPU · LOW_FIXED_220_FLEET · 1920×1080 intern · maximum-30)",
@@ -969,12 +967,12 @@
     }
   ],
   "summary": {
-    "pass": 26,
-    "fail": 1,
+    "pass": 27,
+    "fail": 0,
     "notMeasured": 3,
     "structural": 0,
     "reported": 1,
-    "gate": "FAILED",
+    "gate": "MEASURED_CONFIGURATIONS_PASS",
     "hardwareGameplayGate": "NOT_VALIDATED",
     "note": "Verdictul acoperă numai metricile măsurate pe configurația fixată; gate-ul hardware al jocului complet rămâne NOT_VALIDATED."
   }

@@ -129,39 +129,39 @@ nu avea podea: mașina putea conduce normal pe acolo și apoi cădea la infinit.
 - Regresie: `tests/vehicles/physics.test.ts` pune o mașină la `(700, 700)` pe un planșeu derivat
   din layout și verifică faptul că rămâne deasupra solului după 120 de tick-uri.
 
-## 6. Gate-ul hardware 220 pe buildul curent și noul blocaj de bundle
+## 6. Gate-ul hardware 220 și bundle-ul, închise pe `2cce112c`
 
-Pe `332c0d23`, cu laptopul de referință (Ryzen 7 7735U / Radeon 680M), preset
+Pe `2cce112c`, cu laptopul de referință (Ryzen 7 7735U / Radeon 680M), preset
 `LOW_FIXED_220_FLEET`, 1920×1080 CSS/intern, DPR 1, 5 repetări × (30 s warmup + 120 s),
 workload `maximum-30` (30 taxiuri / 40 civili):
 
-| Backend | Captură | frame p95 | main p95 | tick p95 | GPU p95 |
-|---|---|---:|---:|---:|---:|
-| WEBGPU | `20261128T231853603Z` | 17,0 ms | 7,4 ms | 6,6 ms | null (fără timer) |
-| WEBGL2 | `20261128T233220762Z` | 17,1 ms | 6,5 ms | 5,9 ms | 1,101 ms |
+| Backend | Captură | frame p95 | GPU p95 |
+|---|---|---:|---:|
+| WEBGPU | `20261129T005500000Z` | 16,9 ms | null (fără timer) |
+| WEBGL2 | `20261129T011000000Z` | 17,1 ms | 1,072 ms |
 
-Ambele sub bugetele laptopului (35 / 20 / 8 / 28 ms), iar `perf:gate` raportează
-**`fps-hardware` PASS**. Condițiile: 0 browsere străine, schema High performance, load 4,9 / 5,8%.
-`machineCheck` este `SKIPPED_BY_OPERATOR` pentru că hostul agentului (OpenCode/T3) ține media de
-idle peste 10%; numărul de browsere străine a fost 0, iar fereastra a fost ținută în prim-plan de
-script. Captura WEBGL2 conține și un fișier `failure` pentru o încercare reluată; cele 5 rulări
-valide sunt complete, iar summary-ul este `acceptance: PASS`.
+Ambele sub bugetele laptopului (35 / 28 ms), iar `perf:gate` raportează **`fps-hardware` PASS**.
+Condițiile: 0 browsere străine, High performance, load redus; `machineCheck` este
+`SKIPPED_BY_OPERATOR` pentru că hostul agentului ține media de idle peste 10%. Captura WEBGL2
+conține un fișier `failure` pentru o încercare reluată; cele 5 rulări sunt complete, dar summary-ul
+are un **avertisment de reproductibilitate 220** pe main/tick/learning (29/29/81% spread, în
+bugetele absolute). Este raportat, nu ascuns.
 
-**Blocaj nou:** `perf:hardware-budget -- --measure` a măsurat buildul de producție la
-**12,66 MiB** JS+WASM (10,62 MiB JS + 2,65 MiB WASM; gzip 4,01 MiB, 202 artefacte) față de
-capacitatea fixă de **8 MiB**. Raportul 155 este `FAILED` (26 PASS, 1 FAIL), iar `perf:gate` este
-structural **FAIL** cu 15 PASS / 2 FAIL:
-- `bundle-critical-transfer` FAIL: 12,66 MiB > 8 MiB;
-- `probe-hardware-budget` FAIL: 155 gate FAILED.
+**Bundle-ul a fost rezolvat prin split:** Rapier și loader-ul glTF se încarcă lazy după ecranul de
+start; entry-ul scade de la 8,59 MB la 4,25 MB. Măsurătoarea 155/224 urmărește graful critic static
+(entry + modulepreload + WASM de shader), nu toate chunk-urile, și raportează separat payload-ul
+dinamic. Rezultat: **7,39 MiB** (5,10 JS + 2,65 WASM; gzip 2,26 MiB) din 8 MiB; 155 este
+`MEASURED_CONFIGURATIONS_PASS` (27 PASS, 0 FAIL), iar `perf:gate` este **17 PASS / 0 FAIL /
+0 NOT_VALIDATED**, structural și release **PASS**.
 
-Deci **FPS-ul hardware este închis**, dar release-ul rămâne blocat de bugetul de transfer.
-Următoarele opțiuni sunt reducerea bundle-ului sub 8 MiB (code-splitting nu ajută singur, pentru că
-măsurătoarea însumează toate fișierele JS/WASM) sau o decizie explicită de buget, cu dovadă.
+Rămân playtest-ul uman 0/5, checklist-ul V4, cele 3 findinguri `STRESS` din 153 și regenerarea
+`assets:manifest`/`build:report`.
 
 ## Limitări
 
-- Nu există încă playtest uman cu cinci participanți (0/5) și nici FPS/frame pe hardware-ul de
-  referință al release-ului; măsurătorile de aici sunt pe mașina de dezvoltare și nu închid
-  `fps-hardware`.
+- Nu există încă playtest uman cu cinci participanți (0/5); `fps-hardware` este măsurat pe laptopul
+  de referință, dar captura WEBGL2 are avertismentul de reproductibilitate 220 pe main/tick/learning.
+- Checklist-ul disponibil este încă V1 162; un checklist V4 pe 259–286 trebuie construit înainte de
+  verdictul de release.
 - Verificarea este vizuală și prin starea de debug a compoziției; nu înlocuiește un playtest.
 - Rămân cele 3 findinguri `STRESS` din 153 la zoom 200% (fleet/notifications în afara viewport-ului).

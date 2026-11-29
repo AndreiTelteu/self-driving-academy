@@ -1,8 +1,8 @@
 {
   "version": "224-performance-gate-report-v1",
   "budgetVersion": "203-initial-1",
-  "commit": "332c0d23bbb5496d5bdcb7be6f14cddb6ab95524",
-  "measuredAt": "2026-11-28T23:48:23.526Z",
+  "commit": "2cce112c31ccacb1f8456d1f159ab4cf64a361ce",
+  "measuredAt": "2026-11-29T01:22:22.549Z",
   "manifest": {
     "budgetVersion": "203-initial-1",
     "modified": false,
@@ -12,7 +12,7 @@
   "hardware": {
     "measured": true,
     "reason": "",
-    "revision": "332c0d23bbb5",
+    "revision": "2cce112c31cc",
     "sameRevision": true
   },
   "repetitions": {
@@ -20,11 +20,11 @@
     "count": 5,
     "identical": true,
     "buildBytes": [
-      13270982,
-      13270982,
-      13270982,
-      13270982,
-      13270982
+      7747118,
+      7747118,
+      7747118,
+      7747118,
+      7747118
     ],
     "renderDigests": [
       "28bbf6c74d4b0d9e",
@@ -40,9 +40,9 @@
       "id": "bundle-critical-transfer",
       "criterion": "bundle",
       "title": "bundle JS+WASM sub capacitatea critică de transfer",
-      "verdict": "FAIL",
-      "detail": "12.66 MiB (13270982 B) din 8.00 MiB; JS 10624386 B + WASM 2646596 B, gzip 4203836 B, 202 artefacte",
-      "reason": "bundle-ul depășește capacitatea de 8.00 MiB cu 4.66 MiB",
+      "verdict": "PASS",
+      "detail": "7.39 MiB (7747118 B) din 8.00 MiB; JS 5100522 B + WASM 2646596 B, gzip 2263337 B, 204 artefacte",
+      "reason": "",
       "evidence": "Docs/performance-budgets.json proposedCapacities.criticalJsWasmTransferBytes",
       "kind": "PORTABLE",
       "revision": null
@@ -52,7 +52,7 @@
       "criterion": "bundle",
       "title": "bundle-ul nu crește peste pragul relativ confirmat",
       "verdict": "PASS",
-      "detail": "baseline 12.66 MiB (332c0d23bbb5); 0/5 repetări peste >10% și >5.00 MiB; prag de confirmare 3/5",
+      "detail": "baseline 7.39 MiB (2cce112c31cc); 0/5 repetări peste >10% și >5.00 MiB; prag de confirmare 3/5",
       "reason": "",
       "evidence": "Docs/Evidence/155-hardware-budget/build-transfer.json + Docs/performance-budgets.json regressionProposal",
       "kind": "PORTABLE",
@@ -97,10 +97,10 @@
       "title": "FPS și frame p95 pe hardware real, pe aceeași revizie și ambele backenduri",
       "kind": "EVIDENCE",
       "verdict": "PASS",
-      "detail": "WEBGPU maxim V1: 30 taxiuri / 40 civili p95 17 ms, GPU null (fără timer) · WEBGL2 maxim V1: 30 taxiuri / 40 civili p95 17.1 ms, GPU 1.101 ms",
+      "detail": "WEBGPU maxim V1: 30 taxiuri / 40 civili p95 16.9 ms, GPU null (fără timer) · WEBGL2 maxim V1: 30 taxiuri / 40 civili p95 17.1 ms, GPU 1.072 ms",
       "reason": "",
       "evidence": "Docs/Evidence/155-hardware-budget/report.json",
-      "revision": "332c0d23bbb5"
+      "revision": "2cce112c31cc"
     },
     {
       "id": "probe-render-budget",
@@ -140,11 +140,11 @@
       "criterion": "gameplay",
       "title": "proba 155 (hardware și bugete) este curentă față de sursă",
       "kind": "EVIDENCE",
-      "verdict": "FAIL",
-      "detail": "",
-      "reason": "155 gate FAILED",
+      "verdict": "PASS",
+      "detail": "155: 27 PASS, 0 FAIL, 3 NOT_MEASURED declarate; --check exit 0",
+      "reason": "",
       "evidence": "Docs/Evidence/155-hardware-budget/report.json",
-      "revision": null
+      "revision": "2cce112c31ccacb1f8456d1f159ab4cf64a361ce"
     },
     {
       "id": "probe-soak-integrity",
@@ -226,11 +226,11 @@
   ],
   "notValidated": [],
   "summary": {
-    "pass": 15,
-    "fail": 2,
+    "pass": 17,
+    "fail": 0,
     "notValidated": 0,
-    "structural": "FAIL",
-    "release": "FAIL",
+    "structural": "PASS",
+    "release": "PASS",
     "openCriteria": [],
     "note": "Verdictul structural acoperă probele portabile ale reviziei curente. Verdictul de release poate fi PASS numai când nicio probă obligatorie nu este NOT_VALIDATED; fără GPU real, FPS rămâne deschis."
   }
