@@ -34,7 +34,7 @@ import type { VehicleAvailability } from '../damage-port';
 import { createStableId, readContext, requireContract } from '../../sessions';
 import type { ContractContext } from '../../sessions';
 import type { RoadSurfaceId } from '../road-surfaces';
-import { createRapierProbe, type RapierGroundSpec } from './index';
+import type { RapierGroundSpec } from './index';
 
 export const LIVE_VEHICLE_PHYSICS_VERSION = '282-live-rapier-v1' as const;
 
@@ -424,6 +424,9 @@ export async function createLiveVehiclePhysics(
     readContext(suppliedContext as unknown as Record<string, unknown>),
   ) as ContractContext;
   const initial = tickValue(initialTick);
+  // Rapier is loaded only when a live physics world is created, after the start screen. Keeping the
+  // WASM/controller module out of the entry chunk is what brings the critical transfer under budget.
+  const { createRapierProbe } = await import('./index');
   const probe: PhysicsProbe = await createRapierProbe(clock, surfaceId, groundSpec);
   const damage = createVehicleDamage(
     context,

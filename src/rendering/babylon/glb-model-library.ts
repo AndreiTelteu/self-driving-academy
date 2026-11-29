@@ -8,7 +8,6 @@
  *
  * The library never owns the scene: it only caches the `AssetContainer`s and disposes them.
  */
-import '@babylonjs/loaders/glTF/2.0/glTFLoader';
 import type { AssetContainer, InstantiatedEntries } from '@babylonjs/core/assetContainer';
 import { LoadAssetContainerAsync } from '@babylonjs/core/Loading/sceneLoader';
 import type { Scene } from '@babylonjs/core/scene';
@@ -60,6 +59,9 @@ export async function loadGlbModelLibrary(
   options: GlbModelLibraryOptions = {},
 ): Promise<GlbModelLibrary> {
   if (!scene || scene.isDisposed) throw new Error('GLB models require a live scene');
+  // The glTF extension is a large Babylon module and is only needed once the world actually
+  // requests models, after the start screen. Dynamic import keeps it out of the entry chunk.
+  await import('@babylonjs/loaders/glTF/2.0/glTFLoader');
   const ids = options.ids ?? GLB_ASSETS.map((asset) => asset.id);
   const containers = new Map<string, AssetContainer>();
   const loaded: string[] = [];

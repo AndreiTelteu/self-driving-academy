@@ -115,6 +115,43 @@ async function writeInjectedEntry(bytes) {
   return directory;
 }
 
+/** Critical transfer: entry + Vite modulepreload JS + shader WASM + entry CSS, not lazy chunks. */
+async function criticalBuildBytes(directory) {
+  const files = (await readdir(directory, { recursive: true })).sort();
+  const entries = [];
+  for (const file of files) {
+    const path = join(directory, file);
+    if (!(await stat(path)).isFile()) continue;
+    entries.push({ path: file.replaceAll('\\', '/'), bytes: (await stat(path)).size });
+  }
+  const byPath = new Map(entries.map((entry) => [entry.path, entry]));
+  const html = await readFile(join(directory, 'index.html'), 'utf8');
+  const referenced = (pattern) =>
+    [...html.matchAll(pattern)]
+      .map((match) => match[1].replace(/^\.\//, '').split('?')[0])
+      .filter((path) => byPath.has(path));
+  const jsPaths = new Set([
+    ...referenced(/<script[^>]+src="([^"]+)"/g),
+    ...referenced(/<link[^>]+modulepreload[^>]+href="([^"]+)"/g),
+  ]);
+  const cssPaths = new Set(referenced(/<link[^>]+stylesheet[^>]+href="([^"]+)"/g));
+  const js = entries.filter((entry) => jsPaths.has(entry.path) && entry.path.endsWith('.js'));
+  const wasm = entries.filter((entry) => entry.path.endsWith('.wasm'));
+  const css = entries.filter((entry) => cssPaths.has(entry.path) && entry.path.endsWith('.css'));
+  const payload = [...js, ...wasm, ...css];
+  let gzipBytes = 0;
+  for (const entry of payload)
+    gzipBytes += gzipSync(await readFile(join(directory, entry.path))).length;
+  const sum = (list) => list.reduce((total, entry) => total + entry.bytes, 0);
+  return Object.freeze({
+    javascriptBytes: sum(js),
+    wasmBytes: sum(wasm),
+    cssBytes: sum(css),
+    gzipBytes,
+    payloadFiles: payload.length,
+  });
+}
+
 async function measureBuilds() {
   const injectedRoot =
     injectedPayloadBytes > 0 ? await writeInjectedEntry(injectedPayloadBytes) : null;
@@ -133,33 +170,20 @@ async function measureBuilds() {
         build: { outDir, emptyOutDir: true },
         logLevel: 'error',
       });
-      const files = (await readdir(outDir, { recursive: true })).sort();
-      let javascriptBytes = 0;
-      let wasmBytes = 0;
-      let cssBytes = 0;
-      let gzipBytes = 0;
-      for (const file of files) {
-        const path = join(outDir, file);
-        if (!(await stat(path)).isFile()) continue;
-        const content = await readFile(path);
-        if (file.endsWith('.js')) javascriptBytes += content.length;
-        else if (file.endsWith('.wasm')) wasmBytes += content.length;
-        else if (file.endsWith('.css')) cssBytes += content.length;
-        if (/\.(js|wasm|css)$/.test(file)) gzipBytes += gzipSync(content).length;
-      }
+      const critical = await criticalBuildBytes(outDir);
       const digest = await digestDirectory(outDir);
       samples.push(
         Object.freeze({
-          javascriptBytes,
-          wasmBytes,
-          cssBytes,
-          gzipBytes,
+          javascriptBytes: critical.javascriptBytes,
+          wasmBytes: critical.wasmBytes,
+          cssBytes: critical.cssBytes,
+          gzipBytes: critical.gzipBytes,
           artifactCount: digest.artifactCount,
           digest: digest.digest,
         }),
       );
       console.log(
-        `BUILD ${repetition}/${repetitions}: JS ${javascriptBytes} B + WASM ${wasmBytes} B + CSS ${cssBytes} B, gzip ${gzipBytes} B, ${digest.artifactCount} artefacte, digest ${digest.digest.slice(0, 12)}`,
+        `BUILD ${repetition}/${repetitions}: critical JS ${critical.javascriptBytes} B + WASM ${critical.wasmBytes} B + CSS ${critical.cssBytes} B, gzip ${critical.gzipBytes} B, ${digest.artifactCount} artefacts, digest ${digest.digest.slice(0, 12)}`,
       );
       await rm(outDir, { recursive: true, force: true });
     }

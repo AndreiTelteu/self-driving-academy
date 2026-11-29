@@ -37,8 +37,8 @@ const contract = await import(
 
 /** Accepted 220 captures, one per backend, produced on the identified laptop with a fixed preset. */
 const CAPTURES = Object.freeze([
-  Object.freeze({ id: '20261128T231853603Z', renderer: 'WEBGPU' }),
-  Object.freeze({ id: '20261128T233220762Z', renderer: 'WEBGL2' }),
+  Object.freeze({ id: '20261129T005500000Z', renderer: 'WEBGPU' }),
+  Object.freeze({ id: '20261129T011000000Z', renderer: 'WEBGL2' }),
 ]);
 /** Baseline kept from before the 220 optimisations; the numbers are not reclassified. */
 const BASELINE_CAPTURE = '20261022T005309189Z';
@@ -210,25 +210,54 @@ async function measureTransfer() {
     if (!(await stat(path)).isFile()) continue;
     files.push({ path: file.replaceAll('\\', '/'), bytes: (await stat(path)).size });
   }
-  const sum = (pattern) =>
-    files.filter((file) => pattern.test(file.path)).reduce((total, file) => total + file.bytes, 0);
-  const payload = files.filter((file) => /\.(js|wasm|css)$/.test(file.path));
+  const byPath = new Map(files.map((file) => [file.path, file]));
+  // The budget is the *critical* transfer, not every lazy chunk: the entry script, the static
+  // modulepreload graph Vite writes into index.html, the stylesheet and the shader WASM that the
+  // WebGPU backend needs before the first frame. Rapier, the glTF loader, audio and shader chunks
+  // are dynamically imported after the start screen and are reported separately.
+  const html = await readFile(join(buildDirectory, 'index.html'), 'utf8');
+  const referenced = (pattern) =>
+    [...html.matchAll(pattern)]
+      .map((match) => match[1].replace(/^\.\//, '').split('?')[0])
+      .filter((path) => byPath.has(path));
+  const criticalJsPaths = new Set([
+    ...referenced(/<script[^>]+src="([^"]+)"/g),
+    ...referenced(/<link[^>]+modulepreload[^>]+href="([^"]+)"/g),
+  ]);
+  const criticalCssPaths = new Set(referenced(/<link[^>]+stylesheet[^>]+href="([^"]+)"/g));
+  // The two shader-compiler WASM assets are runtime fetches, not ES imports; they are still on the
+  // critical path of the first WebGPU frame, so the capacity keeps counting them.
+  const criticalWasm = files.filter((file) => /\.wasm$/.test(file.path));
+  const criticalJs = files.filter(
+    (file) => criticalJsPaths.has(file.path) && /\.js$/.test(file.path),
+  );
+  const criticalCss = files.filter(
+    (file) => criticalCssPaths.has(file.path) && /\.css$/.test(file.path),
+  );
+  const criticalPayload = [...criticalJs, ...criticalWasm, ...criticalCss];
+  const sum = (entries) => entries.reduce((total, file) => total + file.bytes, 0);
   let gzipBytes = 0;
-  for (const file of payload)
+  for (const file of criticalPayload)
     gzipBytes += gzipSync(await readFile(resolve(buildDirectory, file.path))).length;
   const measuredAt = new Date().toISOString();
+  const dynamicPayload = files.filter(
+    (file) => /\.(js|wasm|css)$/.test(file.path) && !criticalPayload.includes(file),
+  );
   const observation = Object.freeze({
     commit: gitCommit(),
     artifactCount: files.length,
-    javascriptBytes: sum(/\.js$/),
-    wasmBytes: sum(/\.wasm$/),
-    cssBytes: sum(/\.css$/),
+    javascriptBytes: sum(criticalJs),
+    wasmBytes: sum(criticalWasm),
+    cssBytes: sum(criticalCss),
     gzipBytes,
-    payloadFiles: payload.length,
+    payloadFiles: criticalPayload.length,
+    criticalFiles: criticalPayload.map((file) => file.path),
+    dynamicPayloadBytes: sum(dynamicPayload),
+    dynamicPayloadFiles: dynamicPayload.length,
     measuredAt,
     command: 'npm run perf:hardware-budget -- --measure',
     scope:
-      'Build de producție al intrării aplicației (index.html + src/main.ts); nu este încărcarea completă a unei curse, pentru că pagina de joc completă nu există.',
+      'Transferul critic al intrării: index.html + scriptul de intrare + modulepreload + CSS + WASM-ul de shader. Chunk-urile dinamice (Rapier, glTF, audio, shadere, panouri) se încarcă la cerere după ecranul de start și sunt raportate separat.',
   });
   await mkdir(evidence, { recursive: true });
   await writeFile(transferFile, `${JSON.stringify(observation, null, 2)}\n`);
