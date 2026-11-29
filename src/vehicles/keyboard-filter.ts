@@ -10,14 +10,10 @@ import {
   tick,
 } from '../sessions';
 import type { ContractContext } from '../sessions';
-import {
-  KEYBOARD_MAPPING,
-  keyboardSteeringFactor,
-  mapKeyboardRates,
-  parseControlPreferences,
-} from '../settings';
+import { KEYBOARD_MAPPING, mapKeyboardRates, parseControlPreferences } from '../settings';
 import type { ControlPreferences } from '../settings';
 import type { VehicleCommand } from './contracts';
+import { createSteeringFeel } from './steering-feel';
 
 export const keyboardDriveActions = [
   'throttle',
@@ -71,11 +67,11 @@ export function createKeyboardFilter(
   requireContract(id.length <= 256 && world.sessionId.length <= 256, 'Keyboard identity capacity');
   let preferences = parseControlPreferences(value),
     rates = mapKeyboardRates(preferences);
+  const steeringFeel = createSteeringFeel(preferences);
   let currentTick = tick(initialTick),
     disposed = false;
   let throttle = 0,
-    brake = 0,
-    steering = 0;
+    brake = 0;
   let pending: { preferences: ControlPreferences; atTick: number } | null = null;
   const held = Object.fromEntries(keyboardDriveActions.map((action) => [action, false])) as Record<
     KeyboardDriveAction,
@@ -88,7 +84,7 @@ export function createKeyboardFilter(
     for (const action of keyboardDriveActions) held[action] = false;
     throttle = 0;
     brake = 0;
-    steering = 0;
+    steeringFeel.clear();
   }
   const approach = (previous: number, target: number, delta: number) =>
     previous < target ? Math.min(previous + delta, target) : Math.max(previous - delta, target);
@@ -131,6 +127,7 @@ export function createKeyboardFilter(
       if (pending) {
         preferences = pending.preferences;
         rates = mapKeyboardRates(preferences);
+        steeringFeel.setPreferences(preferences);
         appliedPreferencesAtTick = pending.atTick;
         pending = null;
         clear();
@@ -157,17 +154,13 @@ export function createKeyboardFilter(
           ? approach(throttle, 1, rates.throttleRisePerSecond * dt)
           : 0;
       brake = raw.brake ? approach(brake, 1, rates.brakeRisePerSecond * dt) : 0;
-      const steeringFactor = keyboardSteeringFactor(rates, speed);
-      const target = raw.steering * steeringFactor;
-      // Apply a reduced high-speed envelope immediately; never retain yesterday's wider turn.
-      steering = Math.max(-steeringFactor, Math.min(steeringFactor, steering));
-      const returning = target === 0 || steering * target < 0;
-      steering = approach(
-        steering,
-        target,
-        (returning ? rates.steeringReturnPerSecond : rates.steeringRisePerSecond) * dt,
-      );
-      const command: VehicleCommand = Object.freeze({ ...raw, throttle, brake, steering });
+      const shape = steeringFeel.step(raw.steering, speed, dt);
+      const command: VehicleCommand = Object.freeze({
+        ...raw,
+        throttle,
+        brake,
+        steering: shape.steering,
+      });
       currentTick = nextTick;
       return Object.freeze({
         raw,
@@ -176,7 +169,7 @@ export function createKeyboardFilter(
         mappingVersion: KEYBOARD_MAPPING.version,
         controlPreferencesVersion: preferences.version,
         appliedPreferencesAtTick,
-        steeringFactor,
+        steeringFactor: shape.factor,
       });
     },
     getStats() {

@@ -12,6 +12,15 @@ export const KEYBOARD_MAPPING = Object.freeze({
   brakeRisePerSecond: Object.freeze([2, 10] as const),
   attenuationSpeedMps: 35,
   minimumSteeringFactor: 0.2,
+  /**
+   * Progressive keyboard steering (PBI 287 handling QA). Holding A/D grows the authority with the
+   * square of the hold progress over `steeringHoldRampSeconds` at the default sensitivity; a short
+   * tap only gets the base authority. The ramp stretches with speed, so a high-speed correction is
+   * slower to build than a parking-lot turn. The maximum authority is still the speed envelope.
+   */
+  steeringHoldRampSeconds: 0.7,
+  steeringHoldBaseAuthority: 0.08,
+  steeringHoldSpeedRamp: 0.9,
 });
 
 export interface KeyboardRates {

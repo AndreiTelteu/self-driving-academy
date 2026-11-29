@@ -182,12 +182,39 @@ intern; boardings/completions erau re-sortate per cursă; hostul urca la trei pa
 rămânea la 50 ms. Dovezile reproductibile sunt
 [live-performance.json](live-performance.json) și [live-performance.md](live-performance.md).
 
+## 8. Steering progresiv la tastatură (handling QA)
+
+Direcția ținută nu mai sare direct la factorul de viteză. Filtrul 025 crește autoritatea cu
+pătratul progresului ținerii peste o rampă de 0,7 s la sensibilitatea implicită; rampa se alungește
+cu viteza, iar o apăsare scurtă primește doar autoritatea de bază (8%). Releasing sau schimbarea
+direcției resetează ținerea, deci spam-ul nu poate depăși o ținere continuă. Plafonul de viteză și
+fizica anvelopelor rămân neschimbate.
+
+| Viteză | Envelope | 100 ms | 400 ms | 800 ms | Spam max | Spam mediu |
+|---:|---:|---:|---:|---:|---:|---:|
+| 0 m/s | 1,000 | 0,099 | 0,380 | 1,000 | 0,099 | 0,042 |
+| 10 m/s | 0,967 | 0,089 | 0,261 | 0,813 | 0,089 | 0,039 |
+| 20 m/s | 0,869 | 0,077 | 0,183 | 0,525 | 0,077 | 0,035 |
+| 30 m/s | 0,706 | 0,061 | 0,124 | 0,327 | 0,061 | 0,027 |
+
+Înainte, un tap de 100 ms ajungea la ~0,2 (rise 2/s), iar o ținere de 500 ms la 1,0; acum tapul
+dă ~0,1, ținerea de 800 ms dă 1,0, iar la 30 m/s aceeași ținere dă 0,327 din envelope-ul 0,706.
+Sonda `npm run feel:steering` scrie [steering-feel.json](steering-feel.json) și
+[steering-feel.md](steering-feel.md); raportul este **PASS 12/12** (tap vs hold, spam, viteză,
+envelope, sensibilitate monotonă, determinism și compunerea live: primul tick 0,033, ținere 1,0,
+release 0,0). Senzitivitatea la 24 tick-uri (0/50/100) este 0,128 / 0,380 / 0,827.
+
+Limitare: proba este un trace determinist de input la 60 Hz, nu un playtest; fizica și anvelopele
+nu au fost modificate, deci senzația finală se validează în joc.
+
 ## Limitări
 
 - Nu există încă playtest uman cu cinci participanți (0/5); `fps-hardware` este măsurat pe laptopul
   de referință, dar captura WEBGL2 are avertismentul de reproductibilitate 220 pe main/tick/learning.
 - Proba live este pe o singură mașină și un singur profil de browser: 29,9 FPS p50, dar p95 50,1 ms;
   nu este un playtest și nu promite 60 FPS pe hardware integrat.
+- Steering-feel este un trace determinist de input la 60 Hz; senzația umană rămâne de validat în
+  playtest, iar fizica/anvelopele nu au fost modificate.
 - Capturile 220 rămân pe `2cce112c`; optimizările live sunt pe `c2e04256` și nu au fost re-capturate
   pe cele două backenduri. Gate-ul de flotă nu a fost rerulat pe revizia live.
 - Checklist-ul disponibil este încă V1 162; un checklist V4 pe 259–286 trebuie construit înainte de

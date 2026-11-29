@@ -140,6 +140,22 @@ test('compunerea nu poate fi pașită după eliberare', () => {
   model.dispose();
 });
 
+test('comanda vehiculului este filtrată progresiv, nu sărită la maximum', () => {
+  const { composition: model } = composition();
+  model.requestEntry('taxi-01');
+  let frame = model.step({ tick: 1 });
+  assert.equal(frame.authority.consumer, 'VEHICLE');
+  model.port.setAction('steerRight', true);
+  frame = model.step({ tick: 2 });
+  assert.ok(frame.vehicleCommand, 'the vehicle command is present');
+  assert.ok(frame.vehicleCommand.steering > 0 && frame.vehicleCommand.steering < 0.2);
+  for (let tick = 3; tick <= 50; tick += 1) frame = model.step({ tick });
+  assert.ok(frame.vehicleCommand!.steering > 0.9);
+  model.port.setAction('steerRight', false);
+  for (let tick = 51; tick <= 80; tick += 1) frame = model.step({ tick });
+  assert.equal(frame.vehicleCommand!.steering, 0);
+  model.dispose();
+});
 test('D virează la dreapta din taste, simetric cu A', () => {
   const { composition: right } = composition();
   right.port.setAction('throttle', true);

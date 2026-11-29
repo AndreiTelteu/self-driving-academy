@@ -18,7 +18,7 @@ Butonul „Reglaje” deschide un popup cu două taburi: „Cum controlez mașin
 | Mișcarea camerei | 0–100 | Amortizare și intensitatea efectelor; 0 permite cameră stabilă |
 | Câmp vizual | 60–100° | FOV de bază al camerei first-person |
 
-ControlPreferences este separat de DrivingProfile și se salvează per jucător. Valorile 0–100 se mapează monoton în limite calibrate/versionate; nu sunt unități fizice. Preseturile Accesibil/Echilibrat/Direct și limitele sliderelor păstrează frânarea, aderența și mecanica aceleiași mașini. Nu oferă imunitate sau schimbări de masă/putere. Aplicarea directă nu schimbă stilul AI; comportamentul efectiv demonstrat ulterior în LEARNING poate furniza dovezi normale.
+ControlPreferences este separat de DrivingProfile și se salvează per jucător. Valorile 0–100 se mapează monoton în limite calibrate/versionate; nu sunt unități fizice. Direcția ținută crește progresiv: o apăsare scurtă primește doar autoritatea de bază, ținerea o crește cu pătratul progresului, iar rampa se alungește cu viteza; sensibilitatea scade rampa și rata, iar atenuarea de viteză plafonează autoritatea. Preseturile Accesibil/Echilibrat/Direct și limitele sliderelor păstrează frânarea, aderența și mecanica aceleiași mașini. Nu oferă imunitate sau schimbări de masă/putere. Aplicarea directă nu schimbă stilul AI; comportamentul efectiv demonstrat ulterior în LEARNING poate furniza dovezi normale.
 
 [025](keyboard-input.md) implementează filtrul și maparea `025-keyboard-v1`, calibrate la reglaje0/50/100 pe sedan/compact. Upgrade-ul mapării provizorii este explicit, iar înlocuirea preferințelor este adresată unui tick. Popup-ul și tranzacțiile sale draft/aplicare/anulare rămân în229; filtrul nu le simulează.
 

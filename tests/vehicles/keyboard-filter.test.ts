@@ -173,6 +173,66 @@ test('preferences apply at exactly next tick, clear input and enforce revision a
   filter.dispose();
 });
 
+test('progressive hold out-turns tapping and stretches with speed', () => {
+  const rates = mapKeyboardRates(defaults());
+  const trace = (
+    speedMps: number,
+    pattern: readonly { readonly pressed: boolean; readonly ticks: number }[],
+    control = defaults(),
+  ) => {
+    const filter = createKeyboardFilter(CONTROLLER_CONTEXT, 'car', control);
+    const values: number[] = [];
+    let tick = 0;
+    for (const step of pattern) {
+      filter.setAction('steerRight', step.pressed);
+      for (let index = 0; index < step.ticks; index += 1) {
+        tick += 1;
+        values.push(filter.step(frame(tick, speedMps)).command.steering);
+      }
+    }
+    filter.dispose();
+    return values;
+  };
+  const envelope = (speedMps: number) => keyboardSteeringFactor(rates, speedMps);
+  const shortHold = trace(0, [{ pressed: true, ticks: 6 }]);
+  const longHold = trace(0, [{ pressed: true, ticks: 48 }]);
+  assert.ok(shortHold.at(-1)! < 0.15);
+  assert.ok(longHold.at(-1)! > 0.9);
+  assert.ok(longHold.at(-1)! > shortHold.at(-1)! * 4);
+
+  const spamPattern: { pressed: boolean; ticks: number }[] = [];
+  for (let repeat = 0; repeat < 5; repeat += 1)
+    spamPattern.push({ pressed: true, ticks: 6 }, { pressed: false, ticks: 6 });
+  const spam = trace(0, spamPattern);
+  const spamMax = Math.max(...spam);
+  const spamAverage = spam.reduce((sum, value) => sum + value, 0) / spam.length;
+  assert.ok(spamMax < 0.15);
+  assert.ok(spamAverage < longHold.at(-1)! / 10);
+
+  const fastShort = trace(30, [{ pressed: true, ticks: 6 }]);
+  const fastLong = trace(30, [{ pressed: true, ticks: 48 }]);
+  assert.ok(fastShort.at(-1)! < shortHold.at(-1)!);
+  assert.ok(fastLong.at(-1)! < longHold.at(-1)!);
+  assert.ok(fastLong.at(-1)! > 0.2);
+  assert.ok(Math.max(...fastLong) <= envelope(30) + 1e-12);
+
+  const reset = trace(0, [
+    { pressed: true, ticks: 12 },
+    { pressed: false, ticks: 6 },
+    { pressed: true, ticks: 1 },
+  ]);
+  assert.ok(reset.at(-1)! < 0.05);
+
+  const lowSensitivity = trace(0, [{ pressed: true, ticks: 24 }], {
+    ...defaults(),
+    steeringSensitivity: 0,
+  });
+  const highSensitivity = trace(0, [{ pressed: true, ticks: 24 }], {
+    ...defaults(),
+    steeringSensitivity: 100,
+  });
+  assert.ok(highSensitivity.at(-1)! > lowSensitivity.at(-1)! * 3);
+});
 test('high-speed envelope clamps existing steering and signed velocity is symmetric', () => {
   const filter = createKeyboardFilter(CONTROLLER_CONTEXT, 'car', {
     ...defaults(),

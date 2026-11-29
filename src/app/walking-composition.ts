@@ -78,6 +78,7 @@ import type { CivilActorSnapshot, CivilTraffic, CivilTrafficVehicleObservation }
 import type { ContractContext } from '../sessions';
 import type { ControlPreferences } from '../settings';
 import {
+  createSteeringFeel,
   tractiveForceN,
   vehicleClass,
   type ControlMode,
@@ -777,6 +778,9 @@ export function createV3Composition(options: CompositionOptions): V3Composition 
   let lastResult: AuthorityTickResult | null = null;
   let lastCommand: AuthorityCommand['consumer'] | null = null;
   let lastSegmentAction: CompositionFrame['lastSegmentAction'] = null;
+  /** 287 handling QA: the same progressive shaper used by the 025 keyboard filter. */
+  const steeringFeel = createSteeringFeel(options.control);
+  let steeringVehicleId: string | null = null;
   let lastCamera: CompositionCameraFrame | null = null;
   let frame: CompositionFrame | null = null;
   let takeover: VehicleEntryVehicle | null = null;
@@ -1571,6 +1575,38 @@ export function createV3Composition(options: CompositionOptions): V3Composition 
    * frână, ampatament, unghi de bracaj). Fizica completă Rapier rămâne a proprietarului 022/024;
    * aici se compune jucabilitatea, nu un al doilea model de fizică.
    */
+  /**
+   * 287 handling QA: apply the progressive steering feel to the player's vehicle command before
+   * delivery, so physics, HUD and learning all see the same effective steering. The raw input
+   * intent stays untouched; only the delivered command is shaped. A seat/authority change clears
+   * the hold, and AUTO (where the player's command is not applied) clears it as well.
+   */
+  const shapePlayerCommand = (result: AuthorityTickResult): AuthorityTickResult => {
+    if (result.command.consumer !== 'VEHICLE') {
+      steeringFeel.clear();
+      steeringVehicleId = null;
+      return result;
+    }
+    const vehicle = vehicleById(result.command.vehicleId);
+    if (vehicle === undefined || vehicle.controlMode === 'AUTO') {
+      steeringFeel.clear();
+      steeringVehicleId = null;
+      return result;
+    }
+    if (vehicle.vehicleId !== steeringVehicleId) {
+      steeringFeel.clear();
+      steeringVehicleId = vehicle.vehicleId;
+    }
+    const shape = steeringFeel.step(
+      result.command.command.steering,
+      Math.abs(vehicle.speedMps),
+      V3_COMPOSITION_POLICY.dtSeconds,
+    );
+    if (shape.steering === result.command.command.steering) return result;
+    const command = Object.freeze({ ...result.command.command, steering: shape.steering });
+    return Object.freeze({ ...result, command: Object.freeze({ ...result.command, command }) });
+  };
+
   const driveVehicle = (command: AuthorityCommand): void => {
     if (command.consumer !== 'VEHICLE')
       throw new Error('Comanda de conducere nu este a unui vehicul.');
@@ -2411,7 +2447,9 @@ export function createV3Composition(options: CompositionOptions): V3Composition 
         }
       }
 
-      const result = arbiter.step({ tick: atTick, characterYawRad: walker.state.yawRad });
+      const result = shapePlayerCommand(
+        arbiter.step({ tick: atTick, characterYawRad: walker.state.yawRad }),
+      );
       lastResult = result;
       const deliveredBefore =
         result.command.consumer === 'CHARACTER'
@@ -2646,6 +2684,7 @@ export function createV3Composition(options: CompositionOptions): V3Composition 
     },
     releaseInput(): void {
       arbiter.releaseAll();
+      steeringFeel.clear();
     },
     requestEntry(vehicleId?: string): void {
       // Resolve the nearest target once: the 069 plan is prepared before stepTraffic, while the
@@ -2757,6 +2796,7 @@ export function createV3Composition(options: CompositionOptions): V3Composition 
     },
     setControlPreferences(control: ControlPreferences): void {
       camera.setControlPreferences(control);
+      steeringFeel.setPreferences(control);
       // The 194 parser has already validated the record; the 017 controller receives the same
       // canvas values and stays an independent, presentation-only pose owner.
       driverCamera.setPreferences({

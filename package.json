@@ -175,6 +175,7 @@
     "perf:soak": "node --expose-gc --import ./scripts/register-typescript.mjs scripts/run-soak-report.mjs",
     "perf:gate": "node --import ./scripts/register-typescript.mjs scripts/run-performance-gate.mjs",
     "perf:live-fps": "node scripts/run-live-game-fps-probe.mjs",
+    "feel:steering": "node --import ./scripts/register-typescript.mjs scripts/run-steering-feel-report.mjs",
     "qa:fun": "node --import ./scripts/register-typescript.mjs scripts/run-fun-qa-report.mjs",
     "build:report": "node --import ./scripts/register-typescript.mjs scripts/build-report.mjs",
     "ci:verify": "node scripts/ci/run-release-pipeline.mjs",
