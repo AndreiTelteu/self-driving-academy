@@ -201,20 +201,23 @@ async function main() {
       ...run,
       pageErrors: errors,
       limitations: [
-        'One machine, one browser profile, headed Chrome; not a multi-participant playtest.',
-        'The start screen remains the same production build; only the in-game window is measured.',
-        'The 220 fleet gate measures a fixed-camera fleet harness, not this full shell.',
+        'O singură mașină și un singur profil de browser; nu înlocuiește un playtest cu participanți.',
+        'Ecranul de start rămâne același build de producție; se măsoară doar fereastra de joc.',
+        'Gate-ul 220 măsoară un harness de flotă cu cameră fixă, nu shell-ul complet.',
       ],
     };
     await writeFile(jsonFile, JSON.stringify(result, null, 2) + '\n');
+    const meanFps = (1000 / result.frameMs.mean).toFixed(1);
+    const tickP50 = result.shellCosts?.tick?.p50Ms;
+    const worldP50 = result.shellCosts?.systems?.world?.p50Ms;
     const lines = [
       '# PBI 287 — jocul live, FPS pe hardware real',
       '',
       `- Revizie: \`${result.commit}\``,
       `- Build: ${result.build} (${result.viewport.width}×${result.viewport.height}, DPR 1)`,
       `- Metodă: ${result.method}`,
-      `- Rezultat: **${result.fps} FPS** (p50 ${result.frameMs.p50} ms, p95 ${result.frameMs.p95} ms, max ${result.frameMs.max} ms)`,
-      `- Tick shell: p50 ${result.shellCosts?.tick?.p50Ms ?? '—'} ms; world p50 ${result.shellCosts?.systems?.world?.p50Ms ?? '—'} ms`,
+      `- Rezultat: **${result.fps} FPS p50**, ${meanFps} FPS mediu (p50 ${result.frameMs.p50} ms, p95 ${result.frameMs.p95} ms, max ${result.frameMs.max} ms)`,
+      `- Tick shell: p50 ${typeof tickP50 === 'number' ? tickP50.toFixed(1) : '—'} ms; world p50 ${typeof worldP50 === 'number' ? worldP50.toFixed(1) : '—'} ms`,
       '',
       'Limitări:',
       ...result.limitations.map((line) => `- ${line}`),

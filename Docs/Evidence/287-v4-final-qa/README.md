@@ -157,10 +157,39 @@ dinamic. Rezultat: **7,39 MiB** (5,10 JS + 2,65 WASM; gzip 2,26 MiB) din 8 MiB; 
 Rămân playtest-ul uman 0/5, checklist-ul V4, cele 3 findinguri `STRESS` din 153 și regenerarea
 `assets:manifest`/`build:report`.
 
+## 7. Jocul live, nu doar harness-ul 220
+
+Gate-ul 220 măsoară o flotă cu cameră fixă îndepărtată și **nu** montează shell-ul complet (HUD,
+curse live, misiuni, learning, economie, pietoni). Proba live `npm run perf:live-fps` pe
+`c2e04256`, cu `dist` de producție, Chrome headed, 1920×1080, WebGPU, MEDIUM, 30 s, a măsurat
+**29,9 FPS p50 și 27,7 FPS mediu** (833 cadre; p50 33,4 ms, p95 50,1 ms, max 66,9 ms), cu tick-ul
+shell la **9,2 ms p50** și pasul lumii la **6,9 ms p50**. Înainte de optimizări, aceeași mașină
+rula jocul live la **13,8–15,3 FPS** (p50 66,8 ms) la 1904×985, iar tick-ul shell era ~11,6 ms.
+
+| Metrică | Înainte | După |
+|---|---:|---:|
+| frame p50 | 66,8 ms (~15 FPS) | 33,4 ms (29,9 FPS p50) |
+| frame p95 | 83,5 ms | 50,1 ms |
+| tick shell p50 | ~11,6 ms | 9,2 ms |
+| world (V3) p50 | ~9,4 ms | 6,9 ms |
+| rides p50 | — | 0,9 ms |
+| learning / telemetry | — | 0,4 / 0,4 ms |
+
+Cauzele reparate: hărțile de zone/noduri erau reconstruite pentru fiecare cursă la fiecare tick;
+portul de misiuni cerea snapshot-ul vizual 147 complet pentru fiecare cursă; `trafficActorVehicle`
+căuta banda liniar pentru fiecare actor; contextul rutier revalida și copia integral cadrul construit
+intern; boardings/completions erau re-sortate per cursă; hostul urca la trei pași per cadru și
+rămânea la 50 ms. Dovezile reproductibile sunt
+[live-performance.json](live-performance.json) și [live-performance.md](live-performance.md).
+
 ## Limitări
 
 - Nu există încă playtest uman cu cinci participanți (0/5); `fps-hardware` este măsurat pe laptopul
   de referință, dar captura WEBGL2 are avertismentul de reproductibilitate 220 pe main/tick/learning.
+- Proba live este pe o singură mașină și un singur profil de browser: 29,9 FPS p50, dar p95 50,1 ms;
+  nu este un playtest și nu promite 60 FPS pe hardware integrat.
+- Capturile 220 rămân pe `2cce112c`; optimizările live sunt pe `c2e04256` și nu au fost re-capturate
+  pe cele două backenduri. Gate-ul de flotă nu a fost rerulat pe revizia live.
 - Checklist-ul disponibil este încă V1 162; un checklist V4 pe 259–286 trebuie construit înainte de
   verdictul de release.
 - Verificarea este vizuală și prin starea de debug a compoziției; nu înlocuiește un playtest.

@@ -224,7 +224,8 @@ la trei pași per cadru și rămânea în cadenta de 50 ms. După cache-ul `Weak
 cadrele 147, indexul de benzi, calea `trusted` a contextului rutier, indexul boardings/completions și
 reducerea catch-up-ului hostului la doi pași după 8 cadre consecutive peste 40 ms (cu renunțarea la
 pasul rămas), cu revenire la patru pași după 120 de cadre rapide, tick-ul shell a scăzut
-de la ~11,6 la ~9,3 ms, iar cadrul de la 50–66 la ~33–35 ms: **~29 FPS** pe aceeași mașină.
+de la ~11,6 la ~9,3 ms, iar cadrul de la 50–66 la ~33–35 ms (p95 ~50 ms): **29,9 FPS p50 /
+27,7 FPS mediu** pe aceeași mașină.
 `kernel-ul` 008 păstrează patru pași pentru apelanții stricti; doar hostul jocului coboară adaptiv
 la doi pași. Sonda reproductibilă este `npm run perf:live-fps` și scrie
 `Docs/Evidence/287-v4-final-qa/live-performance.json`. Ea nu înlocuiește playtest-ul uman de cinci
