@@ -90,20 +90,31 @@ become on top of the current Three.js base in
   and mode controller (six `AUTO`/`MANUAL`/`LEARNING` transitions, one `PLAYER`
   seat, selection/camera separation, vehicle-change release, same-tick segment
   records, remappable abstract actions and host input gates). `src/main.js`
-  composes a passive controller on the fixed tick; live actors/takeover and
-  visible HUD labels remain planned.
+  composes a passive controller on the fixed tick; visible HUD labels remain
+  planned.
+- `src/sim/fleet-actors.js` (`Status: Partial`, PBI 310): authoritative live
+  fleet actors over the real registry, fleet health, mode/PLAYER-seat
+  controller, common-tick profile activation controller, procedural 120 m lane
+  graph/route planner and the shared autonomy policy stack (behavior FSM,
+  cruise targets, following, longitudinal, lateral). `src/main.js` composes 24
+  taxis + 40 civilians on the fixed 120 Hz tick and exposes the fleet handle
+  under `?test`; rendering adapter, live rules adapter and full fleet UI/input
+  takeover wiring remain planned.
 
 `Status: Planned` — the following target pieces remain planned:
 
-- live traffic actors consuming the registry identities/classes and their
-  route/authority integration (the pure registry contract exists in
-  `src/sim/fleet-registry.js`);
-- actor-based traffic simulation with persistent identity, route/context and
-  complete civil autonomy;
+- actor-based traffic rendering adapter mapping live actor snapshots to the
+  existing 15 instanced batches and view cone (`src/world/actor-traffic.js`,
+  PBI 312); `src/world/traffic.js` remains base ambient traffic and is not
+  driven by the live actors yet;
 - live wiring of fleet health facts to physical/world producers and dispatch/ride
   composition (the pure `src/sim/fleet-health.js` contract exists);
-- live selection of arbitrary taxi/civilian, camera-only selection, player
-  takeover/release, fleet panel, fleet markers on minimap/atlas;
+- complete live traffic rules adapter for signals/STOP/priority/yield
+  (`src/sim/autonomy/live-rules.js`, PBI 311); live actors consume explicit
+  `rules` port facts and default to NONE when no authored rules exist;
+- fleet panel, fleet markers on minimap/atlas and host driving-key/UI takeover
+  flow (selection/takeover/release APIs exist on the live fleet handle,
+  PBI 310; UI/input composition is PBI 321/347);
 - fleet persistence, save/restore or fleet economy integration.
 
 No legacy implementation claim in the old notes applies to the base.
@@ -145,15 +156,15 @@ follow it.
 | `proposed: src/sim/vehicle-classes.js` | authored mechanical class catalog (`sedan`, `compact`): mass, dimensions, grip, acceleration/braking/top-speed envelopes and compatibility matrix |
 | `src/sim/fleet-registry.js` | pure registry (implemented, PBI 308): configuration validation, stable IDs, seeded deterministic class assignment, per-vehicle state, profile reference, report |
 | `src/sim/fleet-health.js` | pure health coordinator (implemented, PBI 309): closed facts/state, idempotent fact journal, claim/ride release coordination, scenario reset over injected ports |
-| `proposed: src/sim/fleet-actors.js` | authoritative live actors: pose, lane/route, control authority, spawn/remove, selection read model, takeover/release pose reconciliation |
+| `src/sim/fleet-actors.js` (implemented, PBI 310) | authoritative live actors: pose, lane/route, control authority, spawn/remove, selection read model, takeover/release pose reconciliation |
 | `proposed: src/world/actor-traffic.js` | render adapter mapping live actors to the existing 15 instanced batches and view-cone culling; does not own simulation state |
 | `proposed: src/ui/fleet-panel.js` | accessible read-only fleet/rides panel and filter contract; host owns selection/takeover/release commands |
 | `proposed: src/world/taxi-markers.js` | world markers and passenger indicator (see [TAXI.md](TAXI.md)) |
 | `proposed: src/sim/lane-graph.js` | directed grid lane graph and route search needed by actor routes and taxi dispatch (see [TAXI.md](TAXI.md) §3.2) |
 
-`src/sim/fleet-registry.js` (PBI 308) and `src/sim/fleet-health.js` (PBI 309)
-are implemented in base as pure modules; the other rows in this table remain
-proposed. `src/world/traffic.js` is
+`src/sim/fleet-registry.js` (PBI 308), `src/sim/fleet-health.js` (PBI 309) and
+`src/sim/fleet-actors.js` (PBI 310) are implemented as pure modules; the other
+rows in this table remain proposed. `src/world/traffic.js` is
 `Status: Implemented in base` and remains the current traffic implementation
 until the actor migration phases in §6 replace its simulation ownership.
 `src/world/fleet.js` remains the immutable asset decoder throughout.
@@ -330,10 +341,21 @@ and meshes. Registry limits are summarised in §8.
 
 ## 4. Live actors and composition
 
-`Status: Planned` — `proposed: src/sim/fleet-actors.js`; renderer adapter
-`proposed: src/world/actor-traffic.js`
+`Status: Partial` — `src/sim/fleet-actors.js` (PBI 310) implements the
+authoritative live actor contract and `src/main.js` composes the 24-taxi +
+40-civilian live population on the fixed tick; the renderer adapter
+(`proposed: src/world/actor-traffic.js`) and full rules/UI wiring remain
+planned. The pure module is covered by `tests/fleet-actors.test.mjs`; the
+browser probe `tools/probe-fleet-actors.mjs` verifies the live composition.
 
 ### 4.1 Actor model
+
+`Status: Partial` — implemented in `src/sim/fleet-actors.js` (PBI 310):
+`createFleetActors` keeps one authoritative record per registry vehicle with
+`vehicleId`, `driverKind`, `classId`, `incarnation`, pose/yaw/speed, lane and
+route reference, `controlMode`, `appliedProfileVersion`, explicit `blocked`
+fact, explicit service/ride binding (opaque port for the future ride FSM) and
+health from `fleet-health`; `list()`/`snapshot()` are frozen read models.
 
 Every registry vehicle that participates in the live world has an authoritative
 actor. An actor is the simulation record — not a mesh and not a render slot —
@@ -352,6 +374,10 @@ unrendered. Selection/camera only chooses what to look at; it never suspends,
 teleports, hides from simulation or writes actor/registry state.
 
 ### 4.2 Live composition frame
+
+`Status: Partial` — `fleetActors.frame()` publishes the compact frame below from
+authoritative actor state, with `health` read from the fleet health coordinator
+and `blocked` from the explicit producer fact.
 
 The composition publishes one compact frame after the world step:
 
@@ -380,8 +406,16 @@ The composition publishes one compact frame after the world step:
 
 ### 4.3 Actor behavior requirements (target)
 
-`Status: Partial` — base has closed-circuit lane following only; the following
-are target requirements for the actor layer.
+`Status: Partial` — PBI 310 composes the procedural 120 m lane graph, A* route
+planner, behavior FSM, cruise targets, following policy, longitudinal
+controller and lateral controller for every live actor at 120 Hz (decisions at
+the 10 Hz 12-tick cadence, physical lane-center plant with leader-gap capping,
+lateral steering/feasibility diagnostics). Live signals/STOP/priority/yield
+facts arrive through the optional `rules` port; the default has no authored
+signals/STOP lines and emits NONE facts. The complete live rules adapter
+(PBI 311), actor renderer adapter (PBI 312) and class-catalog mechanics remain
+planned; the provisional class technical limits in the actor module are not
+authored calibration, and the <8 ms p95 budget has not been measured.
 
 - **Taxis** plan on `TAXI`-accessible lanes; **civilians** plan on
   `CIVIL`-accessible lanes. Both use the same route chain: future grid lane
@@ -413,6 +447,9 @@ build and is not an FPS/GPU certificate.
 
 ### 4.4 Live population sizes
 
+`Status: Partial` — PBI 310 composes the `24 + 40` registry default in
+`src/main.js`; all counts remain configurable within the registry limits.
+
 | Scenario | Taxis | Civilians | Notes |
 | --- | ---: | ---: | --- |
 | Registry default | 24 | 40 | `DEFAULT_FLEET_COUNTS`; total 64 |
@@ -431,9 +468,16 @@ vehicles unless the player has explicitly taken over a fleet actor.
 
 `Status: Partial`; detail and acceptance rules in [TAXI.md](TAXI.md) §10.
 Pure control authority, the single `PLAYER` seat, mode transitions and
-selection/camera separation are implemented in `src/sim/modes.js` (PBI 290);
-live fleet actors, takeover/release composition and HUD/panel wiring remain
-planned.
+selection/camera separation are implemented in `src/sim/modes.js` (PBI 290).
+PBI 310 wires live fleet actors to that authority: `selectVehicle` changes only
+the camera target mirror, `takeover` schedules a real MANUAL/LEARNING
+transition on the next tick with one PLAYER seat (releasing any previous seat
+in the same batch), `reconcile` adopts driven poses, and `returnToAuto` keeps or
+replans the route to the same destination at the projected lane without
+teleporting, refusing unprojectable poses explicitly. Service/ride bindings are
+preserved opaquely across mode changes. Host driving-key/HUD/panel takeover UX
+and physical class-driver mechanics for player-driven fleet vehicles remain
+planned (PBI 321/347).
 
 - **Selection is camera-only.** Clicking a row, a map marker or pressing
   Enter/Space on a native row sets `selectedVehicleId`; it changes only the camera
@@ -802,14 +846,16 @@ already establishes this testing style):
    holds; reset order, policy flags, second reset idempotence, monotonic tick,
    missing-claim report and removed-taxi release; `dispose()` does not release
    claims and zeros owned state.
-3. **Actors/takeover:** all registered actors keep ID/class/route/state
-   off-camera; selection changes only camera target and writes no state;
-   takeover starts at the exact actor pose with no teleport and one `PLAYER`
-   seat; each driven tick reconciles pose before the world step; release keeps
-   route when on-route, replans to the same destination when off-route, and
-   refuses an unprojectable pose without moving the car; hero car is preserved
-   while suspended; rides keep the same IDs/claims/zones/routes across mode
-   changes; base players and race rivals never enter the registry.
+3. **Actors/takeover:** `tests/fleet-actors.test.mjs` (PBI 310) verifies that
+   all registered actors keep ID/class/route/state off-camera; selection changes
+   only camera target and writes no state; takeover starts at the exact actor
+   pose with no teleport and one `PLAYER` seat; each driven tick reconciles pose
+   before the world step; release keeps route when on-route, replans to the same
+   destination when off-route, and refuses an unprojectable pose without moving
+   the car; service/ride bindings keep the same IDs across mode changes;
+   `tools/probe-fleet-actors.mjs` verifies the live 24 + 40 browser composition.
+   Hero-car physical takeover driving and full ride FSM continuity remain
+   planned (PBI 321).
 4. **Purchases/actors:** accepted purchase creates a taxi entry in the same
    registry with a real slot/class and a real actor with route; total taxis ≤30;
    refused purchase leaves registry, actor composition and cash unchanged.

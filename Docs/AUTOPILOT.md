@@ -139,10 +139,13 @@ frozen at open), selection/camera separation, explicit vehicle-change release
 (`VEHICLE_SWITCH`), host pause/focus/dialog/IME/blocked gates, input-filter
 handoff checks, optional event-bus `CONTROL_MODE_CHANGED` envelopes,
 remappable abstract actions and closed fault/reset contracts. `src/main.js`
-composes a passive controller and advances it on the fixed tick without new
-keys or global listeners. Live host action mapping, visible HUD mode labels,
-fleet takeover/controller actuation wiring and telemetry/profile consumers
-remain planned (PBI 291/310/321/345/346/347).
+composes the controller with the hero vehicles and advances it on the fixed
+tick without new keys or global listeners. PBI 310 registers the live 24 + 40
+fleet actors into this single authority (`src/sim/fleet-actors.js`), exposes
+camera-only selection and explicit takeover/release/reconcile over one PLAYER
+seat, and freezes/reconciles actor state at the accepted tick. Live host
+driving-key/HUD mode labels, full fleet takeover UX and telemetry/profile
+consumers remain planned (PBI 291/321/345/346/347).
 
 Define authority mode per vehicle as exactly one of `AUTO`, `MANUAL`,
 `LEARNING`. At most one `PLAYER` control seat exists across the fleet; vehicle
