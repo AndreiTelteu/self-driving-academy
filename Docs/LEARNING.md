@@ -39,8 +39,12 @@ catalog candidate-validation helpers (`validateEstimatorCandidate`,
 blend/composition (`blendProfileUpdate`, `composeLearningDelta`), atomic
 profile-delta gate (`validateProfileDelta`), immutable profile store/activation
 and learning-epoch barrier in `src/sim/profiles.js` (`tests/profiles.test.mjs`).
-Live telemetry/pipeline wiring, serial worker queue, live publication,
-explanations and notifications remain absent. The only other
+PBI 298 adds the pure `MANUAL_TUNING` slider foundation in
+`src/sim/manual-tuning.js` (`tests/manual-tuning.test.mjs`): drafts bound to
+`baseVersionId`, no-evidence deltas/versions, cancel/zero-difference/stale-base
+refusals and epoch invalidation through the shared barrier without XP, missions
+or evidence writes. Live telemetry/pipeline wiring, serial worker queue, live
+publication, explanations and notifications remain absent. The only other
 mode-like activity in the base is the sprint race state
 (`free → countdown → racing → finish → free`) and the `?test` demo autopilot;
 neither is a learning mode.
@@ -67,6 +71,7 @@ All proposed paths are new; existing files are marked.
 | `src/sim/opportunities.js` (implemented foundation, PBI 292) | Pure bounded five-kind opportunity registry with stable IDs, one outcome per episode, truncation exclusion and cumulative denominators; monotone eligibility/reaction windows with closed refusal reasons, conservative observability checks and frozen read model; live producer/learning wiring remains planned |
 | `src/sim/evidence.js` (implemented foundation, PBI 294) | Bounded deterministic per-key evidence ledger from opportunities/windows/prefixes/episodes, sufficiency thresholds for estimators, effective observation count with frame/correlation folding, confidence states, quality, uncertainty and explicit contradictions; never publishes or creates jobs/profiles/versions; live wiring and full estimator/pipeline integration remain planned |
 | `src/sim/profiles.js` (implemented foundation, PBI 296) | Pure deterministic blend/composition, atomic profile-delta validation, immutable profile store/history, common-tick activation controller, continuity guard/memo and learning-epoch barrier (injected ports; live wiring remains planned) |
+| `src/sim/manual-tuning.js` (implemented foundation, PBI 298) | Pure immutable `MANUAL_TUNING` slider drafts bound to `baseVersionId`, atomic no-evidence delta/version creation, cancel/zero-difference/stale-base refusals and two-call epoch invalidation through the shared barrier (no XP/missions/evidence; UI wiring remains planned) |
 | `proposed: src/ui/learning.js` | Persistent explanation panel and transient learning notifications |
 | `src/main.js` (existing) | Only composition root: constructs modules, wires fixed tick, mode input and UI; exposes debug handles through the documented `sim` API |
 | `src/core/runtime.js` (existing) | Only sanctioned cross-domain mutable state (`sim`, `city`, `skywellSources`) |
@@ -945,7 +950,10 @@ queue, live pipeline wiring and UI files remain proposed):
    pure foundation PBI 296; live fleet/UI/persistence extension planned):
    immutable versions, common-tick activation, continuity memo,
    restore/import/new/reset with two-call epoch barrier
-   ([Profiles](PROFILES.md)).
+   ([Profiles](PROFILES.md)); `src/sim/manual-tuning.js` (PBI 298) adds the
+   pure `MANUAL_TUNING` slider draft/validation/version foundation bound to
+   `baseVersionId` with zero XP/mission/evidence side effects (UI wiring and
+   review UI remain planned).
 6. **UI feedback** (`proposed: src/ui/learning.js`): persistent explanation
    panel and transient notifications fed only by real pipeline/publication
    results.
@@ -979,9 +987,13 @@ queue, live pipeline wiring and UI files remain proposed):
   exposure/ticks (or an explicit simulated-time input), never from wall-clock
   time.
 - The legacy design mentions optional/manual style tuning as a separate
-  `MANUAL_TUNING` origin. It is not implemented in the base. If added, it must
-  use the same catalog/validation/store/barrier/activation path, must not
-  fabricate learning evidence, and must remain distinct from learning
+  `MANUAL_TUNING` origin. `Status: Partial` — PBI 298 implements the pure
+  foundation in `src/sim/manual-tuning.js` (`tests/manual-tuning.test.mjs`):
+  drafts bound to `baseVersionId`, atomic catalog validation/version creation
+  with `MANUAL_TUNING` provenance and no fabricated observations/evidence,
+  cancel/no-difference/stale-base refusals and two-call epoch invalidation
+  through the shared barrier without XP/mission/evidence writes. UI sliders and
+  live composition remain planned; it stays distinct from learning
   demonstrations.
 - Persistence of profile/learning history is unspecified; base persistence is
   sprint best times only. Any future persistence must preserve profile

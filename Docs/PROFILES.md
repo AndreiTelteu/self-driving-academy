@@ -18,12 +18,18 @@ profile version.
 versions and chained bounded history, the profile store, blend and atomic
 profile-delta validation, the pure common-tick activation controller over an
 injected registry port, the continuity guard/decision memo, and the two-call
-learning-epoch barrier with restore/import/new-profile/reset paths. The module
-is not wired into `src/main.js`, the live fleet actors, UI, persistence or
-export/import flows yet. The only persistent game data in the base is still
-sprint best times stored under `localStorage` key
-`shuto.sprint.v1.<routeIndex>` for the four sprint routes in `src/sim/race.js`;
-that data is unrelated to driving profiles.
+learning-epoch barrier with restore/import/new-profile/reset paths. PBI 298
+adds the pure manual-tuning foundation in `src/sim/manual-tuning.js`
+(`tests/manual-tuning.test.mjs`): immutable slider drafts bound to one exact
+`baseVersionId`/checksum, atomic `MANUAL_TUNING` delta validation and version
+creation through the shared store with no evidence/observations, explicit
+cancel/zero-difference/stale-base refusals, and epoch invalidation through the
+existing two-call barrier; it grants no XP, completes no mission and writes no
+learning evidence. None of the profile modules is wired into `src/main.js`, the
+live fleet actors, UI, persistence or export/import flows yet. The only
+persistent game data in the base is still sprint best times stored under
+`localStorage` key `shuto.sprint.v1.<routeIndex>` for the four sprint routes in
+`src/sim/race.js`; that data is unrelated to driving profiles.
 
 `Status: Implemented in base` — `src/core/runtime.js` is the only sanctioned
 home for cross-domain mutable state (`sim`, `city`, `skywellSources`), and
@@ -34,12 +40,14 @@ introduce global variables such as `window.GARAGE`, `window.FLEET`,
 
 ## Proposed module map
 
-All paths below are proposals except `src/sim/profiles.js`, which exists as a
-pure implemented foundation (PBI 296) and is not yet wired live.
+All paths below are proposals except `src/sim/profiles.js` (PBI 296) and
+`src/sim/manual-tuning.js` (PBI 298), which exist as pure implemented
+foundations and are not yet wired live.
 
 | Proposed module | Contract |
 | --- | --- |
 | `src/sim/profiles.js` (implemented foundation, PBI 296) | Immutable profile versions, checksum, history, delta application, blend/candidate gate, common-tick activation controller, continuity guard/memo and restore/import/new-profile barrier (pure over injected ports; live wiring remains planned) |
+| `src/sim/manual-tuning.js` (implemented foundation, PBI 298) | Immutable slider drafts bound to `baseVersionId`, atomic `MANUAL_TUNING` delta validation/version creation without observations/evidence, cancel/zero-difference/stale-base refusals and two-call epoch invalidation through the shared barrier (no XP/missions/evidence; UI wiring remains planned) |
 | `proposed: src/sim/learning.js` | Evidence, validation, estimator queue, delta composition and profile pipeline |
 | `proposed: src/sim/telemetry.js` | Mode/segment lifecycle and telemetry facts referenced by profile provenance |
 | `proposed: src/world/fleet.js` (existing file, planned extension) | Fleet registry profile reference and atomic activation at a common tick |
@@ -196,6 +204,50 @@ Target flow:
 The pipeline has no hidden retry. A failure/rejection preserves the real domain
 code and detail and produces no version and no activation. The base version is
 updated only by an explicit publication/activation adoption path, not silently.
+
+## Manual tuning versions
+
+`Status: Partial` — PBI 298 implements the pure `MANUAL_TUNING` foundation in
+`src/sim/manual-tuning.js` (`tests/manual-tuning.test.mjs`); slider UI, live
+composition and persistence remain planned.
+
+Style sliders stage an immutable draft bound to one exact profile version:
+
+- `bindManualTuningDraft({ baseVersion, values? })` validates the base checksum,
+  schema/catalog/units and catalog parameters, then freezes a draft carrying
+  `baseVersionId`, `baseChecksum`, `baseParameters`, staged `values`, a
+  deterministic draft/intervention identity and optional audit metadata. Staged
+  updates create new revisions; the base and staged draft are never mutated.
+  Drafts accept no evidence/observation/confidence fields.
+- `validateManualTuningDraft(draft)` (alias `buildManualTuningDelta`) compares
+  only changed values with the bound base, builds a canonical delta with
+  `origin: MANUAL_TUNING`, `operation: MANUAL_TUNING`, catalog units and no
+  evidence, then runs the shared atomic catalog delta gate
+  (`validateProfileDelta`). Unknown/R keys, non-finite/out-of-range values,
+  keys absent from the base, unchanged changes and evidence on a manual change
+  reject the whole delta with closed profile reasons. Zero differences are
+  refused as `NO_DIFFERENCES`; no value is clamped or rounded.
+- `createManualTuningController({ store, barrier })` creates one immutable
+  version through the shared store (`MANUAL_TUNING` provenance, source category
+  `MANUAL_TUNING`, `delta.changes[].evidence === null`, no observations). The
+  draft is validated against the current base (`barrier.getState().baseVersionId`
+  or an injected `getCurrentBaseVersionId`); if that base changed in the
+  meantime the apply is refused as `STALE_BASE` with no version. A matching
+  already-committed intervention is an idempotent `ALREADY_APPLIED` replay.
+- Applying starts the existing barrier `RESTORE` path for the new version:
+  `applyDraft(draft, { tick })` returns `PENDING` for `resolveAtTick = tick + 1`
+  and `resolvePending(tick)` commits the epoch rotation once (`PROFILE_CHANGE`
+  segment close, target publication for the next common tick, old-generation
+  job cancellation, `learningEpoch + 1`, new segment opened at the same tick,
+  physical state and version checksum/mutation checks). This is the same
+  two-call learning-epoch contract as restore/import.
+- Cancel discards a draft with differences (`CANCELLED`, no version) and refuses
+  cancellation without differences (`CANCEL_WITHOUT_DIFFERENCES`); a pending or
+  already-applied draft cannot be cancelled or edited. Cancel and zero-delta
+  apply touch no store, segment, activation, job or epoch state.
+- The module accepts no progression/mission/evidence/job port; every result
+  reports zero `xpGranted`, `xpDelta`, `missionsCompleted`, `learningJobsCreated`,
+  `evidenceWrites`, `observationEntries` and `progressionCalls`.
 
 ## Atomic activation and rollout to the fleet
 
