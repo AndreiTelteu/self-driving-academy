@@ -180,7 +180,16 @@ reads the same overlay state.
   minimum-gap and queue-standstill following target with current-snapshot
   leader handling), `longitudinal` (PBI 303: pure 120 Hz longitudinal
   controller with deadband, jerk, brake reaction delay, 12-tick target hold,
-  technical limits and neutral diagnostics), plus `service-zones` (PBI 313:
+  technical limits and neutral diagnostics), `lateral` (PBI 304: route
+  compilation into headings/curves with exact `TURN` movement geometry,
+  endpoint/heading/grade/vertex validation, pure 120 Hz lateral steering with
+  `3 + 0.45 * speed` preview, `3.5 m/s²` corner-speed advisory and bounded
+  per-actor trajectory/continuity controller; never writes pose or braking),
+  `lane-change` (PBI 304: pure optional lane-change gates for intent, complete
+  coverage, inclusive 120 Hz cooldown, front/back gaps and speed advantage,
+  committed `{ targetLaneId, startTick, lastChangeTick }` continuity latch
+  without gate revalidation, explicit release preserving cooldown and
+  `VALIDATED`/`NONE`/`UNKNOWN` FSM fact projection), plus `service-zones` (PBI 313:
   deterministic grid-aligned taxi service zones with exclusions, lane anchors,
   pairwise/circulation routes, caller-owned `createPlanner()` and explicit
   closed no-access reports as frozen pure data; not yet wired into the frame

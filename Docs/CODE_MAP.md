@@ -74,10 +74,20 @@ Pure leader-following and queue target policy (PBI 303, AUTOPILOT.md §6.1).
 - Exports: `readFollowingParameters()`, `evaluateFollowing()`, `FOLLOWING_VERSION`, `FOLLOWING_DEFAULTS`, `FOLLOWING_LIMITS`, `FOLLOWING_PARAMETER_KEYS`, `FOLLOWING_STATUS`, `FOLLOWING_REASON`
 - Imports: `../events.js`, `./policy-profile.js`
 
+### `src/sim/autonomy/lane-change.js`
+Pure optional lane-change policy with committed continuity and cooldown (PBI 304, AUTOPILOT.md §6.4).
+- Exports: `readLaneChangeParameters()`, `evaluateLaneChange()`, `LANE_CHANGE_VERSION`, `LANE_CHANGE_DEFAULTS`, `LANE_CHANGE_LIMITS`, `LANE_CHANGE_PARAMETER_KEYS`, `LANE_CHANGE_STATUS`, `LANE_CHANGE_ACTION`, `LANE_CHANGE_FACT`, `LANE_CHANGE_REASON`, `LANE_CHANGE_INTENT`, `LANE_CHANGE_OPTIONAL_OVERTAKE_INTENT`, `LANE_CHANGE_COVERAGE`
+- Imports: `../events.js`, `./semantic-map.js`, `./policy-profile.js`
+
 ### `src/sim/autonomy/lane-graph.js`
 Directed lane graph over validated semantic map data.
 - Exports: `createLaneGraph()`, `LANE_INDEX_LIMITS`, `LANE_QUERY_DEFAULTS`
 - Imports: `./semantic-map.js`
+
+### `src/sim/autonomy/lateral.js`
+Route geometry compilation and pure 120 Hz lateral control (PBI 304, AUTOPILOT.md §6.3).
+- Exports: `compileLateralRoute()`, `evaluateLateralControl()`, `createLateralController()`, `LATERAL_VERSION`, `LATERAL_DEFAULTS`, `LATERAL_LIMITS`, `LATERAL_STATUS`, `LATERAL_REASON`
+- Imports: `../events.js`, `./semantic-map.js`
 
 ### `src/sim/autonomy/longitudinal.js`
 Pure longitudinal controller at the fixed 120 Hz tick (PBI 303, AUTOPILOT.md §6.2).

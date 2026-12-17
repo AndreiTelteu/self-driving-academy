@@ -61,9 +61,9 @@ Status: Planned
   - `proposed: src/sim/autonomy/blocked-recovery.js`
   - `proposed: src/sim/autonomy/cruise-targets.js`
   - `proposed: src/sim/autonomy/following.js`
-  - `proposed: src/sim/autonomy/longitudinal.js`
-  - `proposed: src/sim/autonomy/lateral.js`
-  - `proposed: src/sim/autonomy/lane-change.js`
+  - `src/sim/autonomy/longitudinal.js` (implemented, PBI 303)
+  - `src/sim/autonomy/lateral.js` (implemented, PBI 304)
+  - `src/sim/autonomy/lane-change.js` (implemented, PBI 304)
   - `proposed: src/sim/autonomy/signal-policy.js`
   - `proposed: src/sim/autonomy/stop-rules.js`
   - `proposed: src/sim/autonomy/stop-policy.js`
@@ -659,7 +659,20 @@ Control law and timing:
 
 ### 6.3 Lateral controller
 
-Status: Planned
+Status: Partial
+
+Implemented in PBI 304 as pure CPU module `src/sim/autonomy/lateral.js`
+(`compileLateralRoute`, `evaluateLateralControl`, `createLateralController`),
+covered by `tests/lane-change.test.mjs`: immutable route compilation with exact
+`TURN` movement geometry, endpoint continuity `1e-6 m`, 20° heading-step and
+`0.08` grade validation, 256-vertex cap and curve corner-speed records; 120 Hz
+normalized steering toward the `3 + 0.45 * speed` m preview point with
+`3.5 m/s²` advisory corner speed, mechanical full-lock feasibility, corridor/
+height/heading/reverse/route-end checks, fail-closed stale/future/
+discontinuous observations, and a bounded controller (110 actors, 28,160
+retained vertices, 1024 identities) enforcing consecutive ticks. Lateral output
+never carries throttle, brake or pose writes. Live actor/frame-loop wiring
+remains planned.
 
 The lateral controller compiles and validates directed map + graph geometry.
 For `TURN` movements it uses the exact validated movement geometry points;
@@ -684,7 +697,20 @@ Contract:
 
 ### 6.4 Lane-change policy
 
-Status: Planned
+Status: Partial
+
+Implemented in PBI 304 as pure CPU module `src/sim/autonomy/lane-change.js`
+(`evaluateLaneChange`, `readLaneChangeParameters`), covered by
+`tests/lane-change.test.mjs`. Declared 120 Hz convention: cooldown is
+`ceil(lane_change_cooldown * 120 - 1e-9)` ticks, inclusive at the boundary and
+starting at the last committed change tick (eligible at
+`lastChangeTick + cooldownTicks + 1`); cooldowns over 1800 ticks are rejected.
+The caller-held latch is `{ targetLaneId, startTick, lastChangeTick }` in
+`decision.state`; a released latch keeps `lastChangeTick` with `targetLaneId`
+and `startTick` null so cooldown persists. `decision.fact` (also exposed as
+`decision.laneChange`) mirrors `BEHAVIOR_FACTS_STATUS.LANE_CHANGE` (`VALIDATED`
+only for `CHANGE`, `NONE` for clean refusals/release, `UNKNOWN` for
+missing/invalid data); live actor/FSM wiring remains planned.
 
 Consumed keys: `lane_change_front_gap` (m), `lane_change_back_gap` (m),
 `lane_change_speed_gain` (m/s), `lane_change_cooldown` (s).
