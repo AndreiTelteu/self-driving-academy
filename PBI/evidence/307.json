@@ -1,0 +1,11 @@
+{
+  "id": "307",
+  "criteriaSatisfied": true,
+  "result": "Pure scene-free decision explanation and autonomy scenario modules in src/sim/autonomy/: immutable 055-decision-explanation-v1 builder, deterministic work-unit cost, bounded per-actor/tick cache (setActors<=110, capture monotonic tick, read, view with explicit NO_DECISION, epoch reset, idempotent dispose, stats, 600-sample cost window), and deterministic 056-auto-scenarios-v1 report (22 positive scenarios, 26 negative cases, 6 mutation probes, independent oracles, decisionCost summary). Explanation influence gate uses PBI 293 capability registry: 24 V1 M keys marked implemented (consumers PBI 303-306 incl. yield_time_gap); reserved R/unknown/unimplemented keys refused with closed codes; values null removed only after key gate. 7 deterministic tests, updated parameter/estimator/evidence tests, docs/CODE_MAP.",
+  "limitations": "Live actor/HUD wiring and live rules adapter remain planned (PBI 310/311/347 etc.); estimable remains false until live evidence/learning pipeline wiring. Pure CPU scene-free modules. No browser smoke run because no runtime/UI changes.",
+  "checks": [
+    ["node", "tools/test.mjs", "autonomy-scenarios"],
+    ["node", "tools/test.mjs"],
+    ["node", "tools/verify.mjs"]
+  ]
+}
