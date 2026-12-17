@@ -155,6 +155,11 @@ Authored STOP lines, approach/opportunity selection and stop-proof producer (PBI
 Demo autopilot: converts a race/car pair into player-style inputs.
 - Exports: `pursue()`
 
+### `src/sim/challenges.js`
+Challenge templates V1: 12 templates in 6 families, closed objective vocabulary, pure deterministic evaluators, fail-closed catalog/plan/input validation and offer preflight feasibility (PBI 334).
+- Exports: `ChallengeValidationError()`, `challengeEvaluatorInfo()`, `validateChallengeTemplate()`, `createChallengeTemplate()`, `validateChallengeCatalog()`, `createChallengeCatalog()`, `composeChallengeCatalogs()`, `getChallengeTemplate()`, `validateChallengeObservation()`, `validateChallengePlan()`, `planChallengeAttempt()`, `preflightChallenge()`, `evaluateChallenge()`, `CHALLENGES_VERSION`, `CHALLENGE_TEMPLATES_SCHEMA_VERSION`, `CHALLENGE_CATALOG_VERSION`, `CHALLENGE_EVALUATORS_VERSION`, `CHALLENGE_CAPABILITIES_VERSION`, `CHALLENGE_DAILY_BRIDGE_VERSION`, `CHALLENGE_PLAN_SCHEMA_VERSION`, `CHALLENGES_TICK_HZ`, `CHALLENGES_FIXED_DT`, `CHALLENGE_OBJECTIVE_KINDS`, `CHALLENGE_FAMILIES`, `CHALLENGE_FAMILY_IDS`, `CHALLENGE_SESSIONS`, `CHALLENGE_CONTROL_MODES`, `CHALLENGE_OBSERVATION_KINDS`, `CHALLENGE_ZONE_TYPES`, `CHALLENGE_CAPABILITIES`, `CHALLENGE_EVALUATOR_IDS`, `CHALLENGE_VERDICT_STATUSES`, `CHALLENGE_VERDICT_REASONS`, `CHALLENGE_PREFLIGHT_REASONS`, `CHALLENGE_REASONS`, `CHALLENGE_EXPLANATION_CODES`, `CHALLENGE_LIMITS`, `CHALLENGE_DEADLINE_WINDOW`, `CHALLENGE_DEADLINE_RESERVE_TICKS`, `CHALLENGE_DRIFT_ANTI_EXPLOIT_FLOOR`, `V1_CHALLENGE_CATALOG`, `CHALLENGE_V1_TEMPLATES`, `CHALLENGE_DAILY_BRIDGE`
+- Imports: `./events.js`, `./metrics.js`, `./parameters.js`, `./fleet-registry.js`, `./service-zones.js`
+
 ### `src/sim/driver.js`
 Player car physics: a fixed-step dynamic bicycle model with a dual-clutch gearbox, saturating tyre forces, three-disc hull collision against streets and traffic, and a damped sprung mass for heave/pitch/roll.
 - Exports: `createDriver()`, `BASE_VEHICLE_PHYSICS`
