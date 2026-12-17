@@ -1,0 +1,11 @@
+{
+  "id": "303",
+  "criteriaSatisfied": true,
+  "result": "Pure autonomy modules for policy profile compilation, cruise targets, following/queue policy and 120 Hz longitudinal control: fail-closed catalog/profile validation, urban/residential/curve/intersection targets with 30 m/s ceiling and diagnostics, separate following_min_gap vs time_headway*speed, queue_standstill_gap for stationary leaders, preferred speed min(cruise, preferred), stateless current-snapshot leader changes, deterministic error/deadband/jerk/reaction-delay/target-hold controller bounded by caller technical limits and 8/9 m/s^2 service brake, reverse inhibition and closed neutral diagnostics. 18 deterministic tests (19 selected by filter) and updated docs/CODE_MAP.",
+  "limitations": "Pure CPU modules not wired into main.js, live actors, vehicle plant, scheduler or live profile activation (later PBIs 304-307, 310, 320-321, 356). forceCap/power technical limits are caller-supplied; vehicle-classes catalog remains planned. Capability registry flags unchanged until live consumer composition. AUTO has no reverse maneuver; negative targets rejected INVALID_TARGET. No browser smoke run because no UI/main.js/runtime changes.",
+  "checks": [
+    ["node", "tools/test.mjs", "following"],
+    ["node", "tools/test.mjs"],
+    ["node", "tools/verify.mjs"]
+  ]
+}
