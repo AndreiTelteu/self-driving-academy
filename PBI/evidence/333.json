@@ -1,0 +1,11 @@
+{
+  "id": "333",
+  "criteriaSatisfied": true,
+  "result": "Pure daily missions foundation in src/sim/daily.js: explicit IANA timezone calendar with 23/24/25-hour DST day descriptors and gap-0 adjacency/unsupported-transition clamping, deterministic generator of exactly three missions keyed by (playerId, dailyDate, generatorVersion, templateCatalogVersion), guaranteed MANUAL-playable non-learning slot, capability snapshot and realizable fallbacks, daily-catalog-v1 with six families incl. three CHALLENGE_DAILY_BRIDGE templates, event/aggregate progress, windows and incident budget, day-boundary expiry with no offline/backlog XP, monotone highestObservedDate blocking rollback rewards, idempotent dailyRewardId integration with PBI 329, immutable latched set with capabilityDrift reporting, verified bounded snapshot/restore. 22 deterministic tests (23 selected by filter) and updated docs/CODE_MAP.",
+  "limitations": "Pure domain foundation only. Daily panel/live main.js wiring (PBI 350) and durable IndexedDB/savefile daily row wiring (PBI 340/342) remain planned. No browser smoke run because no UI/live composition changes.",
+  "checks": [
+    ["node", "tools/test.mjs", "daily"],
+    ["node", "tools/test.mjs"],
+    ["node", "tools/verify.mjs"]
+  ]
+}
