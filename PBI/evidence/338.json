@@ -1,0 +1,11 @@
+{
+  "id": "338",
+  "criteriaSatisfied": true,
+  "result": "Repository-backed profile persistence service in src/core/profile-store.js: immutable profile version rows and activation rows with activeVersionId/learningEpoch/sequence/tick/identity/provenance and FNV-1a 64 checksum, atomic version+activation transaction with record validation and deterministic beforeCommit/afterCommit crash injection, monotonic sequence/epoch rules refusing duplicate activation/stale revision/stale epoch/stale tick, checksum+parent-chain verification on read reporting gaps without filling, gap reporting/missing versions/violations, fail-closed restoreProfile preserving history, additive non-activating importProfileVersions and separate explicit replaceProfileHistory. 20 deterministic tests and updated docs/CODE_MAP.",
+  "limitations": "Factory over repository port, not wired into main.js/runtime (no runtime/UI changes, no browser smoke test). Profile export/import documents (PBI 343), .sdasave (PBI 342), checkpoints/autosave (PBI 340), session isolation (PBI 351) and V2 catalog migration (PBI 355) remain dependent PBIs.",
+  "checks": [
+    ["node", "tools/test.mjs", "profile-persistence"],
+    ["node", "tools/test.mjs"],
+    ["node", "tools/verify.mjs"]
+  ]
+}
