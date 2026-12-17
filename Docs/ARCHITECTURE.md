@@ -132,7 +132,11 @@ reads the same overlay state.
   episode, truncation exclusion and cumulative denominators, plus monotone
   eligibility/reaction windows, closed observability/camera-cone checks,
   closed refusal reasons and frozen unavailable-vs-zero read model; not yet
-  wired to the live frame loop), `fleet-registry` (pure 24/40
+  wired to the live frame loop), `metrics` (PBI 299: independent service,
+  behavior and passenger-comfort metric accumulators with bounded fixed-tick
+  windows, closed unavailable reasons, shared comfort derivation from catalog
+  thresholds and pure KPI/mission adapters; not yet wired to live producers),
+  `fleet-registry` (pure 24/40
   taxi/civilian registry: validated configuration, stable IDs, seeded
   `sedan`/`compact` classes, frozen per-vehicle state and profile reference,
   counts/report/dispose; not wired into live traffic yet), `fleet-health` (pure
