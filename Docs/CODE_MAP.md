@@ -75,6 +75,10 @@ Player car physics: a fixed-step dynamic bicycle model with a dual-clutch gearbo
 Validated event bus and deterministic fixed-120-Hz scheduler.
 - Exports: `parseEventJSON()`, `defineEventType()`, `validateEvent()`, `createEventBus()`, `entityPhase()`, `ticksForFrequency()`, `frequencyForTicks()`, `phaseOffsetTicks()`, `isTickDue()`, `createScheduler()`, `EVENT_VERSION`, `TICK_HZ`, `FIXED_DT`, `DECISION_CADENCE_TICKS`, `ANALYSIS_CADENCE_TICKS`, `CONTEXT_CACHE_TICKS`, `ENTITY_PHASE_COUNT`, `EVENT_LIMITS`, `EVENT_REASON`
 
+### `src/sim/fleet-health.js`
+Pure fleet health: closed external availability facts, idempotent fact journal, deterministic claim/ride release coordination and scenario reset.
+- Exports: `FleetHealthError()`, `fleetHealthFactEffect()`, `createFleetHealth()`, `FLEET_HEALTH_VERSION`, `FLEET_HEALTH_SCHEMA_VERSION`, `FLEET_HEALTH_STATES`, `FLEET_HEALTH_STATE_LIST`, `FLEET_HEALTH_FACT_TABLE`, `FLEET_HEALTH_FACT_NAMES`, `FLEET_HEALTH_RELEASE_REASONS`, `FLEET_HEALTH_TERMINAL_REASONS`, `FLEET_HEALTH_DISPATCH_STATUSES`, `FLEET_HEALTH_RESET_POLICIES`, `FLEET_HEALTH_LIMITS`, `FLEET_HEALTH_VIOLATIONS`, `FLEET_HEALTH_REASONS`
+
 ### `src/sim/fleet-registry.js`
 Pure fleet registry: validated configuration, stable semantic identities, seeded deterministic vehicle classes and per-vehicle simulation state for taxis and civilians.
 - Exports: `FleetRegistryError()`, `encodeIdentityParts()`, `createStableId()`, `deriveScenarioSeed()`, `deriveVehicleSeed()`, `randomUint32()`, `fleetClassCompatible()`, `fleetVehicleId()`, `fleetClassForSeed()`, `parseCityProfileReference()`, `parseFleetConfiguration()`, `validateFleetConfiguration()`, `createFleetRegistry()`, `FLEET_REGISTRY_VERSION`, `FLEET_SCHEMA_VERSION`, `FLEET_UNITS`, `FLEET_DRIVER_KINDS`, `fleetDriverKinds`, `FLEET_CLASS_IDS`, `FLEET_CONTROL_MODES`, `FLEET_LIMITS`, `DEFAULT_FLEET_COUNTS`, `FLEET_CLASS_COMPATIBILITY`, `FLEET_REASONS`, `FLEET_VEHICLE_FIELDS`, `FLEET_STATE_FIELDS`, `IDENTITY_VERSION`, `MAX_IDENTITY_PART_LENGTH`, `MAX_IDENTITY_KEY_PARTS`, `RANDOM_VERSION`, `MAX_RANDOM_KEY_LENGTH`

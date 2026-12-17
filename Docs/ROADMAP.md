@@ -31,6 +31,7 @@ and boots from `src/main.js`.
 | Sprint best-lap persistence | Implemented (narrow scope) | `src/sim/race.js` | `localStorage` key `shuto.sprint.v1.<routeIndex>` only |
 | Verification and tooling | Implemented | `tools/`; `package.json` scripts | `npm run dev`, `verify`, `docs:map`, `test` (Node), `test:smoke` |
 | Validated event bus and fixed-tick scheduler | Implemented in base | `src/sim/events.js`, `src/main.js` | Versioned events with strict envelope/payload validation, bounded logs/registries/queues, 120 Hz periodic/urgent scheduling and 6-tick decision cache |
+| Pure fleet registry and fleet health/reset contracts | Implemented in base (pure modules, not wired live) | `src/sim/fleet-registry.js`, `src/sim/fleet-health.js` | Deterministic 24+40 registry, closed health facts/states, idempotent fact journal, claim/ride release coordination over ports and idempotent scenario reset with stats/profile policies |
 
 ### Baseline invariants that no phase may break
 
@@ -62,7 +63,7 @@ and boots from `src/main.js`.
 | Fleet registry and shared style | Partial | Pure fleet registry in `src/sim/fleet-registry.js` (PBI 308): validated 24+40 defaults, 20–30/20–40 bounds, cap 70, stable semantic IDs, seeded `sedan`/`compact` classes, frozen per-vehicle state and applied profile reference. Live actors, authority propagation and shared style activation remain planned |
 | Telemetry, opportunities, segments | Partial | Validated event bus and fixed-tick scheduler exist (`src/sim/events.js`); no telemetry recorder, opportunity identities, control segments or learning eligibility yet |
 | Learning pipeline and profiles | Planned | No parameter registry, estimator, profile versions, `learningEpoch`, activation barrier or history |
-| Taxi dispatch, rides, ETA, passenger, health | Planned | Base ambient traffic and race rivals are unrelated to ride lifecycle |
+| Taxi dispatch, rides, ETA, passenger, health | Partial | Pure fleet health in `src/sim/fleet-health.js` (PBI 309): closed states/facts, idempotent journal, claim/ride release coordination and scenario reset over injected ports; dispatch, rides, ETA, passenger and live composition remain planned |
 | Economy, reviews, KPI, company | Planned | No tariff, settlement, simulated reviews, buckets or company ledger |
 | Campaign, tutorial, daily, XP, challenges | Planned | No tracker, missions, calendar, XP ledger or challenge director |
 | Durable persistence and transfer | Partial → Planned | Only best laps in `localStorage`; no IndexedDB, checkpoints, autosave, `.sdasave` or profile export |
