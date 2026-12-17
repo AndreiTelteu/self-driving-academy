@@ -118,7 +118,13 @@ reads the same overlay state.
   authority: six `AUTO`/`MANUAL`/`LEARNING` transitions, single `PLAYER` seat,
   same-tick segment records, remappable abstract actions, host input gates,
   optional `CONTROL_MODE_CHANGED` bus events; composed passively in
-  `src/main.js`), `fleet-registry` (pure 24/40
+  `src/main.js`), `segments` (PBI 291: frozen segment headers, `OPEN`/`CLOSED`/
+  `INCOMPLETE` lifecycle, closed close reasons, identity-change classification
+  and bounded segment-ID deduplication), `telemetry` (PBI 291: bounded 20 Hz
+  columnar tick sample recorder with explicit overflow policies and
+  snapshot/restore, artifact filter with explicit usable prefixes/degrees and
+  vehicle-class normalization with `CAPABILITY_LIMITED` lower bounds; not yet
+  wired to the live frame loop), `fleet-registry` (pure 24/40
   taxi/civilian registry: validated configuration, stable IDs, seeded
   `sedan`/`compact` classes, frozen per-vehicle state and profile reference,
   counts/report/dispose; not wired into live traffic yet), `fleet-health` (pure

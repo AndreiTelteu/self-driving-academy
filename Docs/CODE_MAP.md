@@ -107,10 +107,20 @@ Sprint race director: route datasets, checkpoint gate order, rival AI (lane choi
 - Exports: `createRace()`
 - Imports: `../core/three.js`, `../core/geometry.js`, `../core/packs.js`
 
+### `src/sim/segments.js`
+Segment identity, headers, lifecycle and segment-ID deduplication (PBI 291).
+- Exports: `deriveSegmentId()`, `createSegmentHeader()`, `isLearningEligibleSegment()`, `isClosedLearningSegment()`, `segmentChangeReason()`, `createSegmentLedger()`, `compareSegmentIds()`, `SEGMENTS_VERSION`, `SEGMENTS_SCHEMA_VERSION`, `SEGMENTS_UNITS`, `SEGMENTS_TICK_HZ`, `SEGMENTS_FIXED_DT`, `SEGMENT_STATES`, `SEGMENT_MODES`, `SEGMENT_INPUT_SOURCES`, `SEGMENT_ELIGIBILITY_REASONS`, `SEGMENT_CLOSE_REASONS`, `SEGMENT_LIMITS`, `SEGMENT_REASONS`
+- Imports: `./events.js`, `./modes.js`
+
 ### `src/sim/service-zones.js`
 Deterministic taxi service zones, lane anchors and reachable routes on the procedural grid map.
 - Exports: `pointInServiceZone()`, `zoneAllowsPickup()`, `zoneAllowsDropoff()`, `createServiceZones()`, `SERVICE_ZONES_SCHEMA_VERSION`, `SERVICE_ZONE_KINDS`, `SERVICE_ZONE_KIND_MODES`, `SERVICE_ZONE_EXCLUSION_KINDS`, `SERVICE_ZONE_ACCESS_CLASS`, `SERVICE_ZONE_LIMITS`, `SERVICE_ZONE_DEFAULTS`, `SERVICE_ZONE_REASONS`
 - Imports: `./autonomy/semantic-map.js`, `./autonomy/lane-graph.js`, `./autonomy/route-planner.js`, `./fleet-registry.js`
+
+### `src/sim/telemetry.js`
+Telemetry foundation (PBI 291): 20 Hz fixed-tick sample recorder, artifact filtering for partial segments and vehicle-class normalization.
+- Exports: `ticksToSeconds()`, `secondsToTicks()`, `isSampleTick()`, `createTickRecorder()`, `validateArtifact()`, `classifyArtifactWindow()`, `createArtifactFilter()`, `normalizeTelemetryWindow()`, `projectNormalizedDemand()`, `TELEMETRY_VERSION`, `TELEMETRY_SCHEMA_VERSION`, `TELEMETRY_UNITS`, `TELEMETRY_TICK_HZ`, `TELEMETRY_FIXED_DT`, `SAMPLE_CADENCE_TICKS`, `SAMPLE_HZ`, `SAMPLE_DENSE_BYTES`, `RECORDER_LIMITS`, `OVERFLOW_POLICIES`, `ROAD_KINDS`, `SIGNAL_PHASES`, `RIDE_PHASES`, `TELEMETRY_REASONS`, `ARTIFACT_KINDS`, `COMPLETENESS_DEGREES`, `ARTIFACT_LIMITS`, `ARTIFACT_REASONS`, `ARTIFACT_WINDOW_REASONS`, `ELIGIBILITY_CLASSES`, `ELIGIBILITY_LABELS`, `NORMALIZATION_CHANNELS`, `NORMALIZATION_STATUS`, `NORMALIZATION_REASONS`, `NORMALIZATION_DEFAULTS`
+- Imports: `./events.js`, `./segments.js`
 
 ## World
 

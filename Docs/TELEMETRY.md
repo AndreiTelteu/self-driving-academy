@@ -14,11 +14,17 @@ becomes candidate updates.
 
 ## Status
 
-`Status: Planned` — the current base has **no telemetry recorder, no opportunity
-registry, no eligibility windows, no artifact filter, no live telemetry writer
-and no metric services**. Sprint best times in `src/sim/race.js`
-(`localStorage` key `shuto.sprint.v1.<index>` for four routes) are the only
-persistent data in the base and are not driving telemetry.
+`Status: Partial` — PBI 291 implements the pure telemetry foundation in
+`src/sim/telemetry.js` and `src/sim/segments.js` (`tests/telemetry.test.mjs`):
+a bounded 20 Hz fixed-tick sample recorder, frozen segment headers/lifecycle
+(`OPEN`/`CLOSED`/`INCOMPLETE`) with close reasons and segment-ID
+deduplication, an artifact filter with explicit usable prefixes/completeness,
+vehicle-class normalization with `CAPABILITY_LIMITED` lower bounds and bounded
+snapshot/restore contracts. The base still has **no opportunity registry, no
+eligibility/reaction windows, no live telemetry writer wired into `src/main.js`,
+no segment compaction/storage and no metric services**. Sprint best times in
+`src/sim/race.js` (`localStorage` key `shuto.sprint.v1.<index>` for four routes)
+are the only persistent data in the base and are not driving telemetry.
 
 `Status: Implemented in base` — the authoritative timing source is the fixed
 **120 Hz** simulation step (`fixed = 1 / 120 s`) in `src/main.js`; player
@@ -30,11 +36,13 @@ GT (`index 1`) — plus fleet traffic in `src/world/fleet.js` and
 
 ## Proposed module map
 
-All paths are proposed; none exists in the base yet.
+`src/sim/telemetry.js` and `src/sim/segments.js` exist (PBI 291 pure
+foundation); the remaining paths are proposed.
 
-| Proposed module | Responsibility |
+| Module | Responsibility |
 | --- | --- |
-| `proposed: src/sim/telemetry.js` | Tick sample recorder, opportunity registry, eligibility windows, artifact filter, vehicle normalization, segment compaction and live telemetry composition |
+| `src/sim/telemetry.js` (implemented foundation, PBI 291) | Tick sample recorder, artifact filter and vehicle normalization; opportunity registry, eligibility windows, segment compaction and live telemetry composition remain planned |
+| `src/sim/segments.js` (implemented, PBI 291) | Frozen segment headers, `OPEN`/`CLOSED`/`INCOMPLETE` lifecycle, closed close reasons, identity-change classification and bounded segment-ID deduplication |
 | `proposed: src/sim/metrics.js` | Service, behavior and comfort metric accumulators and additive KPI adapters |
 | `proposed: src/sim/learning.js` | Consumes closed segments through the learning pipeline; telemetry itself never creates jobs or profiles |
 | `proposed: src/sim/profiles.js` | Consumes profile/epoch identity for segment headers and activation comparisons |
@@ -94,7 +102,10 @@ guessed.
 
 ### Recorder contract
 
-`Status: Planned`
+`Status: Partial` — the pure tick sample recorder is implemented in
+`src/sim/telemetry.js`, with segment headers/lifecycle/deduplication in
+`src/sim/segments.js` (PBI 291, `tests/telemetry.test.mjs`). It is not yet
+wired to the live frame loop or opportunity registry.
 
 A planned tick sample recorder stores one tick observation per vehicle in
 bounded columnar typed arrays:
@@ -112,6 +123,52 @@ bounded columnar typed arrays:
 - Segment summaries and per-segment reads are frozen copies/views; disposal
   affects access, not already-aggregated evidence.
 
+Implemented surface (`createTickRecorder(options)`):
+
+- Defaults: `maxSamples = 4096` (allowed `1..65536`, dense bytes must fit
+  `maxBytes <= 8 MiB`), `maxSegments = 8` (hard cap 8), `maxSeenSegmentIds =
+  1024`, `overflowPolicy = 'DROP_OLDEST'`, `sampleCadenceTicks = 6` (20 Hz at
+  120 Hz) and `anchorTick = 0`. Configuration is validated at construction.
+- Dense typed-array layout: `114 B` per sample — `tick` (`Uint32`), pose,
+  velocity, acceleration, raw/filtered inputs, class ceilings, wheelbase/track,
+  posted limit, curve radius, leader gap, headway and stop-line distance
+  (`Float32`; nullable facts use `NaN` as null sentinel), packed `Uint16` codes
+  (mode, input source, road kind, signal phase, ride phase, class reference,
+  leader/stop-line flags) and four `Uint8` identity references (lane, leader,
+  signal/movement/stop-line, conflict). Identities are interned in bounded
+  tables (255 entries per symbol table, 128 code units; 7 vehicle classes) and
+  refused with `IDENTITY_LIMIT`/`CLASS_LIMIT`, never silently dropped.
+- `record(frame)` accepts one authoritative fixed tick per call and returns the
+  retained logical row index (`0`, `1`, …) or `-1` on refusal/`DROP_NEWEST`.
+  `recordChecked(frame)` returns the frozen reason outcome. Vehicle class and
+  capability numbers are explicit caller-supplied finite facts (a future class
+  catalog resolves them from base/fleet data); unknown or missing capability
+  facts are refused, never guessed. Frames must use the
+  20 Hz cadence, strictly increasing ticks, the open segment's `mode`,
+  `inputSource` and `classId`, finite numeric facts and closed enum values.
+  `DROP_OLDEST` overwrites the oldest retained row and advances `baseRow`;
+  both policies report `droppedOldest`, `droppedNewest`, `overflowEvents`,
+  `lastDrop` and `lastRefusal`.
+- `openSegment`/`closeSegment(reason, closeTick?)`/`incompleteSegment(reason?,
+  closeTick?)` manage the one open segment; close ticks cannot precede the last
+  recorded sample. `readRow`, `readRetainedSamples`, `readSegmentSamples`,
+  `readClosedSegment(id, { includeSamples, requireLearningEligible })`,
+  `getOpenSegment`, `getSegment`, `listSegments` and `segmentSummaries` return
+  frozen copies. `readClosedSegment` refuses open segments
+  (`SEGMENT_NOT_CLOSED`), ineligible segments (`SEGMENT_INELIGIBLE`) and
+  incomplete segments (`SEGMENT_INCOMPLETE`) explicitly.
+- `stats()`/`getStats()` expose counts, policy, counters, segment stats and a
+  `memory` breakdown separating typed-array bytes, identity entries/code units,
+  retained sample bytes, segment metadata and the byte budget. Per-call work is
+  bounded: constant column writes, at most four bounded identity-table lookups
+  (max 7 classes / 255 entries per table) and no scan of retained rows; the
+  fixed-tick path allocates no JSON and never calls the clock.
+- `snapshot()`/`restore(snapshot)` round-trip exact retained samples, logical
+  row range, overflow counts, identities and segment ledger state; restore is
+  atomic, rejects malformed/tampered snapshots with `INVALID_SNAPSHOT` and
+  requires matching recorder configuration. `dispose()` is idempotent; it
+  releases typed arrays/access while cumulative counters remain observable.
+
 A segment header is frozen at open and contains:
 
 - `segmentId`, `sessionId`, `worldEpoch`;
@@ -126,6 +183,24 @@ world/session opens a new segment at the accepted tick; header identity never
 changes mid-segment. Segment states are `OPEN`, `CLOSED` and `INCOMPLETE`.
 MANUAL and AUTO samples remain available for metrics and history but cannot
 become learning demonstrations by construction (`learningEligible: false`).
+
+Implemented segment contract (`src/sim/segments.js`): `createSegmentHeader`,
+`deriveSegmentId`, `segmentChangeReason`, `isLearningEligibleSegment`,
+`isClosedLearningSegment` and `createSegmentLedger({ maxRetained, maxSeen })`.
+Headers freeze `segmentId`, `sessionId`, `worldEpoch`, `playerId`, `profileId`,
+`learningEpoch`, `baseVersionId` (required for `LEARNING`), `vehicleId`,
+`incarnation`, `classId`, `inputSource`, `mode`, normalized `learningEligible`
+plus `eligibilityReason` (`ELIGIBLE`, `MODE_NOT_LEARNING`, `HOST_NOT_ELIGIBLE`),
+`engineVersion`, `mapVersion`, `catalogVersion`, `controlPreferencesVersion`
+and `openTick`. Closed reasons extend the mode-contract vocabulary with
+`SESSION_CHANGE`, `WORLD_CHANGE`, `LEARNING_EPOCH_CHANGE`, `ASSIST_CHANGE`,
+`VERSION_CHANGE` and `DISPOSED`; closing with `INCOMPLETE` yields state
+`INCOMPLETE`. Duplicate segment IDs are never reused: they are refused with
+`DUPLICATE_SEGMENT_ID` and counted (`duplicateSegments`), while ineligible
+segments stay readable for history/metrics and are counted/reported explicitly.
+Retention keeps at most 8 retained segment records with eviction counters;
+bounded seen-ID memory prevents reuse. Both modules share the recorder's
+snapshot/restore and disposal contracts.
 
 ## Opportunity model and denominators
 
@@ -296,7 +371,10 @@ responses and preference evidence counters.
 
 ## Artifact filter and partial segments
 
-`Status: Planned`
+`Status: Partial` — the pure artifact filter and window classifier are
+implemented in `src/sim/telemetry.js` (`createArtifactFilter`,
+`validateArtifact`, `classifyArtifactWindow`, PBI 291); integration with the
+opportunity registry/eligibility layer and compaction remains planned.
 
 A single artifact-filter owner attaches to each telemetry/opportunity window
 the discontinuity facts supplied by authoritative owners:
@@ -329,9 +407,32 @@ Rules:
   before the span; no reaction time or learning evidence is emitted for the
   suppressed span.
 
+Implemented window classifier: artifacts are validated (`kind`, `artifactId`,
+authoritative `tick`, optional inclusive `endTick`, plus bounded source facts
+such as `incidentId`, `impulseNs`, `otherEntityId`, `operationId`, `mapId`,
+`laneId`, `validatedTick`, `pointX`/`pointZ`, `source`, `reason`, `mode`),
+deduplicated by `artifactId` (`DUPLICATE_ARTIFACT_ID`) and capped
+(`maxArtifacts` default 1024, 16–4096; overflow refuses with `ARTIFACT_LIMIT`
+and counts `limitRejections`). `evaluate` takes a tick window
+(`startTick`/`endTick`, optional `eligible`, `segmentId`) and tick-stamped
+`samples`; `incompleteSource: true` or `expectedSampleCount` shortfall fails
+closed. The first overlapping artifact (lowest tick, then lexical ID) splits
+the window; samples at or after the boundary are suppressed, and prefix
+denominators use only actual sample ticks (`durationTicks`/`durationSeconds`,
+never invented values). Degrees and closed reasons are `COMPLETE`/`NO_ARTIFACT`,
+`PARTIAL`/`ARTIFACT_PREFIX_USABLE`, `TRUNCATED`/`SUPPRESSED_AT_START` or
+`NO_USABLE_PREFIX`, `TRUNCATED`/`EMPTY_WINDOW`,
+`PARTIAL`/`INCOMPLETE_SOURCE` and `PARTIAL`/`MISSING_SAMPLES`. Only an
+`eligible` window whose prefix is `COMPLETE` or an artifact-prefix `PARTIAL`
+sets `prefix.evidenceUsable: true`; all incomplete-source/missing-sample
+windows and ineligible windows expose `false`. The filter has its own bounded
+snapshot/restore and disposal contract with cumulative counters.
+
 ## Vehicle-class normalization
 
-`Status: Planned`
+`Status: Partial` — pure normalization is implemented in
+`src/sim/telemetry.js` (`normalizeTelemetryWindow`, `projectNormalizedDemand`,
+PBI 291); estimator consumption and profile updates remain planned.
 
 The normalizer separates driver intent from mechanical capability. For each
 eligible window with a usable prefix, realized acceleration, braking and
@@ -356,6 +457,37 @@ the declared request as externally constrained before normalization. Equal
 normalized demand across classes must yield the same candidate SI value when
 multiplied by the same reference class; copying a class mechanical ceiling
 into a profile is forbidden.
+
+Implemented contract: `normalizeTelemetryWindow(input)` accepts
+`eligibility` (closed labels from the eligibility table; only `FREE_TRAFFIC`/
+`ELIGIBLE` produces features), `classCapabilities` (`classId`,
+`classMaxAcceleration`, `classMaxBraking`, `classMaxLateralAcceleration` plus
+optional finite wheelbase/track), either a `filteredWindow` from the artifact
+filter (only its `prefix.samples` are consumed) or explicit
+`completeness`/`prefixUsable`/`samples`, and optional `options`
+(`sustainedSaturationTicks` default 12, `saturationEpsilon` default `1e-6`,
+`sampleCadenceTicks` default 6). Normalization samples carry `tick` and
+nullable `requestedAcceleration`, `requestedDeceleration`,
+`lateralAcceleration` (flat or nested under `request`); a null channel is
+reported as `null` with `available: false`, never zero. Per channel the output
+contains nearest-rank p90 fraction and raw SI magnitude, sample count and
+saturation diagnostics; `feature.p90`/`feature.intentFractions`/`feature.rawSi`
+carry `accelerationFraction`, `decelerationFraction`, `lateralFraction` and
+matching SI diagnostics, `aggressiveness` is the maximum available p90
+fraction, and `feature.status` is `NORMALIZED` or `CAPABILITY_LIMITED`.
+Sustained saturation means a contiguous saturation run spanning at least
+`sustainedSaturationTicks` (default 12 ticks: two consecutive 20 Hz samples at
+6-tick spacing or denser); it marks the limiting channel(s), sets
+`preferenceUsable: false` and `evidenceUse: 'LOWER_BOUND_ONLY'` while keeping
+the lower-bound feature. Ineligible, truncated, uncertified partial/truncated
+filtered windows, empty samples, non-finite requests, tick-order errors,
+unknown/zero capabilities and all-unavailable channels are refused with closed
+`NORMALIZATION_REASONS` and `feature: null`.
+`projectNormalizedDemand(result, referenceClass)` multiplies the
+class-independent intent fractions by the declared reference class ceilings to
+yield equal candidate SI values for equal normalized demand across classes;
+the reference class must itself be a validated capability record and is never
+written into a profile.
 
 ## Segment compaction and storage
 
@@ -394,8 +526,8 @@ identity/opportunity/window/artifact counts.
 
 `Status: Planned`
 
-A live telemetry composition (`proposed: src/sim/telemetry.js`) binds the
-contracts above to the authoritative fixed tick and mode/segment lifecycle:
+A planned live telemetry composition (extending `src/sim/telemetry.js`) binds
+the contracts above to the authoritative fixed tick and mode/segment lifecycle:
 
 - **Intervention segments**: MANUAL and LEARNING open an 085-style tick sample
   segment at the accepted segment start tick and close it with the same segment
@@ -628,6 +760,7 @@ frozen snapshots. A repeated snapshot does not rescan history
 | Store / contract | Default cap | Hard / derived ceiling |
 | --- | --- | --- |
 | Tick sample recorder | 4096 samples × 114 B, 8 retained segments / 8 MiB | Explicit overflow policy; per-segment overflow counted |
+| Artifact filter | 1024 artifacts (16–4096), 256 code-unit artifact IDs | Duplicate/limit refusals counted; no silent drop |
 | Opportunity registry | 4096 records | 32–7168; ~16.75 MiB default, ~29.3 MiB max; 8 segments/opportunity |
 | Eligibility windows | 4096 records | 32–7168; ~8.5 MiB default, ~14.9 MiB max |
 | Segment compaction | 20 Hz analysis cadence (every 6 ticks at 120 Hz), 4 KiB chunks | 64 chunks / 4 MiB |

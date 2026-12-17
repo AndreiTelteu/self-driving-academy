@@ -90,7 +90,13 @@ de taste/axe.
   loguri/cozi mărginite), `modes.js` (autoritate de control și moduri
   `AUTO`/`MANUAL`/`LEARNING`: șase tranziții, un singur scaun `PLAYER`,
   segmente deschise/închise pe același tick, acțiuni abstracte remapabile,
-  porți de input și evenimente opționale `CONTROL_MODE_CHANGED`).
+  porți de input și evenimente opționale `CONTROL_MODE_CHANGED`),
+  `segments.js` (PBI 291: header-e de segment înghețate, ciclu de viață
+  `OPEN`/`CLOSED`/`INCOMPLETE`, motive de închidere închise și deduplicare pe
+  segment ID), `telemetry.js` (PBI 291: recorder columnar mărginit la 20 Hz cu
+  politici explicite de overflow și snapshot/restore, filtru de artefacte cu
+  prefix utilizabil/grade explicite și normalizare pe clase de vehicul;
+  neconectat încă la bucla live).
 - `src/world/` — `city`, `arcology`, `tidal`, `biome`, `streets`, `train`,
   `props`, `population`, `wyrm`, `traffic`/`fleet`, `car`.
 - `src/fx/` — `sound.js` (sinteză AudioWorklet), `effects.js` (ploaie, stropi,
