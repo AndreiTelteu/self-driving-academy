@@ -17,10 +17,13 @@ capture, opportunities, eligibility, artifacts and metrics.
 `Status: Partial` — PBI 291 adds the pure telemetry foundation in
 `src/sim/telemetry.js` and `src/sim/segments.js` (20 Hz fixed-tick sample
 recorder, frozen segment headers/lifecycle/dedup, artifact filter with usable
-prefixes and vehicle-class normalization). Live telemetry wiring, the
-opportunity registry, eligibility/reaction windows, learning evidence ledger,
-estimators, confidence/blend, candidate validation, worker queue, profile
-publication, explanations and notifications remain absent. The only other
+prefixes and vehicle-class normalization), and PBI 292 adds the pure bounded
+opportunity registry, cumulative denominators, monotone eligibility/reaction
+windows, observability classification and read model in
+`src/sim/opportunities.js`. Live telemetry wiring, the learning evidence
+ledger, estimators, confidence/blend, candidate validation, worker queue,
+profile publication, explanations and notifications remain absent. The only
+other
 mode-like activity in the base is the sprint race state
 (`free → countdown → racing → finish → free`) and the `?test` demo autopilot;
 neither is a learning mode.
@@ -41,8 +44,9 @@ All proposed paths are new; existing files are marked.
 | Module | Responsibility |
 | --- | --- |
 | `proposed: src/sim/learning.js` | Evidence ledger, per-key estimators, confidence, blend, candidate validation, serial estimator queue/worker, learning pipeline and live loop adapter |
-| `src/sim/telemetry.js` (implemented foundation, PBI 291) | Pure 20 Hz tick sample recorder, artifact filter, class normalization and bounded snapshot/restore; live mode/segment lifecycle hooks, opportunities, eligibility and closed-segment world composition remain planned |
+| `src/sim/telemetry.js` (implemented foundation, PBI 291) | Pure 20 Hz tick sample recorder, artifact filter, class normalization and bounded snapshot/restore; live mode/segment lifecycle hooks and closed-segment world composition remain planned |
 | `src/sim/segments.js` (implemented, PBI 291) | Frozen segment headers, `OPEN`/`CLOSED`/`INCOMPLETE` lifecycle, close reasons and segment-ID deduplication |
+| `src/sim/opportunities.js` (implemented foundation, PBI 292) | Pure bounded five-kind opportunity registry with stable IDs, one outcome per episode, truncation exclusion and cumulative denominators; monotone eligibility/reaction windows with closed refusal reasons, conservative observability checks and frozen read model; live producer/learning wiring remains planned |
 | `proposed: src/sim/profiles.js` | Immutable profile store, fleet activation, continuity and learning-epoch barrier |
 | `proposed: src/ui/learning.js` | Persistent explanation panel and transient learning notifications |
 | `src/main.js` (existing) | Only composition root: constructs modules, wires fixed tick, mode input and UI; exposes debug handles through the documented `sim` API |

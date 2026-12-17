@@ -125,6 +125,11 @@ reads the same overlay state.
   columnar tick sample recorder with explicit overflow policies and
   snapshot/restore, artifact filter with explicit usable prefixes/degrees and
   vehicle-class normalization with `CAPABILITY_LIMITED` lower bounds; not yet
+  wired to the live frame loop), `opportunities` (PBI 292: pure bounded
+  five-kind opportunity registry with deterministic stable IDs, one outcome per
+  episode, truncation exclusion and cumulative denominators, plus monotone
+  eligibility/reaction windows, closed observability/camera-cone checks,
+  closed refusal reasons and frozen unavailable-vs-zero read model; not yet
   wired to the live frame loop), `fleet-registry` (pure 24/40
   taxi/civilian registry: validated configuration, stable IDs, seeded
   `sedan`/`compact` classes, frozen per-vehicle state and profile reference,

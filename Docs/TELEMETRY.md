@@ -20,11 +20,14 @@ a bounded 20 Hz fixed-tick sample recorder, frozen segment headers/lifecycle
 (`OPEN`/`CLOSED`/`INCOMPLETE`) with close reasons and segment-ID
 deduplication, an artifact filter with explicit usable prefixes/completeness,
 vehicle-class normalization with `CAPABILITY_LIMITED` lower bounds and bounded
-snapshot/restore contracts. The base still has **no opportunity registry, no
-eligibility/reaction windows, no live telemetry writer wired into `src/main.js`,
-no segment compaction/storage and no metric services**. Sprint best times in
-`src/sim/race.js` (`localStorage` key `shuto.sprint.v1.<index>` for four routes)
-are the only persistent data in the base and are not driving telemetry.
+snapshot/restore contracts. PBI 292 adds the pure bounded opportunity registry,
+cumulative denominators, monotone eligibility/reaction windows, observability
+classification and pure read model in `src/sim/opportunities.js`
+(`tests/opportunities.test.mjs`). The base still has **no live telemetry writer
+wired into `src/main.js`, no segment compaction/storage and no metric
+services**. Sprint best times in `src/sim/race.js` (`localStorage` key
+`shuto.sprint.v1.<index>` for four routes) are the only persistent data in the
+base and are not driving telemetry.
 
 `Status: Implemented in base` — the authoritative timing source is the fixed
 **120 Hz** simulation step (`fixed = 1 / 120 s`) in `src/main.js`; player
@@ -41,8 +44,9 @@ foundation); the remaining paths are proposed.
 
 | Module | Responsibility |
 | --- | --- |
-| `src/sim/telemetry.js` (implemented foundation, PBI 291) | Tick sample recorder, artifact filter and vehicle normalization; opportunity registry, eligibility windows, segment compaction and live telemetry composition remain planned |
+| `src/sim/telemetry.js` (implemented foundation, PBI 291) | Tick sample recorder, artifact filter and vehicle normalization; segment compaction and live telemetry composition remain planned |
 | `src/sim/segments.js` (implemented, PBI 291) | Frozen segment headers, `OPEN`/`CLOSED`/`INCOMPLETE` lifecycle, closed close reasons, identity-change classification and bounded segment-ID deduplication |
+| `src/sim/opportunities.js` (implemented foundation, PBI 292) | Closed five-kind opportunity registry with deterministic stable IDs, one outcome per episode, truncation exclusion and cumulative denominators; monotone eligibility labels, closed observability/camera-cone checks, reaction windows with closed refusal reasons and pure bounded read model; live producer/consumer wiring remains planned |
 | `proposed: src/sim/metrics.js` | Service, behavior and comfort metric accumulators and additive KPI adapters |
 | `proposed: src/sim/learning.js` | Consumes closed segments through the learning pipeline; telemetry itself never creates jobs or profiles |
 | `proposed: src/sim/profiles.js` | Consumes profile/epoch identity for segment headers and activation comparisons |
@@ -206,7 +210,17 @@ snapshot/restore and disposal contracts.
 
 ### Kinds, outcomes and lifecycle
 
-`Status: Planned`
+`Status: Partial`
+
+PBI 292 implements the pure registry in `src/sim/opportunities.js`
+(`tests/opportunities.test.mjs`): `createOpportunityRegistry(options)` with the
+five closed kinds/outcomes/states/truncation reasons, deterministic
+`deriveOpportunityId`, repeated-observation dedup, one outcome per episode with
+`contradictionTotal`, `observe`/`resolve`/`truncate`/`truncateOpen`/
+`truncateSegment`/`supersedeSignal`/`rollSegment`, cumulative
+`getDenominators()`, live-first bounded admission (`rejectedTotal`/
+`retiredTotal`), an 8-segment rollover cap and disposal truncation. Live
+producer wiring remains planned.
 
 Five opportunity kinds exist, each with a closed certain outcome vocabulary:
 
@@ -309,7 +323,18 @@ truncated, identity units, estimated bytes and cumulative counters.
 
 ## Eligibility windows and reaction-time observability
 
-`Status: Planned`
+`Status: Partial`
+
+PBI 292 implements the pure window registry in `src/sim/opportunities.js`
+(`tests/opportunities.test.mjs`): `createEligibilityWindows(options)` with the
+closed label/class/cause precedence and latched monotone reclassification,
+fail-closed `classifyObservability` controlled-fixture or camera
+vertical-half-FOV cone checks (missing occlusion/camera facts are never
+fabricated), `observe`/`respond`, closed `REACTION_REFUSAL_REASONS` refusal
+counters and cumulative `getDenominators()`; `buildOpportunityReadModel`
+combines frozen bounded registry/window models with unavailable-vs-zero
+availability metrics. Live camera and telemetry producer wiring remains
+planned.
 
 Each opportunity receives exactly one label and class. The vocabulary is total:
 
