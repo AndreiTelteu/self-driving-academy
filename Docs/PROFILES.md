@@ -25,8 +25,14 @@ adds the pure manual-tuning foundation in `src/sim/manual-tuning.js`
 creation through the shared store with no evidence/observations, explicit
 cancel/zero-difference/stale-base refusals, and epoch invalidation through the
 existing two-call barrier; it grants no XP, completes no mission and writes no
-learning evidence. None of the profile modules is wired into `src/main.js`, the
-live fleet actors, UI, persistence or export/import flows yet. The only
+learning evidence. **Implemented persistence foundation (PBI 338):**
+`src/core/profile-store.js` persists immutable profile versions and their
+activations with checksums, monotonic sequence/learning epoch, atomic
+version+activation transactions and fail-closed restore over the repository
+stores `profiles` and `profileActivations`; it is a factory over the repository
+port, not yet wired live, and profile export/import documents remain planned.
+None of the profile modules is wired into `src/main.js`, the live fleet actors,
+UI, live persistence composition or export/import flows yet. The only
 persistent game data in the base is still sprint best times stored under
 `localStorage` key `shuto.sprint.v1.<routeIndex>` for the four sprint routes in
 `src/sim/race.js`; that data is unrelated to driving profiles.
@@ -48,6 +54,7 @@ foundations and are not yet wired live.
 | --- | --- |
 | `src/sim/profiles.js` (implemented foundation, PBI 296) | Immutable profile versions, checksum, history, delta application, blend/candidate gate, common-tick activation controller, continuity guard/memo and restore/import/new-profile barrier (pure over injected ports; live wiring remains planned) |
 | `src/sim/manual-tuning.js` (implemented foundation, PBI 298) | Immutable slider drafts bound to `baseVersionId`, atomic `MANUAL_TUNING` delta validation/version creation without observations/evidence, cancel/zero-difference/stale-base refusals and two-call epoch invalidation through the shared barrier (no XP/missions/evidence; UI wiring remains planned) |
+| `src/core/profile-store.js` (implemented foundation, PBI 338) | Durable profile version and activation rows over the repository `profiles`/`profileActivations` stores: atomic version+activation transaction, checksum/chain verification on read, gap reporting, monotonic sequence/learning epoch, non-destructive import, explicit replace and fail-closed restore (not yet wired live) |
 | `proposed: src/sim/learning.js` | Evidence, validation, estimator queue, delta composition and profile pipeline |
 | `proposed: src/sim/telemetry.js` | Mode/segment lifecycle and telemetry facts referenced by profile provenance |
 | `proposed: src/world/fleet.js` (existing file, planned extension) | Fleet registry profile reference and atomic activation at a common tick |

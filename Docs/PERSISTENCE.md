@@ -21,11 +21,18 @@ Settings dialog. **Implemented segment storage (PBI 339):**
 segment write with FNV-1a 64 digest verification and incomplete-read reasons,
 incremental 20 Hz segment compaction, the bounded FIFO write queue with
 explicit `STORAGE_FULL` overflow reporting plus coalescing/retry/abandon, and
-profile aggregate-evidence rows kept separate from raw telemetry. Profile and
-checkpoint domain writes, bounded autosave, retention, `.sdasave`, profile
-export/import and their UI are **Planned** and use proposed modules marked
-`proposed: src/...`; segment storage is not yet wired into the live
-`src/main.js` loop.
+profile aggregate-evidence rows kept separate from raw telemetry. **Implemented
+profile persistence (PBI 338):** `src/core/profile-store.js` persists immutable
+profile versions and their activations in the dedicated `profiles` and
+`profileActivations` stores through one checksum-verified transaction, with
+monotonic activation sequence and learning epoch, deterministic
+`beforeCommit`/`afterCommit` crash injection, read-time checksum/chain
+verification with gap reporting, fail-closed restore, non-destructive import
+and explicit replace; it is a factory over the repository port and is not yet
+wired live. Checkpoint domain writes, bounded autosave, retention, `.sdasave`,
+profile export/import and their UI (plus live composition of segment/profile
+storage) are **Planned** and use proposed modules marked `proposed: src/...`;
+segment storage is not yet wired into the live `src/main.js` loop.
 
 Numeric sizes, quotas and budgets are calibration/target proposals unless
 explicitly stated as existing base facts. Related documents:
@@ -85,6 +92,7 @@ economy or world state there; those use the repository and file formats below.
 | --- | --- |
 | `src/core/persistence.js` | Implemented foundation (PBI 337): IndexedDB repository/ports, single-writer lock, schema steps, record validation, transactions and migration export/recovery. Planned here: checkpoint helpers, bounded autosave pipeline, retention. |
 | `src/core/segment-storage.js` | Implemented (PBI 339): manifest/event-chunk/seal segment writes with FNV-1a 64 digest verification, incomplete-read reasons, incremental 6-tick/4 KiB compaction (64 chunks / 4 MiB), bounded FIFO write queue with explicit overflow/retry/abandon, and aggregate evidence rows linked to profile/version identity and protected from telemetry deletion/eviction. |
+| `src/core/profile-store.js` | Implemented foundation (PBI 338): immutable profile version/activation rows, atomic version+activation transaction with checksum/chain verification and deterministic crash injection, monotonic sequence/learning epoch, gap-reporting reads, fail-closed restore, non-destructive import and explicit replace over the repository port. |
 | `src/core/settings.js` | Implemented (PBI 345): versioned settings/`ControlPreferences`, key remap validation/resolution and repository `settings` row service with `DEFAULTS`/`REPOSITORY`/invalid/unavailable sources and honest applied-not-saved fallback. |
 | `src/ui/settings-panel.js` | Implemented (PBI 345): native accessible Settings dialog on `panels.js`; sends remap/preference/reset intents to the settings service and renders real save/refusal status. |
 | `proposed: src/core/savefile.js` | Canonical JSON, SHA-256 envelope, `.sdasave` build/read/preview/staged atomic import. |

@@ -218,7 +218,11 @@ reads the same overlay state.
   local IndexedDB repository foundation), `segment-storage` (PBI 339: segment
   manifest/event-chunk/seal writes, digest-verified reads, bounded FIFO write
   queue, incremental compactor and profile aggregate-evidence rows isolated
-  from telemetry deletion/eviction).
+  from telemetry deletion/eviction), `profile-store` (PBI 338: durable
+  immutable profile version and activation rows over the repository
+  `profiles`/`profileActivations` stores with checksum/chain verification, gap
+  reporting, atomic version+activation transaction, fail-closed restore and
+  non-destructive import versus explicit replace; factory-only, not wired live).
 
 ## Coordinate and unit conventions
 
