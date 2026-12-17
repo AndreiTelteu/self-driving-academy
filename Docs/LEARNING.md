@@ -14,12 +14,15 @@ capture, opportunities, eligibility, artifacts and metrics.
 
 ## Status and base facts
 
-`Status: Planned` — the base has **no AUTO/MANUAL/LEARNING mode controller, no
-learning evidence ledger, no estimators, no confidence/blend, no candidate
-validator, no worker queue, no profile publication, no explanations and no
-notifications**. The only mode-like activity in the base is the sprint race
-state (`free → countdown → racing → finish → free`) and the `?test` demo
-autopilot; neither is a learning mode.
+`Status: Partial` — PBI 290 implements the pure control authority and mode
+transitions in `src/sim/modes.js` (`AUTO`/`MANUAL`/`LEARNING`, single `PLAYER`
+seat, same-tick segment open/close records and remappable abstract actions).
+The base still has **no learning evidence ledger, no estimators, no
+confidence/blend, no candidate validator, no worker queue, no profile
+publication, no explanations and no notifications**, and base driving/HUD are
+not yet wired to live mode actions. The only other mode-like activity in the
+base is the sprint race state (`free → countdown → racing → finish → free`) and
+the `?test` demo autopilot; neither is a learning mode.
 
 `Status: Implemented in base` — the base already provides the fixed **120 Hz**
 authoritative step, the deterministic two-axle driver model with two playable
@@ -49,7 +52,12 @@ store or a second profile ledger.
 
 ## Modes: AUTO, MANUAL and LEARNING
 
-`Status: Planned`
+`Status: Partial` — pure control authority and the six mode transitions are
+implemented in `src/sim/modes.js` (PBI 290, tests `tests/modes.test.mjs`),
+including the single `PLAYER` seat, same-tick segment records, `learningEligible`
+frozen at segment open and host input gates; `src/main.js` steps the passive
+controller on the fixed tick. Telemetry capture, the learning pipeline, worker
+queue, profiles and the visible HUD indicator remain planned.
 
 The three modes describe who supplies the driving command and whether the
 segment may produce learning evidence:
@@ -75,7 +83,12 @@ input respected through the same accepted path):
 Concrete key bindings are an open decision and must not collide with current
 `src/main.js` commands: the base already binds `M` to mute and `L` to sky.
 See the proposed fleet/taxi key map (`E` take over in `MANUAL`, `U` request
-`LEARNING`, `Z` return to `AUTO`) in [FLEET.md](FLEET.md).
+`LEARNING`, `Z` return to `AUTO`) in [FLEET.md](FLEET.md). `src/sim/modes.js`
+validates remappable abstract action bindings (`TAKE_MANUAL`, `REQUEST_LEARNING`,
+`RETURN_TO_AUTO`, `LEAVE_LEARNING`) against the reserved base keys (`M`, `L`,
+`G`, driving/menu keys) and exposes `PROPOSED_MODE_BINDINGS` with `E`/`U`/`Z`
+free and `LEAVE_LEARNING` still unbound; concrete host bindings and the remap
+UI remain planned (PBI 345/347).
 
 Rules:
 

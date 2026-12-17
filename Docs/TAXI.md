@@ -811,7 +811,10 @@ impossible.
   A mode change never calls `begin`. If the player stays MANUAL/LEARNING after
   delivery, a new segment opens at the completion boundary without changing
   mode.
-- **Manual vs learning segments:** MANUAL is service telemetry with
+- **Manual vs learning segments:** Pure control authority, the one `PLAYER`
+  seat, six mode transitions and same-tick segment open/close headers are
+  implemented in `src/sim/modes.js` (PBI 290); live taxi takeover wiring, HUD
+  labels and telemetry intake remain planned. MANUAL is service telemetry with
   `learningEligible: false`; it never enters learning intake and never publishes
   parameters. LEARNING is eligible only from an explicit host eligibility fact;
   a closed eligible segment publishes only the parameter keys the host actually
