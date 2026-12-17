@@ -52,3 +52,43 @@ loading overlay must disappear and `window.sim.data()` must report frames
 increasing without shader/console errors. `npm run test:smoke` automates this
 in headless Chrome and writes `artifacts/smoke.png` (`?gl` forces the WebGL2
 post path instead of WebGPU).
+
+## 6. Deterministic tests (`tests/`)
+
+- `npm test` runs `tools/test.mjs`, which invokes the built-in Node test runner
+  (`node --test`) on every `tests/**/*.test.mjs` file in sorted order with
+  `--test-concurrency=1`. No npm dependencies, bundler, DOM, browser, network
+  or wall clock are involved.
+- Test files use `node:test` and `node:assert/strict` and are named
+  `<domain>.test.mjs` (for example `tests/parameters.test.mjs`,
+  `tests/route-planner.test.mjs`).
+- Filter by test file path or test name substring (case-insensitive; multiple
+  filters are OR-ed):
+
+  ```sh
+  npm test -- parameters
+  npm test -- route-planner events
+  ```
+
+  A filter that matches no tests prints `No tests matched filter(s): …` and
+  exits non-zero, so a mistyped verification filter cannot pass silently.
+- Reusable helpers live in `tests/helpers/index.mjs`:
+  `createRng(seed)` / `hashSeed(seed)` (explicit seeded PRNG),
+  `TICK_HZ` / `FIXED_DT` / `createStepper` / `runTicks` (fixed 120 Hz ticks),
+  `canonicalJSON` / `canonicalClone` / `canonicalEqual` (canonical
+  serialization and comparison), `nearlyEqual` / `assertClose` /
+  `assertCanonicalEqual` / `assertDeterministic` (deterministic assertions) and
+  `createFixture` (isolated scene-free context with seed, RNG, 120 Hz stepper,
+  plain data and canonical snapshots).
+- Never use `Date`, `performance.now`, timers, `Math.random`, DOM or network in
+  `tests/` or `tests/helpers/`. Pass explicit seeds and tick counts, then
+  replay the same scenario twice and compare canonical snapshots.
+- Import with relative specifiers:
+
+  ```js
+  import { createFixture, createRng, runTicks } from './helpers/index.mjs';
+  import { createDriver } from '../src/sim/driver.js';
+  ```
+
+- `npm test` is an additional gate: keep `npm run verify` and
+  `npm run test:smoke` unchanged and green.
