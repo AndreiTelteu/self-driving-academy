@@ -1,0 +1,11 @@
+{
+  "id": "309",
+  "criteriaSatisfied": true,
+  "result": "Pure fleet health and scenario reset module in src/sim/fleet-health.js over explicit registry/dispatcher/lifecycle/demand/ETA ports: closed AVAILABLE/BLOCKED/DAMAGED/OFFLINE states, six external facts with closed reasons, idempotent factId memory and bounded journal, deterministic claim/ride release, availableTaxis() excluding unavailable/claimed/player-driven taxis, report().consistent integrity oracle, idempotent scenario reset with stats/profiles policies and controlMode preservation, and cleanup of taxis missing from registry. 18 deterministic tests and updated docs/CODE_MAP.",
+  "limitations": "Pure contract over injected ports only: not wired into main.js, live actors/traffic, physical fact producers, real dispatcher/rides/ETA modules or UI (later PBIs 310, 314-321+). vehicle-classes catalog and live composition remain planned.",
+  "checks": [
+    ["node", "tools/test.mjs", "fleet-health"],
+    ["node", "tools/test.mjs"],
+    ["node", "tools/verify.mjs"]
+  ]
+}
