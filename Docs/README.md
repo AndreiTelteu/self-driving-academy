@@ -107,7 +107,11 @@ de taste/axe.
   segment ID), `telemetry.js` (PBI 291: recorder columnar mărginit la 20 Hz cu
   politici explicite de overflow și snapshot/restore, filtru de artefacte cu
   prefix utilizabil/grade explicite și normalizare pe clase de vehicul;
-  neconectat încă la bucla live).
+  neconectat încă la bucla live), `opportunities.js` (PBI 292: registru pur
+  mărginit de oportunități cu identitate stabilă și un singur rezultat per
+  episod, denominatori cumulativi, ferestre monotone de eligibilitate/reacție,
+  verificări conservative de observabilitate și read model înghețat
+  unavailable-vs-zero; neconectat încă la bucla live).
 - `src/world/` — `city`, `arcology`, `tidal`, `biome`, `streets`, `train`,
   `props`, `population`, `wyrm`, `traffic`/`fleet`, `car`.
 - `src/fx/` — `sound.js` (sinteză AudioWorklet), `effects.js` (ploaie, stropi,
