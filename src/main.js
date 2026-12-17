@@ -138,7 +138,7 @@ await stage('WAKING KŌRYŪ', 0.62);
 const wyrm = createWyrm(scene);
 const layers = [arcology, tidal, biome, props, population, train, wyrm].filter(Boolean);
 await stage('OPENING THE GARAGE', 0.7);
-const life = createLife(scene);
+const life = createLife(scene, { mode: 'actors' });
 const race = createRace(scene);
 const sound = createSound();
 const effects = createEffects(scene, camera);
@@ -805,11 +805,6 @@ function advance(dt) {
   weather(dt);
   toastTime -= dt;
   let opponents = life.traffic;
-  if (race.mode !== 'free') {
-    hybrid.length = 0;
-    hybrid.push(...life.traffic, ...race.ai);
-    opponents = hybrid;
-  }
   const step = fixed;
   dtBank += dt;
   while (dtBank >= step) {
@@ -817,6 +812,14 @@ function advance(dt) {
     scheduler.advance(simTick);
     modes.step(simTick);
     if (fleetActors) fleetActors.step(simTick);
+    life.syncActorView?.(camera);
+    if (race.mode !== 'free') {
+      hybrid.length = 0;
+      hybrid.push(...life.traffic, ...race.ai);
+      opponents = hybrid;
+    } else {
+      opponents = life.traffic;
+    }
     if (autopilot && race.mode === 'racing') Object.assign(controls, pursue(params.vehicle, race, state, wet));
     if (!cinema && race.mode !== 'countdown' && race.mode !== 'finish') driver.step(step, controls, wet, opponents);
     race.update(step, state, life.traffic, wet);
@@ -825,6 +828,10 @@ function advance(dt) {
     simTick += 1;
     if (panelHost?.active) panelHost.update(simTick);
     dtBank -= step;
+  }
+  if (race.mode !== 'free') {
+    hybrid.length = 0;
+    hybrid.push(...life.traffic, ...race.ai);
   }
   if (!params.paused) {
     sound?.update(dt, race.mode === 'finish' ? { ...state, load: 0, speed: 0, slip: 0, rpm: 990, impact: 0, passL: 0, passR: 0 } : state, controls, rain, params.vehicle);
@@ -875,7 +882,7 @@ function sync(dt) {
       if (aiCar.root.visible) aiCar.update(dt, race.mode === 'finish' ? { speed: 0, brake: 1 } : a, wet);
     }
   }
-  life.update(dt, clock, camera, wet, race.mode !== 'free', state);
+  life.update(dt, clock, camera, wet, race.mode !== 'free', state, { lowQuality: params.quality === 3 });
   effects?.update(dt, clock, display, camera, wet, rain, controls);
 }
 
@@ -896,8 +903,20 @@ const api = {
   get autopilot() { return autopilot; },
   get modes() { return modes; },
   get fleetActors() { return fleetActors; },
+  get trafficAdapter() { return life.adapter; },
   get ui() { return { time: clock, wet, rain, toast, toastTime, fps: displayFps, combo, points, mode: optics.mode, vehicles: life.traffic, camYaw, dragging: !!drag }; },
-  data: () => ({ serpent, mode: optics.mode, width: optics.rt.width, height: optics.rt.height, fps: displayFps, p99, frames, draw: renderer.info.render.calls, tris: renderer.info.render.triangles, clock, tick: simTick, x: state.x, z: state.z, v: state.speed, yaw: state.yaw, wet, rain, race: race.mode, rank: race.rank, traffic: life.traffic.length, fleet: fleetActors ? fleetActors.counts() : null, fleetPlayerVehicleId: fleetActors ? fleetActors.playerVehicleId : null }),
+  data: () => {
+    const trafficStats = life.stats();
+    return {
+      serpent, mode: optics.mode, width: optics.rt.width, height: optics.rt.height, fps: displayFps, p99,
+      frames, draw: renderer.info.render.calls, tris: renderer.info.render.triangles, clock, tick: simTick,
+      x: state.x, z: state.z, v: state.speed, yaw: state.yaw, wet, rain, race: race.mode, rank: race.rank,
+      traffic: life.traffic.length, trafficSource: trafficStats.source,
+      trafficDrawn: trafficStats.adapter.rendered, trafficPresentation: trafficStats.adapter.mode,
+      fleet: fleetActors ? fleetActors.counts() : null,
+      fleetPlayerVehicleId: fleetActors ? fleetActors.playerVehicleId : null,
+    };
+  },
 };
 runtime.sim = api;
 hud = createHud(api);
@@ -987,6 +1006,7 @@ fleetActors = createFleetActors({
     return version && version.profileId === profileId ? version : null;
   },
 });
+life.setFleetActors(fleetActors);
 const learningFleetStates = new Map([
   ['vehicle:hero:0', { tick: 0, controlMode: 'AUTO', appliedProfileVersion: learningBaseVersionId }],
   ['vehicle:hero:1', { tick: 0, controlMode: 'AUTO', appliedProfileVersion: learningBaseVersionId }],
