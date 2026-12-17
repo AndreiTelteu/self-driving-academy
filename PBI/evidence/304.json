@@ -1,0 +1,11 @@
+{
+  "id": "304",
+  "criteriaSatisfied": true,
+  "result": "Pure lateral control and lane-change policy in src/sim/autonomy/lateral.js and lane-change.js: route heading/curve compilation with exact TURN geometry, endpoint/angle/grade/vertex validation, 120 Hz pure lateral control with preview, advisory lateral-acceleration bound, corridor/height/direction/reverse/end-of-route checks and bounded 110-actor/28160-vertex/1024-identity controller, explicit OPTIONAL_OVERTAKE gate, COMPLETE coverage, inclusive 120 Hz cooldown, front/back gap and speed-advantage checks, continuity latch not revalidating start gates and explicit release preserving cooldown, VALIDATED/NONE/UNKNOWN facts; no throttle/brake output and no pose writes. 14 deterministic tests (17 selected by filter) and updated docs/CODE_MAP.",
+  "limitations": "Pure modules not wired into main.js/runtime/live actors/FSM/HUD; live integration remains later PBIs. Lateral input schema and lane-change lateral adjacency/observation schema are documented in module headers for later consumer adaptation.",
+  "checks": [
+    ["node", "tools/test.mjs", "lane-change"],
+    ["node", "tools/test.mjs"],
+    ["node", "tools/verify.mjs"]
+  ]
+}
