@@ -1,0 +1,11 @@
+{
+  "id": "305",
+  "criteriaSatisfied": true,
+  "result": "Pure signal controller and signal/STOP policy foundations in src/sim/autonomy/: validated signal programs/conflict pairs with 120 Hz consecutive-tick phases, SIGNAL_PHASE_CHANGED events, listener fault suspension/retry, per-movement queries and road-context publication; profiled signal policy with red_stop_probability/green_start_delay/red_stop_line_offset/late_red_brake_threshold, single per-opportunity compliance latch, green delay, stop approach/hold, late-red braking and CROSS_RED_BY_PROFILE; STOP rules with validated authored lines excluding SIGNAL/CROSSWALK, nearest-line selection, stable opportunity IDs, STOP_APPROACH/FULL_STOP/STOP_LINE_CROSSED and 120 Hz stationary dwell proof; STOP policy with FULL/ROLLING latch, inclusive dwell release, crossing reporting, leader-stop isolation and stopBehaviorFacts; deterministic opportunity sampling. Closed status/action/reason vocabularies and 16 deterministic tests; updated docs/CODE_MAP.",
+  "limitations": "Pure foundations only, not wired into live rules adapter/traffic/HUD/main loop. Signal phase durations use explicit 120 Hz tick domain (ceil(durationS*120-1e-9)), not 60 Hz sub-domain. stop-rules dwellS is configurable (default 1 s) while stop-policy applies learned stop_dwell_time to proven stationaryDurationS; a live adapter can align dwellS to active profile. No browser smoke run because pure CPU modules/tests only.",
+  "checks": [
+    ["node", "tools/test.mjs", "signals-stops"],
+    ["node", "tools/test.mjs"],
+    ["node", "tools/verify.mjs"]
+  ]
+}
