@@ -22,6 +22,7 @@ import { createSunStudy } from './render/sun.js';
 import { createDriver } from './sim/driver.js';
 import { createRace } from './sim/race.js';
 import { pursue } from './sim/autopilot.js';
+import { createEventBus, createScheduler } from './sim/events.js';
 import { createCity } from './world/city.js';
 import { createArcology } from './world/arcology.js';
 import { createTidal } from './world/tidal.js';
@@ -136,6 +137,8 @@ const keys = new Set();
 const previous = { ...state };
 const display = { ...state };
 const fixed = 1 / 120;
+const events = createEventBus({ sessionId: 'session:local', worldEpoch: 0, learningEpoch: 0, tick: 0 });
+const scheduler = createScheduler({ bus: events, startTick: 0 });
 
 const studio = createPhotoStudio(camera, optics, keys, () => action('photo'));
 let autopilot = false;
@@ -703,6 +706,7 @@ function advance(dt) {
   dtBank += dt;
   while (dtBank >= step) {
     Object.assign(previous, state);
+    scheduler.advance(simTick);
     if (autopilot && race.mode === 'racing') Object.assign(controls, pursue(params.vehicle, race, state, wet));
     if (!cinema && race.mode !== 'countdown' && race.mode !== 'finish') driver.step(step, controls, wet, opponents);
     race.update(step, state, life.traffic, wet);
@@ -779,7 +783,7 @@ const api = {
   get started() { return started; },
   get autopilot() { return autopilot; },
   get ui() { return { time: clock, wet, rain, toast, toastTime, fps: displayFps, combo, points, mode: optics.mode, vehicles: life.traffic, camYaw, dragging: !!drag }; },
-  data: () => ({ serpent, mode: optics.mode, width: optics.rt.width, height: optics.rt.height, fps: displayFps, p99, frames, draw: renderer.info.render.calls, tris: renderer.info.render.triangles, clock, x: state.x, z: state.z, v: state.speed, yaw: state.yaw, wet, rain, race: race.mode, rank: race.rank, traffic: life.traffic.length }),
+  data: () => ({ serpent, mode: optics.mode, width: optics.rt.width, height: optics.rt.height, fps: displayFps, p99, frames, draw: renderer.info.render.calls, tris: renderer.info.render.triangles, clock, tick: simTick, x: state.x, z: state.z, v: state.speed, yaw: state.yaw, wet, rain, race: race.mode, rank: race.rank, traffic: life.traffic.length }),
 };
 runtime.sim = api;
 hud = createHud(api);
@@ -889,7 +893,7 @@ function frame(now) {
     setTimeout(() => { $('loading').hidden = true; }, 400);
     last = performance.now();
     if (url.has('test')) {
-      Object.assign(api, { studioControls: studio, layers, train, wyrm, population, tidal, arcology, biome, props, scene, renderer, camera, resetAt, surface, life, city, streets, optics, driver, probeRT, envRT, advance, sync, atlas, hud });
+      Object.assign(api, { studioControls: studio, layers, train, wyrm, population, tidal, arcology, biome, props, scene, renderer, camera, resetAt, surface, life, city, streets, optics, driver, probeRT, envRT, advance, sync, atlas, hud, events, scheduler });
       window.sim = api;
     }
   }

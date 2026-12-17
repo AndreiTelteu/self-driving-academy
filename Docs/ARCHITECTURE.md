@@ -110,14 +110,17 @@ reads the same overlay state.
   datasets, gates, laps/times, rival AI, ranking, checkpoint markers),
   `autopilot` (pure-pursuit demo inputs), `parameters` (versioned V1
   parameter registry, 80-key schema, validation and read-only base physics
-  boundary), `fleet-registry` (pure 24/40 taxi/civilian registry: validated
-  configuration, stable IDs, seeded `sedan`/`compact` classes, frozen
-  per-vehicle state and profile reference, counts/report/dispose; not wired into
-  live traffic yet), and `autonomy/` pure foundations not yet wired to the frame
-  loop: `semantic-map` (`autonomy-map-v1` validation and 120 m grid builder),
-  `lane-graph` (immutable directed graph, projection and bounded spatial index)
-  and `route-planner` (deterministic A* with versioned cache and cooperative
-  tasks).
+  boundary), `events` (validated versioned event bus with closed typed payloads,
+  strict JSON duplicate detection, bounded logs/registries/queues, and the
+  deterministic fixed-120-Hz scheduler with six entity phases, identity-fenced
+  urgent invalidations and a 6-tick decision cache), `fleet-registry` (pure 24/40
+  taxi/civilian registry: validated configuration, stable IDs, seeded
+  `sedan`/`compact` classes, frozen per-vehicle state and profile reference,
+  counts/report/dispose; not wired into live traffic yet), and `autonomy/` pure
+  foundations not yet wired to the frame loop: `semantic-map` (`autonomy-map-v1`
+  validation and 120 m grid builder), `lane-graph` (immutable directed graph,
+  projection and bounded spatial index) and `route-planner` (deterministic A*
+  with versioned cache and cooperative tasks).
 - **world** — `city` (retail fabric, 4096² procedural atlas, plots), `streets`
   (kerbs, sidewalks, signals, vending, viaduct, 2048² street atlas), `arcology`
   (Senbon/Suiren towers, arcades, skybridges), `tidal` (cliffs, canal, cascades,
@@ -148,7 +151,8 @@ reads the same overlay state.
 ```
 input() / studio.tick()         keyboard + gamepad + touch → controls (or studio camera)
 advance(dt)                     weather + toast timer + fixed 120 Hz loop:
-                                autopilot → driver.step → race.update
+                                scheduler.advance(tick) → autopilot →
+                                driver.step → race.update
 sync(dt)                        interpolate display state; car pose/wheels; camera;
                                 city/streets/layers; rival cars; traffic; effects
 renderer.info.reset()
@@ -169,9 +173,11 @@ Details:
 - Time step passed to `advance()` is clamped to 0.065 s; `dtBank` accumulates
   and each fixed tick is 1/120 s. Pausing stops `advance()` and keeps rendering
   only when `dirty` (or on first paint); the frame loop early-outs otherwise.
-- In `advance()` `race.update` runs every fixed tick; the player `driver.step`
-  is skipped during countdown/finish/cinematic. Autopilot (`pursue`) replaces
-  controls while racing with `race.demo`/autopilot active.
+- In `advance()` `scheduler.advance(simTick)` runs at the start of every fixed
+  tick before player physics and `race.update`; `simTick` is the consecutive
+  120 Hz authoritative tick also exposed as `sim.data().tick`. The player
+  `driver.step` is skipped during countdown/finish/cinematic. Autopilot
+  (`pursue`) replaces controls while racing with `race.demo`/autopilot active.
 - `sync()` then updates the car model, camera modes, city/street shaders, every
   layer (`arcology`, `tidal`, `biome`, `props`, `population`, `train`, `wyrm`),
   rival car meshes (only within 56 m of the player), traffic and effects.
@@ -414,8 +420,9 @@ handles: `params, options, race, action, pause, notice, controls, keys, state,
 car, studio, cinema, started, autopilot, ui, panels, data()` and, attached on
 first paint: `studioControls, layers, train, wyrm, population, tidal, arcology,
 biome, props, scene, renderer, camera, resetAt, surface, life, city, streets,
-optics, driver, probeRT, envRT, advance, sync, atlas, hud`. `sim.data()` returns frames,
-fps/p99, resolution, optics mode, draw calls/triangles, clock, player pose/speed,
+optics, driver, probeRT, envRT, advance, sync, atlas, hud, events, scheduler`.
+`sim.data()` returns frames, fps/p99, resolution, optics mode, draw
+calls/triangles, clock, authoritative simulation tick, player pose/speed,
 weather, race mode/rank and traffic count.
 
 ## Extension points

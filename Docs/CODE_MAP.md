@@ -67,6 +67,10 @@ Demo autopilot: converts a race/car pair into player-style inputs.
 Player car physics: a fixed-step dynamic bicycle model with a dual-clutch gearbox, saturating tyre forces, three-disc hull collision against streets and traffic, and a damped sprung mass for heave/pitch/roll.
 - Exports: `createDriver()`, `BASE_VEHICLE_PHYSICS`
 
+### `src/sim/events.js`
+Validated event bus and deterministic fixed-120-Hz scheduler.
+- Exports: `parseEventJSON()`, `defineEventType()`, `validateEvent()`, `createEventBus()`, `entityPhase()`, `ticksForFrequency()`, `frequencyForTicks()`, `phaseOffsetTicks()`, `isTickDue()`, `createScheduler()`, `EVENT_VERSION`, `TICK_HZ`, `FIXED_DT`, `DECISION_CADENCE_TICKS`, `ANALYSIS_CADENCE_TICKS`, `CONTEXT_CACHE_TICKS`, `ENTITY_PHASE_COUNT`, `EVENT_LIMITS`, `EVENT_REASON`
+
 ### `src/sim/fleet-registry.js`
 Pure fleet registry: validated configuration, stable semantic identities, seeded deterministic vehicle classes and per-vehicle simulation state for taxis and civilians.
 - Exports: `FleetRegistryError()`, `encodeIdentityParts()`, `createStableId()`, `deriveScenarioSeed()`, `deriveVehicleSeed()`, `randomUint32()`, `fleetClassCompatible()`, `fleetVehicleId()`, `fleetClassForSeed()`, `parseCityProfileReference()`, `parseFleetConfiguration()`, `validateFleetConfiguration()`, `createFleetRegistry()`, `FLEET_REGISTRY_VERSION`, `FLEET_SCHEMA_VERSION`, `FLEET_UNITS`, `FLEET_DRIVER_KINDS`, `fleetDriverKinds`, `FLEET_CLASS_IDS`, `FLEET_CONTROL_MODES`, `FLEET_LIMITS`, `DEFAULT_FLEET_COUNTS`, `FLEET_CLASS_COMPATIBILITY`, `FLEET_REASONS`, `FLEET_VEHICLE_FIELDS`, `FLEET_STATE_FIELDS`, `IDENTITY_VERSION`, `MAX_IDENTITY_PART_LENGTH`, `MAX_IDENTITY_KEY_PARTS`, `RANDOM_VERSION`, `MAX_RANDOM_KEY_LENGTH`
@@ -173,4 +177,4 @@ SHUTO / EDENFALL — accessible read-only panel foundation.
 
 ### `src/main.js`
 SHUTO / EDENFALL — application composition root.
-- Imports: `./core/crash.js`, `./core/three.js`, `./core/packs.js`, `./core/runtime.js`, `./render/surface.js`, `./render/optics.js`, `./render/sun.js`, `./sim/driver.js`, `./sim/race.js`, `./sim/autopilot.js`, `./world/city.js`, `./world/arcology.js`, `./world/tidal.js`, `./world/biome.js`, `./world/streets.js`, `./world/train.js`, `./world/props.js`, `./world/population.js`, `./world/wyrm.js`, `./world/traffic.js`, `./world/car.js`, `./fx/sound.js`, `./fx/effects.js`, `./ui/hud.js`, `./ui/atlas.js`, `./ui/photo.js`, `./ui/panels.js`
+- Imports: `./core/crash.js`, `./core/three.js`, `./core/packs.js`, `./core/runtime.js`, `./render/surface.js`, `./render/optics.js`, `./render/sun.js`, `./sim/driver.js`, `./sim/race.js`, `./sim/autopilot.js`, `./sim/events.js`, `./world/city.js`, `./world/arcology.js`, `./world/tidal.js`, `./world/biome.js`, `./world/streets.js`, `./world/train.js`, `./world/props.js`, `./world/population.js`, `./world/wyrm.js`, `./world/traffic.js`, `./world/car.js`, `./fx/sound.js`, `./fx/effects.js`, `./ui/hud.js`, `./ui/atlas.js`, `./ui/photo.js`, `./ui/panels.js`
