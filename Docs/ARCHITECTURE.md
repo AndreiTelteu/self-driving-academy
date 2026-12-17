@@ -43,8 +43,9 @@ capability marked `Status: Implemented in base`, `Status: Partial` or
 
 Most of the planned systems in those files do not exist in `src/` yet;
 `src/sim/fleet-registry.js` (PBI 308) is the implemented pure fleet registry
-contract listed under sim below. Do not cite planned module paths as
-implemented. [README.md](README.md) indexes all documents.
+contract and `src/sim/service-zones.js` (PBI 313) is the implemented pure taxi
+service zones/anchors/routes contract, both listed under sim below. Do not cite
+planned module paths as implemented. [README.md](README.md) indexes all documents.
 
 ## Repository layout
 
@@ -120,7 +121,11 @@ reads the same overlay state.
   foundations not yet wired to the frame loop: `semantic-map` (`autonomy-map-v1`
   validation and 120 m grid builder), `lane-graph` (immutable directed graph,
   projection and bounded spatial index) and `route-planner` (deterministic A*
-  with versioned cache and cooperative tasks).
+  with versioned cache and cooperative tasks), plus `service-zones` (PBI 313:
+  deterministic grid-aligned taxi service zones with exclusions, lane anchors,
+  pairwise/circulation routes, caller-owned `createPlanner()` and explicit
+  closed no-access reports as frozen pure data; not yet wired into the frame
+  loop).
 - **world** — `city` (retail fabric, 4096² procedural atlas, plots), `streets`
   (kerbs, sidewalks, signals, vending, viaduct, 2048² street atlas), `arcology`
   (Senbon/Suiren towers, arcades, skybridges), `tidal` (cliffs, canal, cascades,

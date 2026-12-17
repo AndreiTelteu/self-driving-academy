@@ -392,3 +392,106 @@ planner LRU. If graph/cost versions or blocked/traffic signatures changed after
 creation, the task returns `{ done: true, rejected: true,
 reason: 'STALE_PLANNER_STATE', result: null }` instead of replanning. After
 `dispose()` (idempotent), `step` reports `DISPOSED`.
+
+## 8. Taxi service zones and routes (`service-zones-v1`)
+
+`src/sim/service-zones.js` (PBI 313) is the pure data contract over the semantic
+map/lane graph/route planner: deterministic grid-aligned taxi service zones,
+lane anchors, reachable pairwise routes, a closed circulation route and explicit
+closed no-access reports. It imports no Three.js/DOM/wall clock and is not yet
+wired into the live frame loop.
+
+### 8.1 Factory and options
+
+`createServiceZones(options?)` accepts a plain object with closed keys:
+
+| Option | Meaning |
+| --- | --- |
+| `map` | existing raw/validated `autonomy-map-v1` map data; mutually exclusive with `mapConfig`; existing `map.serviceZones` are treated as authored zone input when `zones` is omitted |
+| `mapConfig` | `createGridMap()` config without/with authored `serviceZones`; mutually exclusive with `map`; omitted map/mapConfig builds the default 120 m grid map |
+| `seed` | uint32 seed, default `0` |
+| `domainId` | non-empty domain identity (max 256 code units, no control characters), default `service-zones:<mapId>` |
+| `exclusions` | up to 256 `{ exclusionId, kind, rect?, polygon? }` regions; `kind` is `BUILDING`, `WATER` or `FORBIDDEN`; exactly one of `rect: { minX, maxX, minZ, maxZ }` or simple `polygon: [[x, z], ...]`; exclusion IDs must be unique |
+| `zones` | authored candidate zone records (same input schema as `autonomy-map-v1` service zones; max 64); supplying both authored map zones and `zones` is rejected |
+| `generation` | `{ targetCount?, zoneLengthM?, zoneWidthM?, kindMode? }`; defaults 24, 14 m, 3.2 m, `MIXED`; bounds: target 1..64, length 2..60 m, width 0.5..8 m, kindMode `MIXED`/`BOTH` |
+| `worldBounds` | optional `{ minX, maxX, minZ, maxZ }` override; otherwise `map.grid` bounds, otherwise `null` (unbounded authored maps) |
+
+Generated candidates are axis-aligned lane midpoints whose zone rectangle fits
+the lane length and world bounds, ranked deterministically from
+`deriveScenarioSeed(seed, domainId)`; TAXI-access and exclusion checks reject a
+candidate with a closed report and refill until `targetCount` candidates are
+accepted or candidates exhaust. Selected candidates are sorted by semantic
+candidate ID (`zone-candidate:<laneId>:mid`) before kinds are assigned: `MIXED`
+cycles `PICKUP`, `DROPOFF`, `BOTH` by sorted position (a single zone is
+`BOTH`); `BOTH` makes every zone `BOTH`. Generated zone IDs are
+`zone:<laneId>:mid:<kind>` (semantic location + kind, never an array index),
+with a `zone:<16-hex deterministicHash>` fallback above 256 code units. Each
+generated zone stores `access: ['TAXI']`, `laneIds: [anchorLaneId]`, the
+midpoint lane anchor and `minHeightM`/`maxHeightM` as `null` after
+canonicalization.
+
+### 8.2 Validation, routes and closed reports
+
+Authored zones are normalized through `validateMapData` and then checked for
+TAXI anchor-lane access, anchor-on-lane projection within `0.05 m`, world
+bounds, exclusion overlap and route reachability. Active zones are verified
+with the real route planner (origin = anchor lane, destination
+`{ zoneId }`, access `TAXI`, default `route-cost-v1`, empty blocks/traffic).
+The active set is the largest pairwise directly-`READY` subset over candidate
+strongly connected components (ties go to the lexicographically smallest zone
+ID); zones outside it are reported `NO_ROUTE` and removed. Duplicate authored zone IDs are
+reported `INVALID_ZONE` (`detail: 'DUPLICATE_ZONE_ID'`). Rejected candidates and
+zones appear in `closedZones()` sorted deterministically with shape
+`{ candidateId: string|null, zoneId: string|null, kind: string|null, reason, detail: string|null }`
+and are never present in the active map, zones, anchors, routes, circulation or
+pickup/dropoff lists.
+
+Closed reasons (`SERVICE_ZONE_REASONS`): `INVALID_ZONE`, `NO_TAXI_ACCESS`,
+`NO_ACCESSIBLE_LANE`, `ANCHOR_MISSING`, `ANCHOR_OFF_LANE`, `OUTSIDE_WORLD`,
+`BUILDING_OVERLAP`, `WATER_OVERLAP`, `FORBIDDEN_OVERLAP`, `NO_ROUTE`. For route
+rejection `detail` is the planner status (`UNREACHABLE`, `BLOCKED`,
+`BUDGET_EXHAUSTED`, ...); for exclusion overlap it is the exclusion ID; no-access
+details use closed labels (`ZONE_ACCESS`, `ANCHOR_LANE`, `LANE_IDS_MISSING`,
+`UNKNOWN_LANE`) and anchor details include `OFF_LANE`, `OUTSIDE_POLYGON`,
+`LANE_NOT_IN_ZONE`, `UNKNOWN_LANE`.
+
+### 8.3 Exposed data and helpers
+
+The returned object is frozen and exposes `schemaVersion`
+(`'service-zones-v1'`), `domainId`, `seed`, `mapId`, `graphVersion`,
+`costVersion` (`route-cost-v1`), frozen `map` (active zones embedded) and
+`graph`, plus:
+
+- `worldBounds()` → frozen bounds or `null`
+- `zones()` / `zone(zoneId)` → active canonical service zone records or `null`
+- `pickupZones()` / `dropoffZones()` → active pickup/dropoff-eligible zones
+- `anchors()` / `anchor(zoneId)` → frozen anchor records
+  `{ anchorId, zoneId, kind, laneId, point, longitudeM, fraction, segment, headingRad, laneLengthM, pickupEligible, dropoffEligible }`;
+  `anchorId` is `service-anchor:<zoneId>` (bounded fallback hash above 256 code units)
+- `routes()` / `routeBetween(fromZoneId, toZoneId)` → all ordered active pairs
+  (excluding self) or one record/null; frozen route records
+  `{ routeId, status: 'READY', fromZoneId, toZoneId, fromLaneId, toLaneId, path, laneCount, costSeconds, distanceM, graphVersion, costVersion, blockedSignature, trafficSignature }`
+  where `path` is the frozen lane sequence, `fromLaneId` is the origin anchor
+  lane and `toLaneId` is the planner-resolved destination serving lane
+  (identical to the anchor lane for single-lane generated zones); route IDs are
+  `service-route:<fromZoneId>-><toZoneId>` (bounded fallback hash)
+- `circulationRoutes()` / `circulationRoute(zoneId)` → closed cycle over active
+  zones in sorted `zoneId` order (empty for zero/one zone)
+- `closedZones()` → frozen closed reports
+- `createPlanner(options?)` → a fresh caller-owned `createRoutePlanner(graph, options)`
+  for live replanning with blocks/traffic/versions; it never mutates the pure
+  zone routes
+- `stats()` → frozen counts (`zoneCount`, `pickupZoneCount`, `dropoffZoneCount`,
+  `anchorCount`, `routeCount`, `circulationRouteCount`, `closedZoneCount`,
+  `closedByReason`, `exclusionCount`, `laneCount`, versions)
+- `snapshot()` → frozen plain JSON data `{ schemaVersion, domainId, seed, mapId,
+  graphVersion, costVersion, worldBounds, zones, anchors, routes, circulation:
+  { order, routeIds }, closedZones }`
+
+Standalone helpers: `pointInServiceZone(zone, x, z)` (boundary-inclusive XZ
+test over `zone.polygon`), `zoneAllowsPickup(zone)` (`TAXI` access and kind not
+`DROPOFF`) and `zoneAllowsDropoff(zone)` (`TAXI` access and kind not `PICKUP`).
+Constants: `SERVICE_ZONES_SCHEMA_VERSION`, `SERVICE_ZONE_KINDS`,
+`SERVICE_ZONE_KIND_MODES`, `SERVICE_ZONE_EXCLUSION_KINDS`,
+`SERVICE_ZONE_ACCESS_CLASS`, `SERVICE_ZONE_LIMITS`, `SERVICE_ZONE_DEFAULTS`,
+`SERVICE_ZONE_REASONS`.
