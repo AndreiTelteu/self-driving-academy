@@ -1,0 +1,11 @@
+{
+  "id": "291",
+  "criteriaSatisfied": true,
+  "result": "Pure telemetry foundation in src/sim/telemetry.js and src/sim/segments.js: bounded columnar 20 Hz tick recorder (every 6 ticks at 120 Hz, 114 B/sample, 4096 default samples, 8 segments/8 MiB dense budget, explicit drop policies/counters), frozen segment headers with identity/epoch/profile/learningEligible, OPEN/CLOSED/INCOMPLETE states, closed close reasons and bounded segment-ID dedup reporting, fail-closed artifact filter (COLLISION/TELEPORT/PAUSE/INCOMPLETE_SAMPLE) keeping only pre-artifact prefix with COMPLETE/PARTIAL/TRUNCATED grades, deterministic vehicle-class normalization with p90 channels, raw SI, class-independent intent fractions, CAPABILITY_LIMITED marking and reference projection, atomic snapshot/restore and dispose. 11 deterministic tests and updated docs/CODE_MAP.",
+  "limitations": "Pure foundation only; not wired into main.js/runtime. Opportunity registry/windows (PBI 292), base/fleet class capability catalog and live class resolution, segment compaction/storage (PBI 339/341), metrics/KPI (PBI 299) and live worker/learning loop remain planned. Class mechanical capabilities are explicit caller-supplied finite facts; missing/unknown refused, never guessed. Smoke not run because no UI/main.js/runtime changes.",
+  "checks": [
+    ["node", "tools/test.mjs", "telemetry"],
+    ["node", "tools/test.mjs"],
+    ["node", "tools/verify.mjs"]
+  ]
+}
