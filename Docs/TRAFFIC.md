@@ -1,0 +1,627 @@
+# Traffic and Live Road Actors — Target Design
+
+This document is the source of truth for traffic in the current SHUTO /
+EDENFALL Three.js base. It describes two things separately and never confuses
+them:
+
+1. the **implemented instanced traffic** in `src/world/traffic.js`, and
+2. the **desired live-traffic actor system** (taxis, civilians, player and
+   racers) with intersections, signals, right-of-way, stop/yield rules and
+   integration with the autonomy stack.
+
+Autonomy components, profiles, formulas and policies are defined in
+[AUTOPILOT.md](AUTOPILOT.md). Architecture rules are in
+[ARCHITECTURE.md](ARCHITECTURE.md).
+
+## Status Legend
+
+- `Status: Implemented in base` — verified in the current source tree.
+- `Status: Partial` — useful base machinery exists, but the target contract is
+  incomplete or deliberately narrower than the final state.
+- `Status: Planned` — target behavior; not implemented in the base. Paths
+  written as `proposed: ...` are design targets, not existing files.
+
+Normative words (`MUST`, `MUST NOT`, `SHOULD`) describe the target design. No
+planned rule may be reported to the player or tests as live behavior before it
+is implemented and passes the checks in §10.
+
+## 1. Implemented Base Traffic
+
+Status: Implemented in base
+
+### 1.1 Module and rendering contract
+
+`src/world/traffic.js` exports
+`createLife(scene) -> { traffic, rivals, update, root, clearGrid }`.
+
+- Traffic is a GPU-instanced fleet of Blender car designs loaded through the
+  fleet asset pipeline (`src/world/fleet.js`): 15 `InstancedMesh` batches, each
+  capacity 112, covering 5 designs × 3 LOD levels. Rival meshes are separate
+  single-car batches driven by the race domain.
+- `traffic` is the live array of instanced traffic cars, sorted by squared
+  distance to the camera/player for drawing. Traffic simulation and minimap
+  data run for every car even outside the view cone.
+- Drawing culls beyond 221 m and outside the forward view cone, with LOD
+  thresholds at 31 m and 83 m. `hold` cars are skipped while held at race start.
+- The module also owns contact shadows and lens flares; `clearGrid()` resets
+  grid/race-start hold state. `update(dt, clock, camera, wet, racing, state)`
+  advances simulation and visuals.
+- `src/main.js` builds `life` once in the world order
+  (city → arcology → tidal → biome → streets → train → props → population →
+  wyrm → traffic → race), exposes `life.traffic` through the `sim` API, passes
+  `life.traffic` to `driver.step` and `race.update`, and uses
+  `life.traffic` (or `life.traffic` + `race.ai` during a race) for road
+  surface reflections.
+
+### 1.2 Lane circuit and population
+
+Traffic runs on a closed circuit, not on the full 120 m street grid:
+
+- 11 lane offsets `j = -5..5` at `j * 120` m from the central axis, each in two
+  directions (`east = false/true`).
+- Geometry constants: `radius = 7.5`, `overrun = 24`,
+  `length = 1200 + 2*overrun = 1248`, `half = length + PI*radius`,
+  `circuit = 2*half`. Each lane has straight sections joined by semicircular
+  U-turn ends.
+- Population uses seeded RNG `rng(783916)`. Each lane gets
+  `n = 44 - abs(j)*3` cars, with deterministic first offsets and deterministic
+  special placements. Cars have model, paint, longitudinal station `s`, speed,
+  goal speed, width/length, collision radius, contact/yield timers, brake
+  light value, wheel phase and hold flag.
+- Spawn fitting: eastbound cars crossing the circuit join region are shifted to
+  a clear crossing window and their initial speed is limited to fit braking
+  room, using `6.5 m/s²` and the crossing geometry.
+
+### 1.3 Car-following and signals
+
+At each `update` step, for each car with lead car:
+
+- Lead spacing is center station distance minus half-lengths and `1.96` m.
+- Base target is `goal * (1 - 0.091 * wet)`. Near the U-turn end
+  (`s > length - 12`) target is capped at `5.8 m/s`.
+- Leader constraint:
+  `target = min(target, sqrt(max(0, lead.speed² + 6.7*spacing)), max(0, spacing*1.24))`.
+- Player projection: a player car within `|dx| < 42` and `|dz| < 42` is projected
+  onto the traffic car's axes using its oriented body and velocity. If it lies
+  ahead within the lateral clearance
+  `c.width*0.5 + 0.99*|cos(yawΔ)| + 2.2*|sin(yawΔ)| + 0.13`, the gap
+  `max(0, ahead - c.length*0.5 - 2.27*|cos| - |sin| - 2.1)` limits target to
+  `min(sqrt(pace² + 7.8*gap), pace + 1.3*gap)`.
+- Traffic signal per lane/direction:
+  `phase = (time + (east ? 12 : 0)) % 24`.
+  Stop line ahead:
+  `stopLine = 120 - 18.2 - (s + 120 - overrun) % 120`.
+  Red rule: `phase >= 10 || (phase > 8.32 && stopLine / max(currentSpeed, 0.5) > (10 - phase))`.
+  A stop applies when `red && s < length && stopLine >= -0.001` and the car is
+  slow (`speed < 0.9`) or can stop (`stopLine + 0.51 > speed² / 13.8`), with
+  target `min(sqrt(7 * max(0, stopLine)), max(0, stopLine * 2.5))`.
+- `contact` and `yield` timers force target `0`; braking rate is `6.45 m/s²`
+  (`17 m/s²` while in contact) and acceleration is `3.06 m/s²`. Each step
+  advances by `dist = max(0, min(spacing + 0.08, stop ? stopLine : 100, dt*speed))`
+  and clamps speed when the step would exceed available distance.
+- Brake lights ramp up at `+9/s` when `speed < 0.42` or target is below current
+  speed by more than `0.42`, and ramp down at `-6/s`.
+
+### 1.4 Player, race and HUD coupling
+
+- Player contacts with traffic are resolved in `src/sim/driver.js`:
+  traffic list entries with `active !== false` are tested inside a `±32 m`
+  axis box, and collision response sets the traffic car's `contact = 1.8`.
+- During a race, `race.update` also receives `life.traffic`; race rivals predict
+  closing paths and may trigger traffic `yield` behavior. Race rivals themselves
+  are owned by `src/sim/race.js`, not by `life.traffic`.
+- The HUD minimap draws `ui.vehicles` (`life.traffic`) as small dots within
+  `|dx| < 173` and `|dz| < 173`; race rivals are drawn separately.
+- `?test` exposes `window.sim` with `sim.data().traffic`, `sim.ui.vehicles`,
+  and other read-only debug data. This is the only sanctioned global bridge.
+
+### 1.5 What the base does NOT do
+
+Status: Partial
+
+- The instanced cars are background lane agents, not canonical traffic actors:
+  they have no incarnation identity, lane-graph projection, route planner,
+  behavior FSM, priority rules, stop-line proof, explanation, or per-actor
+  decision cadence.
+- Their signal logic is a single hard-coded 24 s circuit phase formula, not a
+  map-authored signal program; it is not published through a road-context
+  snapshot and cannot be inspected per movement.
+- The 120 m street grid intersections are physical collision/geometry features,
+  not semantic oriented intersections with movements and right-of-way rules.
+- Race rivals use race-director-specific lane choice/cornering/junction
+  avoidance in `src/sim/race.js`; they are not autonomy actors and do not share
+  the live-traffic adapter.
+- There is no taxi service, pickup/dropoff, civil fleet or MANUAL/LEARNING mode.
+- The base instanced traffic MUST keep working while the actor system is built;
+  it can become a render/physical presentation layer consuming canonical actor
+  snapshots, but there must never be two independent simulations of the same
+  vehicle.
+
+## 2. Desired Actor Model
+
+Status: Planned
+
+### 2.1 Actor categories and single ownership
+
+The target road population consists of canonical actors:
+
+| Actor kind | Owner | Access | Notes |
+|---|---|---|---|
+| Player | base `driver.js` + authority seat | follows lane/route context | At most one `PLAYER` seat; `AUTO` uses autonomy stack |
+| Taxi | taxi/fleet domain + civil traffic adapter | `TAXI` | Same city style/authority contract as civil; service zones |
+| Civil | civil traffic adapter | `CIVIL` | Background/live traffic with full rules |
+| Racer | race domain | race route | May later consume context/priority facts, but remains race-owned |
+| External observation | another domain (taxi, player, civilian) | declared | Enters autonomy context as read-only observation; never duplicated as owned actor |
+
+Every live vehicle has exactly one owner. An actor MUST NOT appear both as an
+owned vehicle and as an external observation in the same context frame.
+External entries share the canonical observation shape
+`{ id, driverKind, pos, heading, speed, radius }` so a taxi ahead is a semantic
+leader and a yield candidate; ownership stays with the calling domain.
+
+### 2.2 Identity and record
+
+- Identity is `(vehicleId, incarnation)`. `vehicleId` is stable and lexical;
+  `incarnation` is monotonically generation-scoped per world epoch. Removing or
+  replacing a vehicle MUST NOT reuse an old incarnation; stale references fail
+  closed.
+- `driverKind`: `'TAXI' | 'CIVIL'` (player/racer have explicit category).
+- Access class: `'TAXI' | 'CIVIL'`; route edges, lateral neighbors and service
+  zones are access-filtered at both ends.
+- Authority: `'AUTO' | 'MANUAL' | 'LEARNING'`; only `AUTO` actors receive
+  autonomy decisions. Authority change freezes exact route progress and clears
+  the current decision.
+- Dynamics: position in metres, map heading (`+X` zero, positive to `+Z`), speed
+  m/s, radius, mechanical class (sedan/compact) and lane projection from the
+  real lane graph.
+- Plan state: route path, destination, cost/cost version/graph version,
+  applied profile version, committed lane-change latch and cooldown.
+- Profile: exactly one published city style profile per actor snapshot; no
+  fixed per-player, per-class or hidden personality. `resume` rereads the active
+  city style version; `refreshStyle` is the only explicit propagation path.
+
+### 2.3 Lifecycle boundaries
+
+- Spawn creates an identity and a route origin through the planner; it never
+  places an actor off-path to satisfy a spawn request.
+- Entering `MANUAL`/`LEARNING` suspends planner/autonomy execution without
+  duplicating the route or creating a second actor/seat.
+- `reconcile` projects a driven pose onto the real lane graph at an accepted
+  tick. If the actor stays on its route, progress is projected without backward
+  motion. If it leaves the route, the planner computes a continuation to the
+  same destination. Off-graph poses require the explicit recovery path; an exit
+  out of graph returns the actor to its last reconciled on-graph pose and reports
+  `EXIT_ACCEPTED` with a reason. This may reposition the car onto the lane and
+  is not a teleport-free handoff.
+- `forgetVehicle` removes live state but retains the incarnation tombstone;
+  world epoch advance must be strictly increasing and resets histories.
+- Base instanced render cars can become a presentation layer for canonical
+  actor snapshots, preserving the fixed 15×112 pool and LOD rules. Rendering
+  never owns simulation state.
+
+## 3. Live Traffic Rules Adapter
+
+Status: Planned
+
+The live rules adapter (`proposed: src/sim/autonomy/live-rules.js`) connects
+the autonomy contracts to live actors. There is exactly one signal controller
+per map/intersection system and one authoritative rules pass per tick.
+
+### 3.1 Signals and published context
+
+- `step(tick)` advances the signal controller once per authoritative tick.
+  Each actor reads only its own movement via
+  `getMovementSignal(intersectionId, movementId)`; no actor reads another
+  movement's lamp or infers GREEN.
+- Signals are published in the context frame with
+  `completeness.signals = true` only when the full signal snapshot for the tick
+  is present.
+- The signal policy receives the authoritative own-movement observation, the
+  authored stop line, and an opportunity key derived from `phaseStartedTick`.
+- The common default city style profile uses `red_stop_probability = 1` (always
+  stop on red). A lower profile value may deliberately emit
+  `CROSS_RED_BY_PROFILE`; that is a recorded policy outcome, not a bug.
+- Long authored cycles (33–59 phases per intersection) can create multi-minute
+  queues. The adapter MUST NOT invent green extensions, shorten phases or force
+  a release while the signal is red.
+
+### 3.2 Stop rules producer
+
+- The stop-rules producer is the single source of stop opportunity state. It
+  exposes `getOpportunity(vehicleId)` returning the window
+  `{ startedTick, stationaryDurationS, distanceToStopLineM, full, crossed }`.
+  The stop policy MUST consume this and MUST NOT run a second dwell proof.
+- `FULL_STOP` is emitted only after the dwell proof; `ROLL_THROUGH` is emitted
+  for a profile that chooses not to wait; `STOP_LINE_CROSSED` is emitted once
+  on the real crossing segment.
+- A release latch per opportunity prevents micro-movement jitter from
+  restarting full-stop proof or re-emitting events.
+
+### 3.3 Priority sidecar from the real map
+
+Priority rules MUST be authored/built explicitly from the real map:
+
+- Every geometrically incompatible movement pair has exactly one rule; never
+  infer priority from street names, render order, lane array order, texture
+  orientation or a universal right-hand rule.
+- Signalized intersections use explicit `EQUAL` rules for conflicting pairs
+  because the signal controller decides right-of-way.
+- Non-signalized STOP intersections use the authored approach order: `+X`/`-X`
+  axis before the crossing axis, then straight-before-turn where authored, then
+  lexical movement ID. The order MUST be stored in the sidecar, not recomputed
+  from scene-graph order.
+- Any missing/duplicate/contradictory rule fails validation of the map/sidecar
+  before live traffic starts.
+
+### 3.4 Yield and queue behavior
+
+- Yield evaluation receives complete local observations/datums for all
+  same-conflict actors, an explicit stationary-subject launch prediction and
+  constant-speed approaching predictions. A local-only query cannot authorize
+  `ACCEPT`; incomplete coverage yields `UNKNOWN`.
+- An all-way queue preserves real arrival order (`startedTick`). A vehicle
+  behind the subject cannot starve the first arrival.
+- An explicit `8 s` queue breaker may release a waiting actor only when no
+  conflicting actor near entry is moving. It must not override a signal hold and
+  must not invent conflicts.
+
+### 3.5 Lane change and blocked recovery
+
+- A validated lane change is executed through the real route planner: the
+  target lane becomes the new origin while the destination is preserved;
+  longitudinal progress is projected without moving backward. The latch and
+  cooldown are caller-held, and re-validation must pass all lane-change gates.
+- Blocked recovery is consulted only for an actor stopped without a leader and
+  without an intersection approach; ordinary red/priority waiting is not a
+  blocked episode.
+- A `REQUEST_REROUTE` decision is forwarded in the `BLOCKED` command and
+  executed by civil traffic through the real planner from the current lane.
+  The rules adapter never performs a second physical placement.
+
+### 3.6 Player observation and violations
+
+The player is observed only through real facts:
+
+- lane projection on the directed lane graph;
+- own-movement signal line/state;
+- stop-line geometry and stop-rule events, including `STOP_LINE_CROSSED`.
+
+If the player crosses a red signal, emit one `LiveTrafficViolationEvent` with
+`tick`, intersection/movement IDs, signal phase, stop-line ID, speed and
+before/after distances. There is no event without a prior observed red signal
+and stop line, and no event for crossing on green. Violations are diagnostic
+events, not silently rewound physics.
+
+### 3.7 Timing, cost and deadlock handling
+
+- Legacy rules cadence: signals/stop observations/violations every 60 Hz tick,
+  decisions at 10 Hz per actor. Under the current 120 Hz base, the adapter MUST
+  declare one tick domain: either keep a dedicated 60 Hz rules sub-tick (every
+  two 120 Hz ticks) for signal/stop legacy contracts or convert all thresholds
+  consistently to 120 Hz. Mixing domains is forbidden.
+- Cost reporting is separate from behavior: `report().cost` holds a bounded
+  sample window of 600 samples. Legacy benchmark targets were p95 rules cost
+  `0.89 ms/tick` for 40 actors and `1.28 ms/tick` for 56 actors, with
+  `deadlockStalls: 0` across legacy 5/10-minute runs. These are performance
+  targets, not correctness substitutes.
+- A `STOP`, `YIELD` or `BLOCKED` hold with no leader that lasts stationary for
+  `45 s` is treated as a blocked network condition: apply the explicit release
+  path and increment `blocked.stalledRecoveries`. A signal hold is not released
+  by this breaker.
+- The host owns physical stop/recovery placement and takeover/resume. The
+  adapter only returns decisions/facts and never mutates transforms.
+
+## 4. Civil and Taxi Traffic Adapter
+
+Status: Planned
+
+`proposed: src/sim/autonomy/civil-traffic.js` provides the pure CPU fleet
+adapter. It has no DOM, browser, physics-engine, wall-clock, timer or render
+dependency.
+
+Factory:
+
+```js
+createCivilTraffic({
+  registry, map, graph, planner,
+  style,            // OR styleSource: { activeStyle: () => profile }
+  seed, spawnLanes, spawnOffsetsM,
+  driverKinds, spawnLanesByKind, spawnOffsetsMByKind,
+  contextRefresh,   // 'EVERY_TICK' (default) | 'DECISION_PERIOD'
+})
+```
+
+API:
+
+- `list()` returns snapshots ordered by `vehicleId`; `get(id)` returns one
+  snapshot or null.
+- `addVehicle(id, { avoid, clearanceM })` adds an actor. Optional `avoid` is a
+  list of `{ x, z, radiusM }` (player, existing cars, decor). The origin is a
+  real `CIVIL`/`TAXI` lane found through the planner, keeping the requested
+  clearance from avoided geometry. If no lane is free, choose deterministically
+  the origin with maximum clearance; never invent an off-path position.
+- `step({ tick, dtSeconds, vehicles })` advances one physical step. Rules:
+  `dtSeconds <= 1/60 s` (at 120 Hz, a 120 Hz implementation may take
+  `dtSeconds <= 1/120` only if it explicitly declares the adapted tick contract),
+  at most one call per tick on consecutive ticks, and at most one new lane per
+  tick.
+- `vehicles` optionally carries observations for taxis/civilians not owned by
+  this adapter: `{ id, driverKind, pos, heading, speed, radius }`. They enter
+  the same context, so a taxi ahead is a semantic leader. An actor MUST NOT
+  appear in both owned list and external observations.
+- `setAuthority(id, 'MANUAL' | 'LEARNING', tick)` suspends autonomy for that
+  actor without duplicating route or actor state; `step` skips non-`AUTO`
+  actors. Authority changes must name the last simulated tick.
+- `reconcile(id, { positionM, headingRad, speedMps }, tick)` projects a
+  driven pose onto the real lane graph. On-route pose projects progress; off
+  route invokes the planner continuation to the same destination. An off-graph
+  exit returns the actor to the last reconciled on-graph pose and reports
+  `EXIT_ACCEPTED` with reason.
+- `resume(id, tick)` returns the actor to `AUTO`, preserves its route and
+  destination, and rereads/recompiles the currently active city style profile
+  while keeping the published route unchanged.
+- `refreshStyle()` is the only explicit style propagation; `report()` and
+  `getStats()` expose counts/costs/blocked/authority state; `dispose()` is
+  idempotent and clears actors, controller, context, planner and stats. Injected
+  `registry` remains caller-owned.
+- The adapter owns civil states/controller/context/planner when not injected.
+  It must not expose physics bodies, meshes, materials, listeners, timers,
+  camera or renderer references.
+
+External handoff invariants:
+
+- Takeover calls `setAuthority` and freezes exact route progress; it creates no
+  second route, actor or authority seat.
+- Reconcile and resume are the only handoff paths preserving `vehicleId`, class
+  and destination. Re-projection requires a real lane; an off-graph exit is
+  explicitly reported, not hidden.
+- `setAuthority`/`resume` accepted only on the last simulated tick and on
+  consecutive ticks; stale/future/foreign ticks fail closed.
+
+### 4.1 Mixed taxi/civil fleets
+
+- Default `driverKinds` is civil-only. Passing `driverKinds: ['TAXI', 'CIVILIAN']`
+  (or the base-equivalent declared kinds) enables both, with optional
+  `spawnLanesByKind` / `spawnOffsetsMByKind`.
+- Taxis use the same contract, mechanical classes and per-step loop as
+  civilians, with routes filtered by `TAXI` access. Snapshots publish the real
+  `driverKind`, route access, mechanical class and authority; never mask a taxi
+  as a civilian for rendering or HUD.
+- The live fleet uses `contextRefresh: 'DECISION_PERIOD'` (legacy 10 Hz
+  decisions, every 12 fixed 120 Hz ticks if the base decision cadence is
+  adopted) while the physical controller runs every tick. Physical leader gap
+  is recomputed every tick. `EVERY_TICK` is the default for simpler/test
+  configurations.
+
+### 4.2 Deterministic spawning and routing
+
+- Civil origins come from the registry filtered by
+  `driverKind === 'CIVILIAN'` in stable ID order. Explicit `spawnLanes` are
+  optional unique `CIVIL` origins; if routing fails, fall back to deterministic
+  search and report the failure rather than force a route.
+- Seeds: scene seed `deriveScenarioSeed(config.seed, config.scenarioId)`;
+  vehicle seed `deriveVehicleSeed(sceneSeed, vehicleId)`. Origin lane choice is
+  deterministic over `CIVIL` lanes with no two vehicles sharing one origin;
+  destination choice is deterministic.
+- `spawnOffsetsM` are aligned and clamped to the route length.
+- `planner.findRoute({ origin, destination, access: 'CIVIL' })` is the ONLY
+  route source. Accept only `READY` with a non-null path of at most 256 lanes.
+  The adapter must not implement a local router, lateral planner or invented
+  reverse. Route plan, `costSeconds`, `costVersion` and `graphVersion` appear in
+  the snapshot.
+- Reaching the end of a route starts from the declared connection of the last
+  lane through the planner. Failure is reported as `blocked`.
+
+### 4.3 Style contract
+
+- Exactly one of `style` (a published profile object) or
+  `styleSource: { activeStyle: () => profile }` is supplied.
+- The profile MUST have a `profileId` in the fleet config; a foreign profile is
+  rejected. All consumed keys must exist in the real profile registry: 4 cruise
+  keys, 4 longitudinal keys, 4 following keys, and the signal, stop, yield and
+  lane-change policy keys from [AUTOPILOT.md](AUTOPILOT.md).
+- Each snapshot retains the applied profile version. `resume` rereads the
+  active city style version and recompiles the unchanged route with
+  `appliedProfileVersion` updated. There is no hidden fixed style, per-player
+  style or per-class personality.
+
+### 4.4 Per-tick physical step
+
+- Each tick builds context from all owned civils/taxis plus external
+  observations sorted by ID. Each actor receives a compact projection: current
+  lane ID, speed limit, road category, distance to lane end, curve/approach
+  facts and same-lane leader.
+- Following reduces the cruise target through the following policy. The
+  longitudinal controller produces acceleration; the cinematic plant integrates
+  it along the directed lane path and preserves a minimum physical gap by
+  limiting advance to `leader.gapM - minimumGapM`.
+- Snapshots report leader `{ id, type: 'TAXI' | 'CIVILIAN', gapM, speedMps }`.
+- A lane change waits at the end of the current lane if the next lane already
+  has a vehicle inside its first 6 m. It must not overlap or force a gap.
+- The plant advances at most one lane per tick and only on consecutive accepted
+  ticks. It keeps no decision history, queue or time loop beyond the current
+  actor latch required by the contracts.
+- Bounds: at most 40 owned actors per adapter; context frames at most 110
+  vehicles (for example 40 civils + up to 30 external taxis in the v1 mix).
+
+### 4.5 Limitations and non-goals
+
+- No physics bodies or render binding inside the module; presentation consumes
+  snapshots.
+- No late signal, priority, STOP, yield or actuator logic embedded inside the
+  civil module. Those are independent contracts consumed through the rules
+  chain in §3.
+- The adapter is not a dispatcher, race director, ETA/KPI engine or
+  revenue/fare system.
+- `report()` may include per-step cost and counters; behavior correctness is
+  tested on deterministic fixtures, not inferred from frame rate.
+
+## 5. Integration with the Base and Autonomy Stack
+
+Status: Partial
+
+Base integration points exist; the full actor/rules adapter is Planned.
+
+### 5.1 Proposed module layout
+
+All target modules are design targets, not existing files:
+
+- `proposed: src/sim/autonomy/live-rules.js` — single signal controller, stop
+  producer, priority/yield/lane-change/blocked routing, player observation and
+  violation events.
+- `proposed: src/sim/autonomy/civil-traffic.js` — civil/taxi fleet adapter,
+  deterministic spawn/routing/style and cinematic lane plant.
+- `proposed: src/sim/autonomy/traffic-registry.js` — canonical owned/external
+  observation registry, identity/tombstones, world epoch reset.
+- `proposed: src/world/traffic-presentation.js` — optional conversion of actor
+  snapshots into the existing 15×112 instanced pools and LOD/flare pipeline in
+  `src/world/traffic.js`.
+
+Cross-domain handles (for example the single rules adapter or actor registry if
+needed by `src/main.js`, `src/ui/hud.js` and `src/sim/race.js`) may live only in
+`src/core/runtime.js`; prefer passing returned values as arguments. No module
+may install `window.*`.
+
+### 5.2 Composition and frame loop
+
+In `src/main.js`, construction order stays as documented in
+[ARCHITECTURE.md](ARCHITECTURE.md); traffic/race remain after streets/props/etc.
+The target fixed-step order per 120 Hz tick is:
+
+1. Input/authority state for the tick (mode changes validated before physics).
+2. Live rules/scheduler tick: signals, stop observations, decisions due this
+   tick (every 12 ticks for 10 Hz actors), route queue slices.
+3. Player `driver.step(step, controlsOrAutoInputs, wet, allOpponents)`.
+4. Civil/taxi `step` (or their declared 60 Hz sub-tick) and `race.update`.
+5. State snapshot/canonical context for the next tick.
+
+`sync()` remains render-only: interpolate player/camera/layers, update
+presentation pools/particles from canonical snapshots, then reflection, lighting,
+optics and HUD. Rendering MUST NOT advance rules or change population. Camera
+selection or photo mode never despawns/creates traffic actors.
+
+### 5.3 Migration from current `traffic.js`
+
+- Stage 1 (base, implemented): keep the instanced lane circuit and race rivals;
+  build pure autonomy/policy modules and tests without wiring them to gameplay.
+- Stage 2 (planned): introduce canonical actor registry and rules adapter for a
+  bounded live fleet (civil/taxi) on authored lane graph data; keep current
+  instanced visuals via snapshot presentation. Verify no double simulation.
+- Stage 3 (planned): player `AUTO` seat, taxi service/mission actors and race
+  rival context read optional priority/signal facts. Race AI remains
+  race-owned even when it consumes shared facts.
+- At every stage, `npm run verify`, `npm run docs:map` (when modules change),
+  and `npm run test:smoke` must pass; the `?test` overlay must boot without
+  shader/console errors.
+
+## 6. Debug, Inspection and HUD Expectations
+
+Status: Partial
+
+Base already exposes read-only inspection:
+
+- HUD minimap (`src/ui/hud.js`) draws nearby `ui.vehicles` and race rivals.
+- Atlas (`Tab`, `src/ui/atlas.js`) provides the north-up district/travel guide.
+- Photo mode (`I`) and `?test` `window.sim` expose state/read-only data
+  (`sim.data()`, `sim.ui`, `sim.layers`, `sim.scene`, etc.).
+- No other debug globals are allowed.
+
+Target expectations (Planned):
+
+- A debug view MUST be able to select an actor by `(vehicleId, incarnation)` and
+  display: authority, driverKind/access, profile version, route status/path,
+  current lane/progress, leader ID/gap, behavior state/reason, signal
+  movement/phase, stop opportunity/dwell, yield decision and blocked recovery
+  state.
+- The decision explanation view reads the immutable
+  `055-decision-explanation-v1` object; it MUST NOT recompute behavior in the
+  UI. If no decision exists (`NO_DECISION`) or authority is
+  `MANUAL`/`LEARNING`, show that explicitly.
+- A rules inspection overlay may show per-tick signal snapshots, active stop
+  opportunities, yield holds, queue order and violation events. All views are
+  read-only and must not change seeds, population, decisions or route cache.
+- Stats surfaces (`report()`, scheduler stats, context cache stats, spatial
+  index stats, cost sample window) are inspectable but bounded.
+- Violation events and `blocked.stalledRecoveries` MUST be visible in test
+  diagnostics with tick and actor identity; no silent resets.
+
+## 7. Verification and Acceptance
+
+Status: Planned
+
+These are target checks; existing base checks remain `npm run verify`,
+`npm run docs:map`, `npm run test:smoke`.
+
+### 7.1 Automated checks
+
+- Pure CPU fixtures run browser-free over the real controllers, planner,
+  context, stop/signal/yield/lane-change/rules/actor modules. No test may rely
+  on wall-clock timing, frame rate, DOM or Three.js.
+- Signal/stop/yield/priority contracts carry boundary tests for inclusive
+  thresholds, repeated same-tick idempotence, stale/future rejection, epoch
+  reset, incarnation/reuse rejection and teleport/discontinuity fail-closed.
+- Civil/taxi adapter tests cover: deterministic seed/origin/destination order,
+  planner-only routing, route READY/nullability, standalone vs injected
+  ownership, external observation leader recognition, taxi/civil mixed snapshot
+  fields, context refresh cadence, style refresh/resume versioning, off-route
+  reconcile and off-graph `EXIT_ACCEPTED`.
+- Live rules tests cover the base fixed-step integration, separate cost
+  reporting, 45 s blocked-network release accounting, 8 s queue breaker
+  boundaries, no signal-hold release by breaker, lane-change origin/destination
+  update, player red-crossing event with prior observation, and no event on
+  green.
+- Legacy performance/fixture targets (adapted to the declared tick domain):
+  40-actor p95 rules cost ≤ `0.89 ms/tick`, 56-actor stress p95 ≤
+  `1.28 ms/tick`, `deadlockStalls = 0` over 5- and 10-minute simulated runs.
+- Base regression: with no autonomy/live-rules wiring, `src/world/traffic.js`
+  still boots, simulates outside the view cone, populates the minimap and passes
+  `npm run verify` and `npm run test:smoke`.
+
+### 7.2 Definition of done for code changes
+
+1. No planned feature is reported as live before its test passes against the
+   real base integration. Status markers in `Docs/AUTOPILOT.md` and this file
+   are updated truthfully.
+2. `npm run verify` is clean; `npm run docs:map` is regenerated if imports,
+   exports or module headers changed.
+3. `npm run test:smoke` passes headless with no shader/console errors and the
+   HUD/minimap/race/photo flows still work.
+4. No new global, no second Three.js copy, no renderer/timer/DOM dependency in
+   pure modules, and no duplicate simulation of one vehicle.
+
+## 8. Base Adaptation Rules and Open Decisions
+
+Status: Planned
+
+The current base is 120 Hz with a procedural 120 m street grid, not an authored
+semantic map. Implementers MUST make these adaptations explicit rather than
+silently copying legacy numbers:
+
+- **Tick domain:** legacy contracts assume 60 Hz physics/control, 60 Hz
+  signal/stop timing, and 10 Hz decisions. In the base, keep legacy tick counts
+  in a declared 60 Hz sub-domain (for example update rules every two 120 Hz
+  ticks) OR convert all durations/thresholds consistently to 120 Hz (decisions
+  every 12 ticks, 2 s = 240 ticks, 5 s = 600 ticks, `ceil(seconds*120)`).
+  Never mix 60 Hz and 120 Hz tick counts in one rule. Whichever is chosen must
+  be documented here and covered by boundary tests.
+- **Authored map data:** speed limits/road categories, lane graph, service
+  zones, stop lines, movement geometry, signal programs and priority sidecar
+  must be supplied as validated data for the procedural grid (or an explicit
+  map format adopted by the project). Until then, autonomy/actor modules run
+  only on test fixtures, not on guessed geometry from `streets.js` textures or
+  mesh positions. Base axes (`−Z` forward, `+X` right, right-positive yaw) and
+  map axes (`+X` zero heading, positive to `+Z`) require boundary conversion.
+- **Scene scope:** base has two player cars (Akari R index 0, Kai GT index 1),
+  4 race routes and 3 race rivals. Target autonomy/traffic contracts must not
+  assume additional player cars, and race rivals remain race-owned. Taxi
+  mission fleets are a planned adapter over the actor model, not a second
+  traffic system.
+- **Profile keys:** only the core keys listed in [AUTOPILOT.md](AUTOPILOT.md)
+  are target scope. Later catalog extension keys (for example
+  `speed_delta_arterial`, `braking_jerk`, `throttle_release_delay`) are
+  non-core until explicitly promoted with a real consumer and registry entry;
+  they MUST NOT be silently accepted or reported as implemented influences.
+- **Learning:** base has no trainer/worker/profile-learning pipeline. The
+  authority contract preserves `LEARNING` segmentation/eligibility facts so a
+  future host can attach learning, but no learning job is implemented or
+  implied here.

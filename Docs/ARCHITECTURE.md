@@ -22,6 +22,28 @@ index.html                     DOM shell: #gl, #gpu, #hud, touch, #pause, #studi
 imports `{ THREE }` from it, so swapping to an ESM Three build later is a
 one-file change.
 
+## Current base vs target design
+
+This file documents the **implemented base** only. The target systems built on
+top of it are specified separately as source-of-truth design docs, with every
+capability marked `Status: Implemented in base`, `Status: Partial` or
+`Status: Planned` and proposed paths prefixed `proposed:`:
+
+- [PRODUCT.md](PRODUCT.md) and [ROADMAP.md](ROADMAP.md) — vision, scope, status,
+  phases and acceptance gates.
+- [AUTOPILOT.md](AUTOPILOT.md) and [TRAFFIC.md](TRAFFIC.md) — target autonomy
+  stack and fleet/civil traffic rules.
+- [LEARNING.md](LEARNING.md), [PARAMETERS.md](PARAMETERS.md),
+  [PROFILES.md](PROFILES.md) and [TELEMETRY.md](TELEMETRY.md) — learning from
+  player driving, parameter catalog, profile propagation and telemetry.
+- [TAXI.md](TAXI.md), [FLEET.md](FLEET.md) and [ECONOMY.md](ECONOMY.md) — taxi
+  delivery lifecycle, fleet actors/health, revenue/KPIs and company profit.
+- [MISSIONS.md](MISSIONS.md) and [PERSISTENCE.md](PERSISTENCE.md) — campaign,
+  daily/challenges/XP, free play and durable saves/transfer.
+
+None of the planned systems in those files exist in `src/` yet; do not cite
+them as implemented module paths. [README.md](README.md) indexes all documents.
+
 ## Repository layout
 
 ```
@@ -37,7 +59,7 @@ src/world/                 city, streets, arcology, tidal, biome, population,
 src/fx/                    AudioWorklet synthesis, rain/spray/skid effects
 src/ui/                    canvas HUD, north-up atlas, photo studio, styles
 tools/                     static server, manifest, code map, verify, smoke
-Docs/                      current technical docs + legacy docs (see Docs/README.md)
+Docs/                      base architecture + target design docs (see Docs/README.md)
 artifacts/                 ignored smoke-test output (smoke.png)
 ```
 

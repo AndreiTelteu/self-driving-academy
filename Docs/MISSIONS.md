@@ -1,0 +1,929 @@
+# MISSIONS.md — Campaign, daily play, progression and challenges
+
+Status: source of truth for the target mission and progression design. The
+current base implements only four sprint race routes and best-lap storage
+(`src/sim/race.js`); it has no mission tracker, tutorial, daily set, XP ledger,
+challenge director, destructible decor or mission panels. Everything in this
+document is **Planned** unless explicitly identified as a base feature.
+Proposed modules are marked `proposed: src/...`.
+
+Authoritative ticks are 120 Hz. All tick windows and cooldowns below are
+expressed at 120 Hz; real-time values are marked seconds/milliseconds.
+Numeric values labelled *calibration proposal* are not measured truths.
+
+Related: [PRODUCT.md](PRODUCT.md), [ROADMAP.md](ROADMAP.md),
+[PERSISTENCE.md](PERSISTENCE.md), [ARCHITECTURE.md](ARCHITECTURE.md).
+
+## 1. Ownership and principles
+
+| Concern | Proposed owner | Rule |
+| --- | --- | --- |
+| Validated facts | `proposed: src/sim/events.js` | Events carry stable ID, authoritative tick, session/world/learning identity and entity IDs. Only validated simulation facts feed missions. |
+| Mission definitions/tracker/rewards | `proposed: src/sim/missions.js` | Stable definition IDs/versions, instances, objective progress, failure reasons, idempotency registries. |
+| Daily missions | `proposed: src/sim/daily.js` | Calendar, deterministic set generation, live daily progress, family/day reward identity. |
+| XP and levels | `proposed: src/sim/progress.js` | Separate `PlayerProgress` ledger; never embedded in `DrivingProfile`. |
+| Challenges | `proposed: src/sim/challenges.js` | Catalog, pure evaluators, director/offers/lifecycle, personal records, reactions. |
+| Free play/Chaos | `proposed: src/core/sessions.js` | Session kinds, profile copy, accounting isolation, recovery/reset coordination. |
+| Destructible world | `proposed: src/world/destructible.js` | Decor state, play zones, impacts, structural exclusions, feedback/replay descriptors. |
+| UI | `proposed: src/ui/mission-panel.js`, `daily-panel.js`, `progress-panel.js`, `challenge-panel.js`, etc. | Read-only projections; hosts perform actions through intent ports. |
+
+Cross-cutting rules:
+
+- Mission evaluators have no wall clock, DOM, renderer, profile store,
+  learning job or `Math.random` dependency. They consume authoritative ticks,
+  validated events and real evaluator outputs.
+- HUD text, rendered frames, camera visibility and caller-supplied scores are
+  never inputs.
+- Mission outcome, style fidelity and service consequences remain separate
+  results. No evaluator compresses them into one “good driver” score.
+- Failure, refusal, incident, low revenue/rating, missed day, style reset and
+  world reset never remove XP, lower level or erase learned profiles/rewards.
+- Mission starts and replays are host decisions. Panels display replay policy
+  and attempt state but never start, settle or reset by themselves.
+- Only the player seat or a vehicle in an active `MANUAL`/`LEARNING` segment
+  contributes to the player's campaign service objectives. AI taxi rides do
+  not complete the player's campaign.
+- Resets may close activities once with `SCENARIO_RESET`, but resets never
+  grant a mission completion or reward.
+
+## 2. Campaign and tutorial
+
+### 2.1 Campaign stages
+
+The campaign has exactly 8 stable mission IDs. Definition flags include
+`missionId`, `version`, title, objectives, rewards, replay policy, evaluation
+window in ticks, incident budget and prerequisites. `campaign-1-first-taxi`
+starts available; each later stage unlocks after the previous real completion
+settles. A failed mission is not auto-retried; the host may replay it when
+allowed.
+
+| Stage | Mission ID | Required real progress condition |
+| --- | --- | --- |
+| 1 | `campaign-1-first-taxi` | Select any taxi, switch to `MANUAL`, complete a real ride (`DROPOFF`). |
+| 2 | `campaign-2-first-demonstration` | Close a `LEARNING` segment with at least one data-supported justified parameter delta and observe its publication/activation in the fleet. `NO_CHANGE` or `REJECTED` does not satisfy. |
+| 3 | `campaign-3-following-distance` | Demonstrate two distinct following styles in authored comparable contexts and identify a measured difference between their profiles (`SEPARATED`). |
+| 4 | `campaign-4-stops-and-signals` | Meet relevant STOP/signal opportunities: two full stops of at least 1.5 s each, zero attributable violations, plus inspect the learned behavior. |
+| 5 | `campaign-5-passenger` | Complete a ride with a passenger and pass the explicit comfort objective (separate from style fidelity). |
+| 6 | `campaign-6-city-copies-you` | Run a full-fleet scenario and inspect the effects of the player's published style; coverage must be complete and at least one terminal ride exists. |
+| 7 | `campaign-7-changing-a-habit` | Create a new published version from repeated demonstrations and compare two profile versions (base and new trend). |
+| 8 | `campaign-8-fleet-challenge` | Complete a full-fleet service scenario with displayed service objectives, comfort, exact fleet fidelity and an incident budget (0 for stage 8). |
+
+**Stage 5 catalog note.** `campaign-5-passenger` is the campaign stage 5 ID.
+The same comfort objective is also hosted as standalone mission
+`campaign-5-comfort-ride` in namespace `campaign:comfort`: it requires one
+`DROPOFFS` (target 1) plus the explicit comfort gate, and is not a ninth
+campaign stage. Both use the single comfort evaluator in §4.1 and share KPI
+ride aggregates when available.
+
+### 2.2 Tutorial
+
+The tutorial is separate from the campaign and from learning.
+
+- Stable ID: `tutorial-first-taxi-controls`; instance identity derives from
+  `(namespace, tutorialId, attempt)`.
+- Five fixed ordered steps: `SELECT_TAXI`, `MODE_MANUAL`, `MODE_LEARNING`,
+  `MODE_AUTO`, `COMPLETE_RIDE`.
+- A step advances only on its real fact:
+  - taxi selection of kind `TAXI`;
+  - accepted mode projection containing mode and `learningEligible`;
+  - real `PICKUP` and `DROPOFF` events for the selected taxi with the same
+    ride.
+- The tutorial produces no learning. The host marks segments ineligible while
+  the tutorial is unfinished (`learningEligible = false`); a `LEARNING`
+  observation with `learningEligible = true` or `null` is refused for every
+  step and counted in `refusedLearning`. The tutorial has no API to create a
+  job, version or profile; any observed `PROFILE_ACTIVATE` is evidence only,
+  never progress.
+- Any taxi can be selected in any step. Selecting another taxi preserves
+  satisfied steps and clears only the active ride. A civilian selection is
+  `NOT_A_TAXI`; taxi selection in another step is `IGNORED` with
+  `WRONG_STEP`, not a refusal.
+- `COMPLETE_RIDE` requires a real `PICKUP` then `DROPOFF` for the selected
+  taxi; a dropoff with another taxi, without boarding or with another ride ID
+  is refused with a closed reason.
+- States: `ACTIVE`, `PAUSED`, `COMPLETED`. `completedBy` is `PLAY` or `SKIP`.
+  `skip` marks the current step or all remaining steps; pause freezes progress
+  (observations return `TUTORIAL_PAUSED`); resume continues from the retained
+  step. Ticks are monotone; older ticks are discarded.
+- Limits: 5 steps, 4 evidence IDs per step, one live instance.
+- Panel: native buttons for Pause, Retry, Skip step, Skip tutorial; no global
+  listeners; input keys remain game keys. Writes are throttled to 10 Hz,
+  except immediate step/state changes.
+
+## 3. Mission schema, lifecycle and idempotency
+
+### 3.1 Definition and instance
+
+A mission definition contains at least: stable mission ID, definition version,
+title/localized text keys, objectives (types, targets, thresholds, zones),
+rewards, `replay` policy, `windowTicks`, `incidentBudget` and prerequisites.
+
+- Instances have a stable identity derived from
+  `(namespace, missionId, attempt)` and state `ACTIVE`, `COMPLETED` or
+  `FAILED`.
+- Failure reasons are closed: `EVALUATION_WINDOW_EXPIRED`,
+  `INCIDENT_BUDGET_EXCEEDED`, `SCENARIO_RESET`, `PLAYER_ABANDONED`.
+- `advance(tick)` is the authoritative clock. Evaluation windows are measured
+  in authoritative ticks. A terminal event arriving after the deadline cannot
+  complete the mission.
+- The incident budget counts real `COLLISION` events. Exceeding it fails the
+  instance without reward.
+- Completion is automatic when all objectives reach their thresholds. A
+  terminal instance does not accept further progress.
+- `start` creates the first/next attempt. `replay` starts the next attempt on
+  a terminal instance and resets objectives to zero. A definition declares
+  `replay.profileSource` as `CURRENT` or `SNAPSHOT`, plus `snapshotId` and
+  `scenarioId`; the tracker reports the policy but never loads or alters
+  profiles. Profile application remains the learning/activation pipeline's
+  job.
+- Tracker snapshot/restore preserves progress and both idempotency registries;
+  forged identity, version, skipped attempt or old tick is rejected.
+
+### 3.2 Idempotency and limits
+
+Two bounded registries are explicit:
+
+1. **Event identity registry:** `eventId` plus payload fingerprint. A second
+   delivery returns `DUPLICATE` and changes nothing; reusing an `eventId`
+   with a different payload is refused.
+2. **Reward registry:** reward identity
+   `missionRewardId(namespace, missionId, definitionVersion, rewardId)`,
+   separate from event identity.
+
+`reset` preserves both registries so a scenario reset cannot make a reward
+payable twice.
+
+Fixed limits:
+
+- 8,192 event identities and 1,048,576 UTF-16 code units in the event
+  registry.
+- 4,096 reward identities.
+- 16 active mission instances and 64 retained instances.
+- 8 attempts per mission.
+- 16 recent event IDs retained per instance.
+
+### 3.3 Objective vocabulary
+
+Objectives are computed only from validated events and their real values:
+
+| Objective type | Source / predicate |
+| --- | --- |
+| `DROPOFFS` | `DROPOFF` events matching the declared mode/prerequisites. |
+| `MANUAL_DROPOFFS` | `DROPOFF` after a real `MANUAL_START` for the same vehicle/ride interval. |
+| `CLEAN_DROPOFFS` | `DROPOFF` with no `COLLISION` since that vehicle's previous `DROPOFF` (or since the declared start boundary). |
+| `LEARNING_ACTIVATIONS` | Real `PROFILE_ACTIVATE` events. |
+| `DISTINCT_PROFILE_VERSIONS` | Distinct activated profile version IDs from real activations. |
+| `FULL_STOPS` | `FULL_STOP` whose `durationS` exceeds the declared threshold. |
+| `LANE_CHANGES` | `LANE_CHANGE_COMPLETED`. |
+| `LEADER_ACQUIRED` | `LEADER_ACQUIRED`. |
+
+Core simulation event vocabulary consumed by missions:
+`PICKUP`, `DROPOFF`, `MANUAL_START`, `MANUAL_END`, `COLLISION`,
+`PROFILE_ACTIVATE`, `LEADER_ACQUIRED`, `LANE_CHANGE_COMPLETED`, `FULL_STOP`,
+`SIGNAL_CHANGED`, `STOP_APPROACH`, `STOP_LINE_CROSSED`, plus challenge
+observation facts in §7.1. Missions that require real passenger/rating
+aggregates read the shared KPI/comfort read models, not a second calculation.
+
+## 4. Specialised evaluators
+
+All evaluators below are structurally read-only: `profileWrites: 0`,
+`learningJobs: 0`; they do not create versions, load profiles or grant XP.
+
+### 4.1 Comfort objective — schema `comfort-objective-v1`
+
+- Thresholds are fixed mission constants sourced from the parameter registry
+  defaults: `comfort_deceleration.default = 2 m/s²` and
+  `acceleration_jerk.default = 2 m/s³`. They are published through
+  `COMFORT_THRESHOLD_SOURCE`; any other source is refused. Comfort is not a
+  learnable/profile key and is not adjustable by sliders or read from the
+  active profile at runtime.
+- Evaluated only while a passenger is aboard, from the real ride cycle:
+  passenger aboard in `TO_DROPOFF`/`DROPOFF`, not aboard in
+  `TO_PICKUP`/`PICKUP`. Segment `controlMode` and `learningEligible` are fixed
+  at segment open.
+- Maximum window: 14,400 ticks = 120 s at 120 Hz. Minimum 8 usable
+  acceleration intervals.
+- Inputs come from real tick telemetry sampled at 120 Hz and real artifact
+  exclusion windows. Acceleration is `Δv / Δt` per interval; jerk is derived
+  between consecutive acceleration intervals. Threshold comparisons use
+  tolerance `1e-9 m/s²`.
+- Excluded spans (teleport/recovery/collision/pause artifact windows) are
+  inclusive on both ends. Samples inside a span are excluded; any
+  acceleration interval crossing a span is removed. Teleports, collisions and
+  pauses remain visible as excluded evidence counters but cannot by themselves
+  produce a comfort violation.
+- States: `PASSED`, `FAILED`, `NO_PASSENGER`, `INSUFFICIENT_DATA`,
+  `WINDOW_EXCEEDED`. Failure reasons: `ACCELERATION_LIMIT`, `JERK_LIMIT`,
+  `BOTH_LIMITS`.
+- Result reports acceleration/jerk peaks, mean `|a|`, sample count, overrun
+  counts, segment facts and exclusion counters.
+- Comfort is separate from style: `styleFidelity: NOT_USED`,
+  `styleScoreUsed: false`; any style-score input field is rejected. Only
+  `PASSED` completes a comfort mission gate.
+- Limits: 20,000 samples, 64 artifact windows, 16 segments, 64 excluded spans,
+  identity length ≤ 256 UTF-16 code units.
+
+### 4.2 Following-style comparison — schema `follow-objective-v1`
+
+- Compares exactly two distinct profile IDs on authored, known contexts.
+- Four scenarios: speeds 4, 8, 12 and 20 m/s with authored gap distances 12,
+  14, 16 and 30 m; each scenario has its own leader.
+- For every observation, both styles must encounter identical observed facts
+  (ego speed, leader speed, leader ID). The comparison requires the same
+  scenario IDs and same observation count per scenario in both profiles; a
+  foreign context is refused, not silently compared.
+- Result states: `SEPARATED`, `IDENTICAL`, `UNIDENTIFIED`. Separation:
+  `HEADWAY` (slope differs only), `MINIMUM_GAP` (intercept differs only),
+  `BOTH`, `NONE` or `UNIDENTIFIED`.
+- Tolerances: 0.1 s time headway and 0.5 m minimum gap.
+- Campaign gate completes only on `SEPARATED` (`PROGRESS`). `IDENTICAL`
+  reports `PROFILE_VALUES_MATCH`; `UNIDENTIFIED` preserves the estimator's
+  reason. A single-speed scenario set at 8 m/s must return `UNIDENTIFIED`
+  with `SINGLE_SPEED_CANNOT_IDENTIFY`, never a guessed split.
+- `desiredGapM` comes from the real policy; headway slope and minimum-gap
+  intercept are derived by the real following estimator, not reimplemented in
+  the mission.
+- Limits: 6 scenarios, 2 profiles, 8 observations per scenario, 32 per
+  profile, identity ≤ 256 UTF-16 code units.
+
+### 4.3 STOP and signals — schema `signals-objective-v1`
+
+- Objective: two full stops of at least 1.5 s each and zero attributable
+  violations. A real `FULL_STOP` shorter than 1.5 s remains a real
+  `FULL_STOP` but does not satisfy the objective; the result reports
+  `INSUFFICIENT_FULL_STOPS` rather than converting it into a violation.
+- A violation has two observable halves: the real opportunity outcome is a
+  certain `FAILURE`, and the episode enters the corresponding learned
+  estimator. `RED_CROSSED` links to `red_stop_probability`;
+  `STOP_LINE_CROSSED` links to `stop_full_probability`.
+  `SignalConsequence` reports the same estimator value, never recalculates it
+  and never publishes a profile.
+- Non-violations:
+  - A traffic-forced stop (`cause` `LEADER`, `QUEUE` or `BLOCKED`) is a real
+    opportunity failure but an `EXTERNAL_CONSTRAINT` eligibility window. The
+    mission reports `TRAFFIC_STOP` and excludes it from the
+    `stop_full_probability` denominator.
+  - A blocked green (`BLOCKED_GREEN`, source `FOLLOWING_QUEUE`) is an
+    `EXTERNAL_CONSTRAINT`; `respond` refuses it, `reaction.applicable = false`
+    and its delay is not included in `green_start_delay`.
+- Closed verdict vocabulary: `VIOLATION`, `COMPLIANT`, `TRAFFIC_STOP`,
+  `BLOCKED_GREEN`, `EXTERNAL_CONSTRAINT`.
+- Explanations cover every case: `RED_HELD`, `RED_CROSSED`,
+  `STOP_LINE_HELD`, `STOP_LINE_CROSSED`, `GREEN_RELEASED`, `GREEN_MISSED`,
+  `TRAFFIC_STOP_NOT_VIOLATION`, `BLOCKED_GREEN_NOT_VIOLATION`,
+  `EXTERNAL_CONSTRAINT_NOT_VIOLATION`.
+- Contradictory, duplicate, foreign-window or foreign-opportunity inputs and
+  accepted reactions on constrained windows are refused.
+- Limits: 32 episodes per run, identity ≤ 256 UTF-16 code units.
+
+### 4.4 City copies you — schema `city-objective-v1`
+
+- Evaluates the **whole fleet** with the player's profile, using real fleet
+  registry/class/control-mode entries, applied profile versions, versioned
+  parameter values and terminal rides. The camera set is observation only: an
+  off-screen vehicle is *invisible*, never *excluded*. Coverage is
+  `complete: true` and `omittedVehicles: 0` by construction.
+- Exposure is measured in planned service seconds of real ride requests/rides
+  (`totalCostSeconds`), not screen time. Failed rides count as exposure
+  because the taxi was still exposed to the city. The result reports visible/
+  invisible service seconds and ride proportions, and how many invisible taxis
+  actually served.
+- Fidelity compares every applied version parameter to the player's published
+  value key-by-key with tolerance `1e-9`: `EXACT` (all match), `PARTIAL` (some
+  match), `NONE` (none match).
+- Consequences read only real ride outcomes: `HARMFUL` when attributable
+  failures exist (`TAXI_DAMAGED`, `TAXI_BLOCKED`), `NO_SERVICE` when nothing
+  was delivered, `CLEAN` otherwise.
+- Imitation and consequences are never offset or combined. A risky profile can
+  be `EXACT` + `HARMFUL`; a partially updated fleet can be `PARTIAL` + `CLEAN`.
+- Campaign gate requires the full-fleet scenario to run and at least one
+  terminal ride (`NO_RIDES` otherwise); it does not require good style.
+- Input is refused if vehicle counts do not match the registry, any applied
+  version belongs to another profile or key set, a ride belongs to an
+  unevaluated taxi, activation identity differs from the player's version, or
+  an extra visible ID is not in the fleet.
+- Limits: 70 vehicles, 1,024 rides, 96 parameters per version, evaluation
+  window 10,368,000 ticks = 24 h at 120 Hz.
+
+### 4.5 Changing a habit — schema `habit-objective-v1`
+
+- Objective: compare two published profile versions (`distinct-versions` /
+  `DISTINCT_PROFILE_VERSIONS`, target 2), reading the real profile history and
+  demonstrated key. It does not create versions.
+- `HABIT_POLICY`: `stepsToReplace = 3` consecutive demonstrations in the same
+  direction establish a new trend; `stepsToReverse = 2` consecutive
+  contradictory demonstrations reverse it. A single contradictory
+  demonstration is `absorbed`: it is reported, moves the real value through
+  the learning pipeline, but does not change the reported direction. A
+  reversed trend starts with the two counted contradictions and reaches the
+  threshold of 3 with one more consistent demonstration.
+- Each step is a real published version: `order` is real chain depth,
+  `parentVersionId` continues the chain, `checksum` is the version content
+  `fnv1a64` checksum, `sourceSegmentIds` preserves accumulated segments,
+  segment/intervention IDs come from the delta, previous/new/change values
+  show what changed, and flags `absorbed`/`reversal` plus `totalChange` are
+  retained.
+- Comparison reports base and head values, checksums, signed change, version
+  and demonstration counts. Gate requires `REPLACED` trend and at least 2
+  compared versions; absorbed-only demonstrations are not progress; no
+  demonstrations yields `NO_DEMONSTRATIONS`.
+- States: `REPLACED`, `BUILDING`, `NO_DEMONSTRATIONS`, `REJECTED`.
+- Closed refusal codes: `PROFILE_MISMATCH`, `MISSING_INTERMEDIATE_VERSION`,
+  `DEMONSTRATION_WITHOUT_EVIDENCE`, `INVALID_INPUT`, `HISTORY_LIMIT`,
+  `NO_BASE_VERSION`, `DUPLICATE_VERSION`, `ENGINE_VERSION_MISMATCH`,
+  `VERSION_WITHOUT_KEY`, `CHECKSUM_MISMATCH`, `VALUE_MISMATCH`. A refused
+  result has `trend: null`, zero steps and structural read-only counters.
+- Limits: 128 versions per profile, identity/token ≤ 256 UTF-16 code units,
+  value tolerance `1e-9`.
+
+### 4.6 Fleet challenge — schema `fleet-objective-v1`
+
+- Two distinct inputs: a pre-start briefing (`status: BEFORE_START`, rejects
+  any result field, `evaluated.rides = 0`, `evaluated.incidents = 0`) and an
+  evaluation against that exact briefing.
+- Window: `[startTick, endTick]` inclusive,
+  `durationTicks = windowTicks` = 43,200 ticks = 6 min at 120 Hz and
+  `endTick = startTick + durationTicks` (maximum 10,368,000 ticks = 24 h).
+  Start and exact conditions are displayed and immutable. An attempt may end
+  early only when all requests have terminal `RIDE` states.
+- Request rows come from real ride requests: status `SERVED`, `FAILED`,
+  `CANCELLED` or `PENDING`, plus ride/taxi identity, `responseTicks` and
+  `late`. Requests/incidents outside the window or for undeclared vehicles are
+  refused.
+- **Service targets:** `minimumServedRides` is the stage objective threshold
+  for the chosen difficulty (`EASY` 2, `NORMAL` 3, `HARD` 4, through
+  `missionTargetFor`), `minimumServedFraction = 1` (all window requests
+  served), `maximumLateRides = 0`.
+- **Comfort dimension:** reuses §4.1; requires at least one evaluated passenger
+  ride and zero failures, with thresholds 2 m/s² and 2 m/s³, and lists each
+  ride/status/peaks. `NOT_EVALUATED` cannot succeed; no style score is read.
+- **Fidelity dimension:** reuses §4.4; the result must belong to the exact
+  profile/version of the attempt and cover the whole evaluated fleet.
+  `minimumMatchedFraction = 1` and verdict `EXACT`; `PARTIAL` fails.
+- **Incident budget:** declared by the definition (`0` for stage 8). Counts
+  real `COLLISION` events in the window, deduplicated by `eventId`; duplicates
+  are reported separately. Over budget fails.
+- Composite rule `ALL_DIMENSIONS_WITHIN_BUDGET`:
+  - `SUCCESS` only when the window is complete and service is `MET`, comfort
+    `PASSED`, fidelity `MET`, and incidents `WITHIN_BUDGET`.
+  - `INCOMPLETE` when the window has not ended and pending requests remain.
+  - `FAILURE` otherwise, with `failingDimensions` and closed reasons.
+  Dimensions keep individual verdicts and are never compensated by another
+  passing dimension. Campaign gate `fleetMissionGate` returns `PROGRESS` only
+  for `SUCCESS`.
+- Limits: 70 taxis, 1,024 requests/rides/incidents, 64 comfort rides, window
+  max 10,368,000 ticks, identity ≤ 256 UTF-16 code units.
+
+## 5. Rewards, unlocks, replay and difficulty
+
+### 5.1 Rewards and unlocks — schema `mission-rewards-v1`
+
+- Three separate responses, never one opaque object:
+  - `progress()` — per mission `LOCKED` / `AVAILABLE` / `COMPLETED`, missing
+    prerequisites, attempts, `nextAttempt`, `playable`, `lastCompletedTick`,
+    reset count, `rewardsGranted`.
+  - `unlocks()` — monotonically additive capabilities.
+  - `rewards()` — rewards granted once per identity.
+- `settle` accepts only a real tracker instance in `COMPLETED` state and
+  validates stable instance identity, definition version and completion tick.
+  Forged, skipped-attempt or old-tick inputs are refused.
+- Completion key: `missionInstanceId(namespace, missionId, attempt)`.
+  Reward key: `missionRewardId(namespace, missionId, definitionVersion, rewardId)`.
+- Duplicate settlement of the same completion returns `DUPLICATE` /
+  `COMPLETION_ALREADY_SETTLED`. A real replay creates a new completion but
+  hits the same reward key: `NO_REWARD` / `REWARD_ALREADY_GRANTED` (0 XP).
+  A new definition version has a new reward identity and pays normally.
+- Failed attempts are recorded separately with
+  `recordAttemptFailure(missionId, attempt, tick)`: consumes attempt number,
+  never a completion or reward. After failure, the next attempt can complete
+  and settle normally.
+- Base capabilities are always first: `access:drive-existing-vehicles`,
+  `access:select-any-taxi`, and `vehicle-class:<id>` for every real class.
+  Reward types `UNLOCK_CHALLENGE`, `UNLOCK_VEHICLE_CLASS` and
+  `UNLOCK_ANALYSIS_TOOL` become `CHALLENGE`, `VEHICLE_CLASS` and
+  `ANALYSIS_TOOL` capabilities with mission/version/reward provenance. After
+  any unlock all taxis remain selectable and all existing vehicles drivable:
+  `revoked = 0`, `blockedTaxis = 0`.
+- Mission reset clears only that mission's completion records and attempt
+  counter (`AVAILABLE`, `attempts: 0`, `nextAttempt: 1`), preserves all
+  rewards/unlocks/profiles, increments `resets`. Dependants that required it
+  return `LOCKED` until recompletion; recompletion grants `NO_REWARD`. Reset
+  is used together with tracker reset.
+- Limits: 32 missions, 8 attempts/mission, 256 completions, 256 rewards, 128
+  capabilities, 70 vehicles, identity ≤ 256 UTF-16 code units. Rewards and
+  unlocks never mutate XP directly; XP credits read real granted reward rows.
+
+### 5.2 Replay and difficulty
+
+- Replay uses the definition's `profileSource`: `CURRENT` keeps the live
+  profile; `SNAPSHOT` pins compare profiles/scenario. Comparison missions
+  declare both profiles and the scenario.
+- A replay shows next attempt `n` of 8 and the profile policy; host starts it
+  through the tracker.
+- Difficulty (`EASY`/`NORMAL`/`HARD`) adjusts demand and objective thresholds
+  (for example fleet stage targets 2/3/4), never the learned style or physics
+  silently.
+- Reward amounts are authored per mission definition version. Numeric XP
+  amounts used in examples (e.g. 100 XP) are calibration proposals.
+
+## 6. XP and player progression
+
+### 6.1 Separation from driving profile
+
+`PlayerProgress` belongs to the player, not to a `DrivingProfile`. It has its
+own `playerId` and ledger. Resetting, clearing, replacing or importing a
+driving profile never resets XP, missions, daily set or revenue; the progress
+read model reports `profileWrites: 0`.
+
+### 6.2 Ledger and idempotency
+
+- An `XpEntry` contains `entryId`, `ruleVersion`, `causeType`, `causeId`,
+  non-negative integer `amountMicroXp`, authoritative `tick`/`realTimeMs`,
+  `evidence` and the running balance after the entry.
+- `PlayerProgress` contains `playerId`, `xpBalance`, `lifetimeXpEarned`,
+  `activePlaySeconds`, `level`, `xpRuleVersion` and entries.
+- Entry identity: `xpEntryId(playerId, causeType, causeId)`.
+  - Campaign/mission: `causeId = missionRewardId(...)`; pays only when the
+    real reward ledger has `kind: 'XP'` and `status: 'GRANTED'`. Duplicate or
+    replay pays 0 XP.
+  - Daily: `causeId = dailyRewardId(playerId, instanceId)`; verifies identity
+    and authored amount. Proposed calibration: 100 XP per daily mission.
+  - Challenge: `causeId = challenge-reward(family, dailyDate)` (see §7.4),
+    credited through the same ledger.
+- `1 XP = 1,000,000 micro-XP`.
+- Only mutators are `creditMission`, `creditDaily`, `observeActiveTime` (and
+  the challenge credit path through the mission credit rule). No debit,
+  negative credit, refund or reset-XP operation exists. `amount ≥ 0`, bounded
+  integer; `debits: 0`, `negativeCredits: false`.
+- Balance equals the sum of entries (`balanceIsSumOfEntries: true`).
+  On read/restore, balance, level and totals are recomputed from entries;
+  `parsePlayerProgress` re-verifies each entry identity, running balance and
+  cursor/credited time. A checkpoint with an invented balance or entry is
+  rejected.
+
+### 6.3 Active time
+
+- Policy (calibration proposals): `xpPerActiveMinute = 1`,
+  `maxObservationWindowMs = 30,000`, `maxObservationGapMs = 30,000`,
+  `afkThresholdMs = 120,000`.
+- `microXp(ms) = floor(ms × 50 / 3)` using integer arithmetic. Window credit
+  is `microXp(totalBefore + window) − microXp(totalBefore)`; sub-micro-XP
+  remainder stays in accumulated milliseconds and is paid in a later window.
+  Examples: 30 s = 0.5 XP (500,000 micro-XP); 70 s = 1.166666 XP
+  (1,166,666 micro-XP); 160,000 ms = 2.666666 XP (2,666,666 micro-XP).
+- A window is credited only when: `scope = ACADEMY`, not paused, window
+  focused and visible, and AFK verdict is negative. Refusals are counted with
+  closed reasons `PAUSED`, `NOT_FOCUSED`, `BACKGROUND`, `AFK`,
+  `OUTSIDE_ACADEMY` and grant 0 XP.
+- Scopes: `ACADEMY`, `REPLAY`, `EXPERIMENT`, `HAOS`. Only `ACADEMY` credits.
+  `controlMode` is stored as evidence, not a filter: active observation in
+  `AUTO`, `MANUAL` or `LEARNING` all count.
+- Window identity is real `[startedAtMs, endedAtMs)`. Reload re-delivering a
+  window is `DUPLICATE`; counting resumes from the restored cursor. Windows
+  longer than `maxObservationWindowMs` are refused (`WINDOW_TOO_LONG`).
+  Offline gaps are counted as `unobservedMs`/`offlineGaps` and never credited.
+- Activity detection comes from real input activity (keyboard, pointer,
+  wheel) through host listeners; AFK panels do not add listeners.
+
+### 6.4 Levels and no-loss invariant
+
+- Level is a pure monotone function of balance over a versioned table:
+  level 2 = 100 XP, level 3 = 300 XP, level 50 = 122,500 XP (calibration
+  proposal; formula table versioned).
+- KPI/revenue/rating decrease, incidents, failed/refused missions, daily
+  expiry, missed days, style reset and world reset have no write path to the
+  XP ledger. They can change service outcomes but never lower balance/level.
+- Explicit savefile load or new-game reset replaces progress only after a
+  summary and confirmation; that is a separate user action, not a gameplay
+  XP penalty.
+
+## 7. Daily missions
+
+### 7.1 Daily set and calendar
+
+- `DailyMissionSet`: `playerId`, `dailyDate`, `calendarTimeZone` (IANA,
+  fixed for the player from profile creation; defaults to browser timezone),
+  `generatorVersion`, `seed`, `generatedAt`, `expiresAt`,
+  `capabilitySnapshot`, and exactly three instances with distinct IDs and
+  slots 1–3.
+- At least one of the three must be playable in `MANUAL` without learning
+  (`allowsManual`, `learningKey: null`). Learning objectives require
+  `controlRequirement: LEARNING` and name a concrete implemented parameter.
+- Date is the real local calendar date in the stored IANA zone. UI shows reset
+  time and timezone. Timezone change applies at the next day boundary and
+  never grants a second set for the same local date.
+- Deterministic generation:
+  `hash(playerId, dailyDate, generatorVersion, templateCatalogVersion)` and
+  keyed `randomUint32`; no `Math.random`. Same inputs produce the same bytes.
+  Different day produces new seed/signature/instance IDs. The generator tries
+  to avoid identical repetition of the previous day within at most 8
+  deterministic attempts and reports `distinctFromPrevious` truthfully. The
+  same template may return on another day only as a new instance.
+- The set is persisted on first generation. Reload, profile change or a later
+  unlock never rerandomizes it; capability differences are reported as
+  `capabilityDrift`.
+- Capability snapshot is built from real implemented keys/classes/campaign:
+  `capabilityGaps` (`LEARNING_KEYS`, `LEARNING_MODE`, `CAMPAIGN_PROGRESS`,
+  `ZONES`) and `excludedFamilies` are reported. A snapshot without `MANUAL` is
+  refused: removing the learning-free path is not a capability gap.
+- With fewer than three eligible families, fallback repeats a family using a
+  different `(family, target, zone)` combination, counted in `fallbacks`.
+  Missing capabilities replace a task with a normal realizable activity, never
+  an impossible task. Missing zones yield `zone: null`, never invented.
+- Day window is half-open `[dayStartMs, expiresAtMs)`. Last millisecond is
+  active; exactly at `expiresAtMs` the set is `EXPIRED` and the next day is
+  generated. DST days of 23 h (82,800 s), 24 h (86,400 s) and 25 h (90,000 s)
+  are supplied explicitly by the caller with their UTC offset/length; adjacent
+  days touch with gap 0. An unsupported transition (not 23/24/25 h) reports
+  `supported: false` and uses the maximum supported window without inventing a
+  day.
+- `advanceDailyCalendar` returns one of `NEW_DAY`, `SAME_DAY`, `ROLLBACK`,
+  `FORWARD_JUMP`. `DailyCalendarState.highestObservedDate` never decreases:
+  rollback does not regenerate, reactivate or re-pay; a forward jump generates
+  only the current day, reports skipped days and grants no offline XP or
+  backlog. Missed days have no backlog. The local clock can be manipulated;
+  the game explains clock changes and never claims server verification.
+
+### 7.2 Daily progress and rewards
+
+- Consumes validated live events after instance activation, with event ID,
+  ride ID and control intervals. Events with another `sessionId` are
+  `FOREIGN_SESSION`; another `worldEpoch` is `STALE_EPOCH`; both are counted
+  and reported. A world reset renews the binding while keeping the set, rows
+  and credits.
+- A ride interval is `PICKUP`..`DROPOFF` of the same `rideId`. Mode is the mode
+  in force (`MANUAL_START`/`MANUAL_END`, otherwise `AUTO`); a mode change
+  inside the interval makes it `MIXED`. `MANUAL_DROPOFFS` requires `MANUAL`;
+  `CLEAN_DROPOFFS` requires no `COLLISION`; `DROPOFFS` accepts the declared
+  control requirement. Vehicle-less `PROFILE_ACTIVATE` is attributed to
+  `LEARNING`. Matching event types refused on mode are counted in
+  `modeMismatches`.
+- Duration displays `dropoffTick − pickupTick` in authoritative ticks. A
+  declared `windowTicks` starts at the first contributing event and closes
+  with `WINDOW_CLOSED`; `incidentBudget` counts real collisions and closes
+  with `INCIDENT_BUDGET_EXCEEDED`.
+- A `COMPLETED` row accepts no further progress or events
+  (`afterCompletionEvents`). Checkpoints preserve rows, open rides, event
+  ledger and reward registry.
+- Reward identity is `dailyRewardId(playerId, instanceId)`, recorded once.
+  Duplicate/reload/replay/rollback grants 0 XP. Calibration proposal: 100 XP
+  per completed daily.
+- Base daily catalog `daily-templates-v1` has six families, including:
+  two `MANUAL` rides; an incident-free passenger ride with minimum rating;
+  a number of rides in a simulated window with incident budget; two eligible
+  `LEARNING` departures for an implemented key; and inspecting a fleet review.
+  Comfort/rating objectives use the shared KPI/comfort aggregates. Mixed rides
+  count only when the objective explicitly declares the required proportion.
+- Challenge bridge `challenge-daily-bridge-v1` contributes only the three
+  challenge templates expressible through base objective types:
+  `challenge-maternity-run` and `challenge-last-minute-airport` via
+  `DROPOFFS`, and `challenge-city-copies-me` via `LEARNING_ACTIVATIONS`. The
+  other nine challenge templates keep their own evaluators and are not forced
+  into daily sets.
+- Panel: native “Daily missions” button and accessible dialog showing the
+  three objectives, numeric/bar progress, XP promised/granted, required and
+  observed modes, last ride interval, window, incident budget, IANA timezone
+  and offset, reset from `expiresAt`, and eligibility/refusal reason. No retry
+  button. It refreshes at most at 10 Hz while open and does zero tick work
+  when closed.
+
+## 8. Random challenges
+
+### 8.1 V1 catalog — 12 templates, 6 families
+
+Catalog schema `challenge-templates-v1` / catalog
+`challenge-catalog-v1` / evaluators `challenge-evaluators-v1` /
+capabilities `challenge-capabilities-v1`. Titles and objective signatures
+are unique. Each template declares: `templateId`, `version`, family,
+`sessionKinds`, prerequisites, zones, `evaluatorId`, `parameterRanges`,
+`dialogueKeys`, `feasibilityRules`, `replayRules`, `rewardPolicy`.
+
+| Template ID | Family | Premise / observable objective | Session |
+| --- | --- | --- | --- |
+| `challenge-maternity-run` | Efficiency | Reach the hospital zone before deadline with displayed incident budget. Text “You reached the hospital”; no medical/birth simulation. | Academy |
+| `challenge-toilet-sos` | Exploration | Choose and reach the nearest eligible toilet zone before deadline. | Academy |
+| `challenge-influencer-no-spill` | Discipline | Ride with acceleration/jerk under comfort thresholds. | Academy |
+| `challenge-influencer-single-frame` | Precision | Hit ordered checkpoints without stops beyond displayed tolerance. | Academy |
+| `challenge-influencer-parking-drift` | Precision | Accumulate valid drift time in a marked drift zone. | Academy or Chaos |
+| `challenge-influencer-demolition` | Controlled destruction | In 90 s, break N distinct eligible objects in the demolition alley. | Chaos only |
+| `challenge-cake-delivery` | Discipline | Arrive before deadline with displayed comfort budget. | Academy |
+| `challenge-forgot-something` | Exploration | Visit two zones in the required order, per displayed premise. | Academy |
+| `challenge-last-minute-airport` | Efficiency | Fast run to the fictional terminal before deadline. | Academy |
+| `challenge-city-tour-backwards` | Exploration | Hit 3 accessible checkpoints in an unusual order. | Academy |
+| `challenge-valet-with-style` | Precision | Stop in the parking zone at required heading/speed tolerances. | Academy |
+| `challenge-city-copies-me` | Experiment | Eligible `LEARNING` publish and observe a supported style effect. | Academy |
+
+Objective kinds are a closed vocabulary: `CHECKPOINTS`, `ZONE_ORDER`,
+`TIMED_DROPOFF`, `COMFORT`, `PARKING`, `DRIFT`, `DISTRUCTION`, `LEARNING`.
+`DISTRUCTION` is the exact V1 identifier and is retained as a legacy spelling
+until a versioned schema explicitly renames it.
+
+### 8.2 Evaluator and validation rules
+
+- Evaluators are pure over real facts: checkpoint crossings, zone entries,
+  dropoff, comfort telemetry samples, stop heading/speed, valid drift samples
+  and distinct destroyed objects, and `LEARNING` activation plus observed
+  effect. No HUD score, caller `score`/`yielded` field or wall clock.
+- `planChallengeAttempt(seed)` derives target, deadline margin, incident
+  budget, concrete zones and thresholds. `evaluateChallenge` returns a frozen
+  verdict with progress, measured value, closed reason and deterministic
+  fingerprint independent of list order.
+- Prerequisites fail closed and name each gap: `SESSION:`, `CONTROL:`,
+  `VEHICLE_CLASS:`, `ZONE:`, `CAPABILITY:`, `LEARNING_KEY:`, `CAMPAIGN:`.
+  Capability vocabulary excludes V2 pedestrians and V3 walking.
+- Validator rejects: unknown/mismatched evaluator; incompatible zone type;
+  missing/short route plan; target greater than declared zones; deadline
+  outside the 1–4 minute window; comfort thresholds looser than the comfort
+  source; drift thresholds below the anti-exploit floor; R/retry rules that
+  reuse an identity; XP on retry; missing dialogue or dialogue not linked to
+  a real observation event; external publishing promises; pedestrian/walking
+  capabilities; demolition in Academy; fewer than 12 templates, missing family
+  or duplicate objective signature.
+- **Drift:** counts only inside the declared zone, above minimum speed and
+  yaw/slip-angle threshold, on ticks with no collision impulse. Stationary
+  spinning and collision impulses are reported separately and never
+  accumulate drift.
+- **Demolition:** only `challenge-influencer-demolition` uses `CHAOS`, requires
+  `DESTRUCTIBLE_DECOR`, counts distinct objects in the demolition alley and
+  never grants Academy XP. Evaluated in Academy it returns `EXCLUDED` with
+  `SESSION_NOT_ALLOWED`, not a gameplay failure.
+- Dialogue: four lines per template (offer, progress, success, failure), with
+  progress/success/failure linked to real observation events:
+  `CHECKPOINT_REACHED`, `ZONE_ENTERED`, `DROPOFF`, `FULL_STOP`, `DRIFT_SAMPLE`,
+  `DESTRUCTIBLE_BROKEN`, `PROFILE_ACTIVATE`, `COMFORT_SAMPLE`,
+  `DEADLINE_EXPIRED`, `INCIDENT`. Filming premises are `INTERNAL_REPLAY` and
+  `socialUpload = false`.
+- Templates are offered only when their evaluator, prerequisites, zones and
+  session capabilities are live. An unavailable template is excluded before
+  offer with a nominal reason; it is never completed from HUD text.
+
+### 8.3 Challenge director and offer lifecycle
+
+- Director schema `challenge-director-v1`, persistable snapshot
+  `challenge-director-state-v1`. It is a pure state machine over the
+  catalog, an explicit world snapshot (session ID, player taxi, real dispatch
+  claim, passenger, pickup zone, accessible zones) and a bounded route port.
+  It has no wall clock, renderer, DOM, dispatcher ownership or XP ledger.
+- **Offer is read-only.** It echoes the seen ride/passenger and reports
+  `rideCancelled: false`, `assignmentChanged: false`, `passengerMoved: false`.
+  An offer may appear during a ride, but acceptance requires a free taxi:
+  dispatched → `TAXI_ASSIGNED`; passenger aboard → `PASSENGER_ABOARD`; the
+  offer and passenger remain untouched.
+- Acceptance reserves the player taxi (`dispatchSuspended: true`) and uses the
+  same real `rideRequestId` through pickup/dropoff. Pickup is the player's real
+  zone; dropoff is the first objective zone or declared fallback.
+- At most one visible offer and one live instance. A second request in the
+  same window is refused nominally (`OFFER_ALREADY_ACTIVE`,
+  `INSTANCE_ALREADY_ACTIVE`) and never overwrites.
+- Scheduler timings at 120 Hz: offers only after 15 s of active play and only
+  for a free taxi with no assignment/passenger; after any terminal result,
+  including decline, cooldown is 21,600 ticks = 3 min active; visible offer
+  window is 5,400 ticks = 45 s at 120 Hz.
+  Pause freezes simulated time/deadline.
+- Anti-repetition avoids the last 3 templates while alternatives exist;
+  history is capped at 24 entries and 4,096 UTF-16 code units with a
+  dropped-entry counter.
+- Preflight checks: session valid (`SESSION_INVALID`), no session transfer in
+  progress (`SESSION_TRANSFER_IN_PROGRESS`), free taxi (`NO_FREE_TAXI`),
+  capability eligibility, concrete zone accessibility (`ROUTE_UNREACHABLE`),
+  real route via port, and deadline feasibility — authored duration + margin
+  must cover real estimate + 5 s reserve (`DEADLINE_INFEASIBLE`). All refusal
+  reasons are named. Small catalog uses one deterministic pass from a
+  seed-derived index, no rerandomization loop. Eight attempts per template
+  exhaustion → `ATTEMPT_LIMIT`, no new offer.
+- Each offer has its own uint32 seed derived from director seed + offer index
+  (or explicit seed). Persist seed, attempt, objective snapshot, deadline,
+  `sessionId`, `worldEpoch`; target/margin/incident budget/zones derive from
+  the same seed. Reload snapshot/restore preserves remaining simulated time,
+  verdict fingerprint and reward identity; forged snapshot →
+  `SNAPSHOT_INVALID`, no state change.
+- Deadline expiry → `FAILED` / `DEADLINE_EXPIRED`, no penalty.
+- `R` cancels the current instance (`RESTART`) and starts a new identity/seed/
+  attempt, capped at 8 per template. Changing car returns `BOUND_TO_TAXI` for
+  another taxi and `UNCHANGED` for the same one. City reset/session leave
+  cancels without XP. Duplicate accept/evaluate returns
+  `duplicate: true`/`DUPLICATE`.
+- `setOffersEnabled(false)` stops new offers and retracts the visible offer
+  (`EXPIRED`/`OFFERS_DISABLED`) without touching an active instance. Decline →
+  `DECLINED` with `penalty: 'NONE'`, `xpDelta: 0`, `reputationDelta: 0`,
+  `rewardGranted: false`; no reward key is created.
+- Lifecycle is closed: `OFFERED → ACCEPTED → ACTIVE →
+  COMPLETED/FAILED/CANCELLED`, plus `OFFERED → DECLINED/EXPIRED`. Invalid
+  transition → `INVALID_STATE`; terminal states never revive.
+- Cost is bounded: offers generated on demand; `advance` does not re-plan or
+  probe routes; at most 8 route probes per offer. Live scheduling consumes
+  tick facts at most at 10 Hz and owns no second director/XP ledger/store.
+
+### 8.4 Challenge records, rewards, retry and reactions
+
+- Experience schema `challenge-experience-v1`, snapshot
+  `challenge-experience-state-v1`, panel `challenge-panel-v1`.
+- **Reward:** key `challenge-reward(family, dailyDate)` — stable ID with no
+  `instanceId`, credited through `PlayerProgress.creditMission`. Same family
+  and local day pays once; reload/import/rerun/duplicate returns
+  `DUPLICATE` and `creditedXp: 0`. Nominal challenge XP amounts are authored
+  calibration proposals. Decline/offer expiry/failure/cancel/reset returns
+  `SKIPPED` (`NOT_COMPLETED`/`LOCAL_RECORD_ONLY`) with no balance change or
+  debit. Chaos completion is `xpEligible: false` and local record only.
+- Terminal calendar resolves via the daily calendar contract with explicit
+  timezone, `observedAtMs`, offset and day length. `highestObservedDate` is
+  monotonic: `SAME_DAY`, `NEW_DAY`, `ROLLBACK`. Rollback never opens a new
+  credit even if that family was unrewarded, and timezone moving backward is a
+  rollback. Missed days cause no XP loss/streak.
+- **Personal records** keyed by `(templateId, templateVersion)`; revised
+  template version is a new row. Rank vector compared lexicographically:
+  progress → relative time `completedAtTick − activatedAtTick` (not absolute
+  session tick) → incidents → family quality (valid drift, distinct objects,
+  comfort peaks, order violations, LEARNING observation). Better replaces;
+  equal returns `EQUAL` unchanged; worse returns `WORSE` unchanged. Only
+  `COMPLETED` is eligible; failures are logged in attempts/lastResult while
+  `best` stays null or keeps the prior record. Snapshot rejects derived-rank
+  mismatch or a record without a success.
+- **Retry:** `challengeFastRetry` delegates to director `restart`. Only a
+  `FAILED` instance gets an immediate new instance (`instanceId`, seed,
+  `attempt` new; `newIdentity: true`, `xpDelta: 0`, same reward key). Cap:
+  8 attempts (`ATTEMPT_LIMIT`). After success the director closes and refuses
+  restart; “Try again” is disabled with a reason and the next attempt comes
+  from a future offer. The experience module invents no transition.
+- **Reactions:** deterministic authored line plus closed lines for
+  decline/expire/cancel. Tone/effect vocabulary: `CELEBRATION`,
+  `COMMISERATION`, `SHRUG`, `NEUTRAL`. Text capped at 240 UTF-16 code units;
+  rejects external upload promises, XP-loss promises and insults. Every
+  reaction has `xpDelta: 0`, `penalty: 'NONE'`; parser rejects invented or
+  wrong-tone reactions.
+- **Panel:** native “Challenges” button + single dialog showing premise,
+  objective, reward, deadline, incidents, session, offer toggle, active
+  attempt, last result + reaction + record + XP statement, discovered records
+  and the three daily missions. Native action buttons Accept, Decline, Try
+  again, Continue driving show explicit disabled reasons; the panel sends
+  intent through the host port and never executes state changes. It reads
+  once on open + `refresh()`; closed returns `SKIPPED_CLOSED`, unchanged
+  returns `SKIPPED_UNCHANGED`; live reads at most 10 Hz only while open; no
+  3D-loop work, no global listeners.
+- Budgets: 32 record rows, 64 reward keys (oldest evicted with counter while
+  XP ledger still deduplicates), 240 UTF-16 units per reaction, zero global
+  listeners. The history-entry count is a provisional finite cap until
+  playtest calibration.
+
+## 9. Free play, Chaos, recovery and destruction
+
+### 9.1 Session kinds and isolation
+
+- `SessionKind` is `ACADEMY` or `CHAOS`, independent of `AUTO`, `MANUAL` and
+  `LEARNING`. Both publish identical capabilities: select any vehicle, free
+  drive, all control modes, destructible decor, world reset, checkpoint
+  restore and session records. No base vehicle/taxi access is gated.
+- Chaos starts an isolated world (`sessionKind = CHAOS`) with its own
+  checkpoint. On first entry, the chosen Academy driving profile is copied
+  explicitly: independent `profileId`/`versionId`, `BASE` provenance, no
+  source segments, recomputed checksum. `progressTransferred = false`,
+  `sourceSegmentsTransferred = 0`. Chaos `LEARNING` and sliders modify only
+  the copy; later Academy versions do not alter Chaos and vice versa.
+- Academy campaign, daily, XP, rewards and economic ledger are suspended in
+  Chaos and receive no events. The isolation gate rejects `DAILY_INGEST`,
+  `DAILY_ADVANCE`, `XP_MISSION`, `XP_DAILY`, `XP_ACTIVE_TIME` and
+  `CAMPAIGN_SETTLE` with `SESSION_KIND_ISOLATED`. Chaos statistics, records
+  and profiles save separately.
+- Only two transfers are permitted: profile copy Academy→Chaos and explicit
+  style copy Chaos→Academy. Style copy validates the profile/checksum,
+  creates a new Academy version through the `learningEpoch` barrier, and
+  transfers zero progress, daily rewards, XP, campaign rewards, checkpoints,
+  records or unlocks. Other promotion attempts return `PROMOTION_REFUSED`;
+  a progress field in a transfer request is `PROGRESS_TRANSFER_REFUSED`.
+- Session switch closes the current segment, captures the world, commits one
+  checkpoint, then invalidates the old world's jobs. Late results check
+  `sessionId`, `worldEpoch`, `learningEpoch`. If commit fails, return
+  `SAVE_FAILED` without advancing epochs, writing a checkpoint, cancelling
+  jobs or releasing input; the current world remains. Only one live world
+  exists. Returning to Academy resumes its checkpoint paused/`AUTO`, with no
+  offline time or income.
+
+### 9.2 Recovery, world reset and style restore
+
+| Action | Effect | Preserved |
+| --- | --- | --- |
+| `R` / recover vehicle | Moves the controlled vehicle to a validated `SAFE` point and restores mobility at the same tick boundary. Target: zero ticks to mobility; ≤2 s return-to-driving is a target contract, not a playtest claim. | Profile, XP, history, other vehicles, incident record. |
+| Fresh city, keep style | Rebuilds vehicles, traffic and decor from initial scenario state. Closes segments/rides/challenges once with `SCENARIO_RESET`; invalidates old-world jobs `WORLD_RESET`; increments `worldEpoch`, `learningEpoch`, `economyEpoch`; starts paused/`AUTO`. | Active profile with evidence, preferences, XP/level, daily set, rewards, mission progress; history closes as a new economy series without deleting prior series. |
+| Restore style | Activates a chosen profile version through the `learningEpoch` barrier. | Current physical world and progress; does not repair the world. |
+
+- `R` validates placement and zero colliders; no safe point → `NO_SAFE_POINT`.
+  It does not close a passenger-less ride if the route remains feasible.
+- In Academy, a ride with a passenger ends once as `FAILED` /
+  `RECOVERED_WITH_PASSENGER`, revenue 0, terminal, applying service/review
+  rules once. A second `R` closes nothing. In Chaos, the challenge declares
+  whether `R` invalidates the attempt; retry is immediately available.
+- A port that withdraws XP is refused with `XP_WITHDRAWN`; any mutation of
+  progress/profile/rewards by recovery is refused with `PROGRESS_MUTATED`.
+- World reset prepares first, writes a durable `SCENARIO_RESET` checkpoint
+  before committing world changes, closes each active activity once (no invented
+  revenue, no mission completion, no reward grant), invalidates old jobs,
+  starts a new economy epoch and marks replay discontinuity. A failed commit
+  keeps the previous checkpoint, world and epochs; repeated reset is
+  idempotent. History/daily/rewards/missions/profiles/XP stay intact.
+- The reset dialog is short and explicit. Failed preparation/commit keeps the
+  previous checkpoint.
+
+### 9.3 Destructible decor and play zones
+
+- Six archetypes (calibration proposals for thresholds): light fence, cone,
+  crate, bin, decorative sign, street furniture. Three playground zones
+  derived from real layout data: skid parking (largest intersection inset),
+  ramp (longest lane ≥ 60 m; ramp 12 m × 3.2 m × 0.6 m), demolition alley
+  (longest sidewalk ≥ 24 m) with 35 objects covering all six archetypes and
+  packs every fourth slot for chain reactions. Each zone has 3 intro points on
+  drivable surface and 2 routes. Edge policies: `REDIRECT_TO_ENTRY` (skid
+  parking), `CONTINUE_IN_LANE` (ramp), `STOP_AT_EDGE` (alley).
+- State machine `INTACT → MOVED → BROKEN`; `BROKEN` is terminal per
+  generation; only `restore`/`reset`/new generation reopens it. Impulses
+  accumulate per object; thresholds are `moveImpulseNs = mass × vMove` and
+  `breakImpulseNs = mass × vBreak` (provisional). Same impact path for
+  `MANUAL`, `LEARNING` and `AUTO`; source is counted, never used to alter
+  outcome.
+- Vehicle reaction: `min(impulse, mass × 12 m/s)` (e.g. 60 N·s on 1400 kg
+  changes velocity by 0.0429 m/s). Light objects do not act as invisible walls.
+  Displaced blocking objects remain physical obstacles and are reported to
+  the autonomous context via `queryObstacles` regardless of camera. Structural
+  buildings, road surfaces, intersections, STOP lines and signal heads are
+  never destructible; layout rules remain intact.
+- Event `DESTRUCTIBLE_BROKEN` carries stable event identity once per object +
+  generation with real instigator (vehicle or physical chain object); AI
+  impacts do not fabricate player credit. Chain depth ≤ 3, max 8 neighbours,
+  radius 2.6 m.
+- Caps: 96 objects/colliders, 192 active fragments, 6 live physical colliders
+  in the fixed 96-obstacle registry (90 may be buildings), 24 reactions per
+  incident, 256 retained identities, 4,096 replay events, 4 impact voices,
+  14 total voices, 8 audio buffers.
+- Feedback: 6 material playback rates — fence WOOD 0.82, crate WOOD 0.70,
+  cone PLASTIC 1.25, bin METAL 1.05, furniture METAL 0.60, decorative sign
+  GLASS 1.45; normalized intensity `min(1, impulse / breakImpulseNs)` with
+  light < 0.85. Before an audio user gesture, reaction is `AWAITING_GESTURE`
+  with visual `SHOCK_RING` and explicit “visual effect” text; visual feedback
+  never depends on audio. LOW quality reduces fragments (1 vs 3) only, never
+  state, events or obstacles.
+- Fragments are cosmetic: lifetime 120 ticks, `blocksTraffic: false`,
+  `producesScore: false`, `createsCollisions: false`; a full pool drops
+  excess fragments with a counter, never gameplay events.
+- Replay reads only the sealed recording chunk and keeps
+  `DESTRUCTIBLE_BROKEN`/`WORLD_RESET` in order; zero simulation, physics,
+  policy, award or learning artifacts. An absent event produces no reaction.
+- Checkpoint stores decor state, damage, transforms, session/world epoch and
+  checksum. Restore rejects foreign/corrupt/inconsistent snapshots and opens
+  a new generation. HUD shows short material/impact feedback without XP-loss
+  messaging.
+
+## 10. UI, panels and persistence interactions
+
+- All panels are read-only projections over domain read models; none keeps a
+  second source of truth or recalculates objectives/KPIs/XP.
+- Native `<button type="button">` triggers and `role="dialog"`
+  (`aria-modal="true"`, labelled/described). Focus enters the dialog;
+  `Tab`/`Shift+Tab` stay inside; `Escape` closes through the pause focus port
+  and restores previous focus. No listeners on `window`/`document` from
+  panels; driving keys remain game keys.
+- Closed panel refresh returns `SKIPPED_CLOSED` with zero reads/renders;
+  open panels refresh at most at 10 Hz and unchanged state returns
+  `SKIPPED_UNCHANGED`. Mission panel exposes `data-state`,
+  `data-attempt-state`, `data-failure`, `data-replay`; progress bars use
+  semantics, not colour alone.
+- Mission panel states: available, active, completed, failed (closed reason,
+  tick, reached progress), locked (missing prerequisites), inspected (no
+  attempts/writes), replay available (`attempt n of 8` + profile policy);
+  applied definition version is displayed, never the newest definition by
+  mistake. It never starts replay.
+- Progress panel shows balance, level, level progress, active time, at most
+  12 visible history rows, the three daily objectives, window, reset time,
+  timezone and expiry reason; no retry button.
+- Feedback after a consequence keeps mission outcome, style fidelity and
+  service consequence in separate lines and never shows XP-loss/penalty
+  promises. KPI/review decreases may be visible without touching XP.
+- Persistence interfaces are specified in [PERSISTENCE.md](PERSISTENCE.md).
+  Checkpoints store mission tracker snapshots, campaign journal, daily/XP
+  state, challenge/director state, Chaos decor/records and session epochs.
+  Restore re-verifies snapshots via real owners, never reapplies rewards, and
+  keeps Chaos and Academy progress separate.
+
+## 11. Acceptance checklist (target)
+
+- [ ] 8 campaign stages, 5-step tutorial, 8 stable mission IDs and standalone
+      comfort catalog behave as specified; stage completion needs real facts.
+- [ ] Mission schema states/failures/windows/budgets and both idempotency
+      registries satisfy fixed limits and snapshot/restore rules.
+- [ ] Comfort, follow, signals, city-copy, habit and fleet evaluators pass
+      their dedicated pass/fail/refusal cases with structural read-only
+      counters and 120 Hz windows.
+- [ ] Rewards settle once per identity, failed attempts consume attempt
+      numbers, unlocks are additive, base access never blocks existing taxis.
+- [ ] XP ledger sums exactly in micro-XP, carries fractional time, never
+      debits/lowers level, and rejects forged checkpoints.
+- [ ] Daily set has exactly 3 missions, at least one manual without learning,
+      stable seed/reload, DST 23/24/25 h, rollback/forward rules and no
+      offline/backlog XP.
+- [ ] All 12 V1 challenges validate; pure evaluators ignore HUD/caller
+      scores; director enforces offer/cooldown/deadline/free-taxi/attempt
+      rules; records only improve; demolition is Chaos-only.
+- [ ] Academy/Chaos isolation preserves fingerprints across 20 transitions;
+      recovery, reset and style restore have separate effects; no XP loss.
+- [ ] Destruction obeys one impact path, caps, structural exclusions, material
+      feedback and replay truth; Low quality never changes gameplay facts.
+- [ ] Every panel passes focus/Escape/no-global-listener/closed-panel-zero-work
+      checks and uses no XP-loss wording.

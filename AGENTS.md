@@ -6,9 +6,14 @@ an explicit ES-module layout designed for agents: small domain files, one
 composition root, a machine-readable asset manifest, and no hidden script-order
 globals.
 
-Read this file first. Then read `Docs/CODE_MAP.md` for the exact module graph.
-Format details live in `Docs/DATA_FORMATS.md`; asset inventory in
-`Docs/ASSETS.md`.
+Read this file first. Then read `Docs/README.md` for the documentation index
+and `Docs/CODE_MAP.md` for the exact module graph. Format details live in
+`Docs/DATA_FORMATS.md`; asset inventory in `Docs/ASSETS.md`; target product
+and feature designs for future systems live in `Docs/PRODUCT.md`,
+`Docs/ROADMAP.md`, `Docs/AUTOPILOT.md`, `Docs/LEARNING.md`, `Docs/TAXI.md`,
+`Docs/ECONOMY.md`, `Docs/MISSIONS.md` and `Docs/PERSISTENCE.md` (every
+capability is marked Implemented/Partial/Planned; `proposed:` paths do not
+exist yet).
 
 ## Start here
 
@@ -64,7 +69,7 @@ src/world/                  city, streets, arcology, tidal, biome, population,
 src/fx/                     procedural audio, rain/spray/skid effects
 src/ui/                     HUD, north-up atlas, photo studio, styles
 tools/                      static server, manifest, code map, verify, smoke
-Docs/                       architecture, formats, assets, conventions, map (current docs first; legacy docs below)
+Docs/                       architecture, formats, assets + target product/design docs
 ```
 
 ## Coordinate and unit conventions

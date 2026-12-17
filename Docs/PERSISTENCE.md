@@ -1,0 +1,747 @@
+# PERSISTENCE.md — Saves, profiles, integrity and recovery
+
+Status: source of truth for the target persistence design. **Implemented
+baseline:** the only durable data in the current base is the sprint best lap
+stored in `localStorage` under `shuto.sprint.v1.<routeIndex>` in
+`src/sim/race.js`. There is no IndexedDB repository, autosave, checkpoint,
+`.sdasave` file, profile export/import, writer lock or migration system today.
+Everything else in this document is **Planned** and uses proposed modules
+marked `proposed: src/...`.
+
+Numeric sizes, quotas and budgets are calibration/target proposals unless
+explicitly stated as existing base facts. Related documents:
+[PRODUCT.md](PRODUCT.md), [ROADMAP.md](ROADMAP.md), [MISSIONS.md](MISSIONS.md),
+[ARCHITECTURE.md](ARCHITECTURE.md), [DATA_FORMATS.md](DATA_FORMATS.md).
+
+## 1. Goals and principles
+
+- **Local single-player.** Saves live in the browser's local storage and in
+  user-managed export files. Clearing browser data or using another browser
+  does not transfer progress; explicit export/import is the backup and transfer
+  path. No server or account is required or claimed.
+- **One coherent tick.** World state and progress are captured at an
+  authoritative fixed-step boundary, never mid-step or from mixed ticks.
+- **No offline simulation.** Loading/restarting never credits offline rides,
+  revenue, reviews, daily progress or XP. The world resumes paused/`AUTO`.
+- **Explicit layers, distinct actions.** Local autosave, complete savefile
+  export/import (`.sdasave`) and driving-profile export/import are separate
+  operations with separate documents and UI actions.
+- **Replace, never add, on import.** A savefile load replaces the selected
+  progression/state with the file's values after a summary and confirmation. It
+  never calls reward/XP settlement; importing the same file twice changes XP
+  and rewards by zero.
+- **Detect corruption, not cheating.** Canonical JSON plus SHA-256 detects
+  accidental or un-stamped edits. A checksum is not a signature or anti-cheat;
+  a file rewritten and re-stamped must still satisfy schema, ownership and
+  replay invariants.
+- **Fail closed and preserve the old world.** Rejected reads, failed migrations,
+  failed commits, quota exhaustion and cancelled imports leave the prior
+  durable state intact. UI reports success only after a confirmed durable
+  commit.
+
+## 2. Persisted scope
+
+| Category | Persisted data | Reset isolation |
+| --- | --- | --- |
+| Driving profiles | Immutable `DrivingProfile` versions (`profileId`, `versionId`, `parentVersionId`, schema/engine versions, parameters, `evidenceByParameter`, `sourceSegmentIds`, `createdAt`, checksum), `ProfileDelta`, value provenance (`LEARNED`, `MANUAL_TUNING`, `BASE`, `IMPORTED`), derived version source category (`BASE`, `LEARNING`, `MANUAL_TUNING`) and activation pointer/sequence. | Style reset/import does not clear XP, missions, daily or revenue. |
+| Segments and telemetry | Closed control segments (identity, mode, eligibility, close reason, event order, chunk descriptors), scenario records, bounded raw telemetry and optional replay chunks. | Retention may evict old telemetry/replay; never active checkpoint/ledger. |
+| Mission progress | Exact mission tracker snapshot, campaign journal, replay/attempt records and applied definition versions. | `PROGRESS`, `CAMPAIGN` and `SETTINGS` reset independently. |
+| Daily and progression | Current daily set, calendar state (`highestObservedDate`), live rows/open rides/event registry, reward registry, `PlayerProgress` XP entries, active-time cursor and counters, daily record. | Profile reset/import never touches XP or daily credits. |
+| Challenges | Director state (seed, offer/instance, attempt, deadline, session/world identity), experience records, reward keys, attempt/last result. | Chaos records stay local to Chaos; academy challenge records separate. |
+| Economy and company | Economic epoch/clock, commercial ledger, review records, KPI day/month buckets, company ledger, investment journal, pending cost effects. | World reset opens a new economy epoch without deleting earlier history; company is separate from XP/profile. |
+| World checkpoint | Session kind/ID, world/learning/economy epochs, coherent tick, vehicle/actor states, routes, controller/FSM memory, opportunities already evaluated, signals, dispatch, rides/passengers, RNG seeds/cursors, event dedup, active profile/learning jobs, daily/XP/challenge/economy slots and destructible decor. | Academy and Chaos checkpoints are separate records; one live world. |
+| Settings | Key remaps, camera mode, `ControlPreferences` with monotonic version, units, quality, weather/scenario, audio/mute. | Settings reset writes only settings; missing row loads documented defaults. |
+| Chaos local state | Chaos profile copy, session checkpoint, local records/challenges, destructible decor snapshot. | Never contributes to Academy daily/XP/campaign/economy; style copy back is explicit. |
+
+### Current base persistence
+
+`src/sim/race.js` stores best sprint lap times in `localStorage` under
+`shuto.sprint.v1.<routeIndex>`. It remains an implementation detail of the
+base sprint mode. The target game does not store missions, XP, profiles,
+economy or world state there; those use the repository and file formats below.
+
+## 3. Proposed persistence modules
+
+| Proposed module | Responsibility |
+| --- | --- |
+| `proposed: src/core/persistence.js` | IndexedDB repository/ports, single-writer lock, schema steps, record validation, transactions, segment/checkpoint stores, bounded autosave pipeline, retention. |
+| `proposed: src/core/savefile.js` | Canonical JSON, SHA-256 envelope, `.sdasave` build/read/preview/staged atomic import. |
+| `proposed: src/core/profile-transfer.js` | Driving-profile export/import validation, V1→V2 profile document migration and explicit activation handoff. |
+| `proposed: src/ui/save-panel.js` | Save/load/export/profile dialogs, progress/cancel, preview summary and confirmation. |
+
+Factories are wired by `src/main.js`; no module constructs storage at import
+time. Cross-domain session/profile handles live in `src/core/runtime.js` or
+are explicit factory arguments. Domain owners retain their own snapshot/restore
+validation; persistence never invents a second domain model.
+
+## 4. Local database and repository
+
+### 4.1 Database and stores
+
+- Database name: `self-driving-academy`.
+- Local format identifier: `self-driving-academy-local`.
+- Target schema version: `2`, with explicit versioned upgrade steps.
+
+| Store | Primary key | Indexes | Contents |
+| --- | --- | --- | --- |
+| `meta` | `key` | — | Format/version markers and migrations. |
+| `profiles` | `versionId` | `byProfile` → `profileId` | Immutable driving-profile versions with checksums. |
+| `profileActivations` | `profileId` | — | Active version ID, activation sequence, tick/time, player/session identity. |
+| `segments` | `recordId` | `bySession` → `sessionId`; `byStatus` → `status` | Control segment manifests/chunks/seals and scenarios. |
+| `scenarios` | `recordId` | `bySession` → `sessionId` | Scenario records. |
+| `progress` | `recordId` | `bySession` → `sessionId`; `byStatus` → `status` | Tracker, campaign journal, daily/XP/challenge/company/world progress rows by category. |
+| `settings` | `playerId` | — | Runtime settings/control preferences. |
+| `checkpoints` | `checkpointId` | `bySession` → `sessionId`; `byGeneration` → `generation` | Coherent world checkpoint envelopes and bodies. |
+
+Schema step 1 creates `meta`, `profiles`, `profileActivations`, `segments`,
+`scenarios`, `progress` and `settings`. Schema step 2 adds `checkpoints` and
+the `byStatus` indexes on `segments` and `progress` without rewriting rows.
+Migration rules are in §10.
+
+### 4.2 One writer, explicit roles
+
+- Write authority is an exclusive Web Lock named
+  `self-driving-academy-persistence-writer`.
+- `claim()` is non-blocking. If another tab holds the lock, this page becomes
+  `READ_ONLY` with `WRITER_HELD_BY_OTHER_TAB`; every write is refused with
+  `WRITER_REQUIRED`. There is no unsafe fallback when Web Locks are missing:
+  the page stays read-only with `WEB_LOCKS_UNAVAILABLE`.
+- `wait()` queues explicitly (`WAITING`) and becomes `WRITER` when the holder
+  releases it; that is the supported transfer of writer authority. Reader
+  pages may read but never write.
+- Repository states: `CLOSED`, `OPENING`, `READY`, `BLOCKED_UPGRADE`,
+  `RELEASED_FOR_UPGRADE`, `FAILED`, `DISPOSED`; roles: `NONE`, `WRITER`,
+  `READ_ONLY`, `WAITING`, `RELEASED`.
+- A blocked upgrade reports `BLOCKED_UPGRADE` / `UPGRADE_BLOCKED` and retries
+  with `retryBlockedUpgrade()` after the blocking connection closes. If another
+  tab requests a newer schema, the current page enters
+  `RELEASED_FOR_UPGRADE` (`VERSION_CHANGE`), releases the writer lock and
+  closes its connection.
+- Open errors become `FAILED` (`OPEN_FAILED`/`OPEN_TIMEOUT`); a newer database
+  becomes `SCHEMA_TOO_NEW`.
+
+### 4.3 Record validation and transactions
+
+- Records are plain JSON with finite values. Limits: depth ≤ 24, ≤ 20,000
+  entries, body ≤ 262,144 bytes (256 KiB), complete record ≤ 1,048,576 bytes
+  (1 MiB). List queries return at most 512 rows; more is `LIST_LIMIT`.
+- Profile versions are immutable: overwriting an existing `versionId` with
+  different content is `IMMUTABLE_RECORD`; an older revision cannot replace a
+  newer one (`STALE_REVISION`); checksum is re-verified on read
+  (`PROFILE_CHECKSUM_MISMATCH`).
+- Multi-store commits are transactional. A failure mid-transaction leaves the
+  database exactly as before. Each write validates and measures records before
+  entering the transaction.
+- Deterministic crash injection points are `beforeCommit` (inside the
+  transaction after writes; an exception rolls back) and `afterCommit` (after
+  durable commit; an exception models death after commit). Results are
+  explicit: `COMMITTED`, `CRASHED_AFTER_COMMIT`, `REJECTED` with closed code.
+
+### 4.4 Profile and activation transaction
+
+- A profile version and its activation are written in one transaction over
+  `profiles` and `profileActivations`.
+- The activation must reference exactly the version written by the same
+  transaction (`REFERENCE_MISSING` otherwise). A derived version's parent must
+  already be stored (`REFERENCE_MISSING`): history has no gaps.
+- Activation sequence never moves backwards and the same sequence cannot point
+  to another version (`STALE_REVISION`). Repeating the exact same transaction
+  is idempotent: no second version and no pointer move.
+- Version source category is derived from stored provenance: `BASE` for a
+  root version, `MANUAL_TUNING` for a version naming interventions and
+  `LEARNING` for a version naming only driving segments. Individual values
+  keep explicit provenance (`LEARNED`, `MANUAL_TUNING`, `BASE`, `IMPORTED`);
+  import never rewrites learned values as manual tuning or vice versa.
+- Profile history reconstructs base→tip through stored parent links and reports
+  missing versions explicitly instead of filling gaps.
+
+### 4.5 Segments, queue and checkpoints
+
+- **Segment write:** three steps — manifest (declares chunk count and digest of
+  ordered events), event chunks, seal (finishes manifest and confirms digest).
+  Reading reconstructs reality from stored rows; an unsealed manifest, missing
+  chunk, out-of-order sequence or digest mismatch returns `INCOMPLETE` with
+  `UNSEALED_WRITE`, `MISSING_CHUNKS`, `ORDER_VIOLATION`, `DIGEST_MISMATCH` or
+  `SOURCE_INCOMPLETE`. It never fabricates missing events. Sequence is
+  monotonic and digest is FNV-1a 64 over the ordered list.
+- **Write queue:** FIFO bounded by `maxPending`. `enqueue` returns immediately
+  and writes off the tick hot path, one segment at a time. A full queue refuses
+  with `STORAGE_FULL`; the caller chooses retry/export/abandon.
+- **Checkpoint write:** only the `READY` `WRITER` may capture; a second tab is
+  refused `WRITER_REQUIRED`, a foreign writer token `WRITER_MISMATCH`. Same
+  tick/generation requests coalesce; a newer generation replaces a pending
+  preparation; older ticks/generations are `STALE_TICK`/`STALE_GENERATION`; a
+  concurrent commit is `COMMIT_IN_PROGRESS`. Envelope and snapshot commit in a
+  single transaction. A pre-transaction crash leaves no row; a post-commit
+  exception is `CRASHED_AFTER_COMMIT` with the row durable.
+
+## 5. Coherent checkpoints and resume
+
+### 5.1 Checkpoint content and capture
+
+A world checkpoint is a plain, frozen document containing at least:
+
+- session kind/ID, player/profile identity, `worldEpoch`, `learningEpoch`,
+  `economyEpoch`, objective tick and generation;
+- active profile/version reference, vehicles/actors (position, rotation,
+  velocities, class, control mode, FSM, route, segment, passengers), route and
+  controller/FSM numeric memory;
+- opportunities already evaluated, signals, dispatch jobs/pending claims and
+  accepted results, rides/passengers, RNG streams (seed + cursor), event
+  deduplication identities;
+- learning jobs (relaunchable descriptions, observations, accepted result
+  keys), economy clock/ledgers/reviews/KPI buckets, company ledger/investments,
+  mission tracker/campaign journal, daily calendar/progress, XP ledger,
+  challenge director/experience, settings reference and destructible decor
+  state for that session;
+- slot sizes, versions and checksum over canonical payload without the
+  `checksum` field.
+
+Capture is synchronous at the tick boundary and defensive: later live-world
+mutations do not alter the document. It is refused with `TICK_NOT_BOUNDARY` if
+the fixed-step loop is inside a step, and `SUBSYSTEM_TICK_MISMATCH` if any
+subsystem is not at the captured tick. Validation rejects missing/unknown
+fields, duplicate identities, dangling references, non-finite numbers, size
+overflow and incompatible versions; it never truncates a snapshot.
+
+> Current base limitation: the base has no world snapshot contract. Full
+> physical resume is a target requirement. The target restore must rehydrate
+> actor positions/routes/etc. from the snapshot rather than only re-adopting
+> metadata.
+
+### 5.2 Loading and launch
+
+- `loadLatest` checks the envelope checksum, envelope↔snapshot consistency
+  (tick, profile, epochs) and engine/physics/map/schema versions. A version
+  mismatch returns `INCOMPATIBLE` with detail; the old world is not resumed
+  silently, but its data can still be exported.
+- If the newest generation is invalid, older generations are tried with exact
+  reasons (`CHECKSUM_MISMATCH`, `TICK_MISMATCH`, `PROFILE_MISMATCH`,
+  `LEARNING_EPOCH_MISMATCH`, `INCOMPATIBLE_VERSION`). If none is valid the
+  result is `BLOCKED`/`CHECKPOINT_INVALID`, never an optimistic resume.
+  Checkpoint age is reported in ticks, not inferred from wall time.
+- Launch is always `PAUSED_AUTO`: paused, `AUTO`, input released, zero
+  `MANUAL` vehicles. Previously open segments become `INCOMPLETE` with reason
+  `RELOAD`; their IDs are reported.
+- Pending learning jobs are `RELAUNCH` only when `profileId` and
+  `learningEpoch` match the active profile/epoch. Otherwise they are
+  `INVALIDATED` with `PROFILE_MISMATCH`, `LEARNING_EPOCH_MISMATCH` or both.
+  Finished observations resume idempotently by `segmentId:observationId`;
+  already accepted results are kept and never settled again
+  (`rewardsReapplied: 0`).
+- Ledgers are read with the world and verified by digest; an unreadable ledger
+  blocks resume (`LEDGER_UNREADABLE`). Restore performs no writes. Daily set is
+  reconciled to the real current date before play resumes; old sets expire,
+  current sets persist, no offline XP/income is credited.
+- A checkpoint from another session or with a bad checksum is refused
+  (`FOREIGN_CHECKPOINT` / `CHECKPOINT_INVALID`), never accepted by name.
+
+### 5.3 Autosave pipeline
+
+- **Interval:** 1,800 ticks = 15 s at 120 Hz, anchored to multiples
+  (1,800, 3,600, …). A session starting at tick 0 never saves at tick 0. A
+  non-due tick costs one comparison and zero clock reads, captures or storage
+  writes. At most one synchronous snapshot is paid per interval.
+- **Bounded concurrency:** at most one generation preparing and one
+  committing. Overlapping due ticks are kept in a single newest-pending slot,
+  not a queue. The state machine is `IDLE → PREPARING → COMMITTING → IDLE`
+  (terminal `DISPOSED`); stages measured separately are capture, encode,
+  copy, transfer and commit. Encode/copy/transfer/commit run outside the tick;
+  the commit transaction is short and does not wait for worker messages.
+- **Protected facts:** commercial events, reward settlements, learning
+  invalidations and opportunity ticks live in a separate bounded registry,
+  attached to the next generation with tick ≤ generation tick and released only
+  after durable storage. A failed commit retains them. Overflow is
+  `PROTECTED_OVERFLOW`, which suspends the pipeline; `resume()` is an explicit
+  caller action after export/cleanup — facts are never silently dropped.
+- **Cycle order:** in one generation, write progress/campaign/settings rows
+  first (single transaction over `progress` + `settings`), then the checkpoint
+  row/generation (protected facts before checkpoint). A failed progress write
+  intentionally stops checkpoint publication so newer world state cannot sit on
+  older rewards. If progress succeeds and checkpoint fails, the next cycle
+  writes the checkpoint without losing progress.
+- **Close:** `close()` freezes periodic windows, waits for any in-flight
+  commit (never opens a second writer), writes progress, then requests and
+  awaits the final checkpoint at the closing tick. Result: `SAVED`, `PARTIAL`,
+  `FAILED`, `NOTHING_TO_SAVE` or `ALREADY_CLOSED`, with per-part states
+  (`COMMITTED`, `ALREADY_DURABLE`, `REJECTED`, `SKIPPED`, `NOT_REQUESTED`),
+  durable tick, `unsavedTicks`, code/message/retryable. A failed close remains
+  in RAM with UI `ERROR`; `retryClose()` retries progress and missing
+  checkpoint. Browser shutdown is not guaranteed; the last confirmed commit is
+  the recovery base.
+- **Status for UI:** simulated-time fields `tick`, `lastSavedTick`,
+  `unsavedTicks`, `commitAgeTicks`, `nextDueTick`; save-time fields
+  `lastAttemptAt`, `lastSuccessAt`, `lastErrorAt` and costs. View phases:
+  `IDLE`, `PENDING`, `SUCCESS`, `ERROR`, `CLOSING`, `CLOSED`; labels
+  `NOT_SAVED_YET`, `SAVING`, `SAVED`, `SAVE_FAILED`. `claimsCompletedSave` is
+  true only after a confirmed durable commit with zero unsaved ticks.
+
+### 5.4 Planning budgets (calibration target proposals)
+
+| Budget | Target |
+| --- | --- |
+| Full record / checkpoint generation | 1 MiB (`maxRecordBytes`) |
+| Record body (including protected-facts registry) | 256 KiB (`maxBodyBytes`) |
+| Pending worker/transfer payload | 16 MiB (`pendingWorkerPayloadBytes`) |
+| Optional replay storage window | 128 MiB (`optionalReplayStorageBytes`) |
+
+Capture cost is bounded by one snapshot per interval; encode and commit do not
+run in the tick. Slow storage never blocks tick progress; it increases
+`unsavedTicks`/`commitAgeTicks` and coalesces newer state.
+
+## 6. Progress rows and retention
+
+### 6.1 Progress/campaign/settings rows
+
+- Three save categories are isolated so a reset touches one: `PROGRESS`,
+  `CAMPAIGN`, `SETTINGS`. Reset functions never touch `profiles` or
+  `profileActivations`.
+- `progress` row `tracker:<sessionId>` stores the exact real mission tracker
+  snapshot (instances, objectives, verdicts, definition version, failure
+  reason, event/reward registries, counters). Before write, the snapshot is
+  passed through the real tracker restore; a state the tracker rejects becomes
+  `TRACKER_SNAPSHOT_INVALID` and is not written. Row lifecycle state is
+  derived from the snapshot, not accepted from the caller.
+- `progress` row `campaign:<sessionId>` stores the ordered campaign ledger
+  journal (`SETTLE` with real completion facts/paid verdict, `RESET` with
+  mission/tick). On write the journal is replayed in a fresh rewards ledger
+  and compared by canonical digest with live progress/rewards/unlocks/stats;
+  mismatch is `LEDGER_REPLAY_MISMATCH` or `CATALOG_MISMATCH`. The journal is
+  capped at 256 operations. It carries the catalog digest so another
+  definition version is rejected rather than mixed.
+- Settings row (`settings` store key `playerId`) is the runtime settings
+  contract including `ControlPreferences` and its monotonic version. Missing
+  rows load documented defaults with `settingsSource: DEFAULTS`; no preference
+  is invented. Reset writes documented defaults and moves preference version
+  only when values actually change.
+- Daily, XP, challenges, economy/company and world state are persisted as
+  coherent checkpoint slots/rows owned by their domains and validated by their
+  real parsers. A row exceeding the body budget is refused (`BODY_TOO_LARGE`),
+  never truncated.
+
+### 6.2 Retention, quotas and deletion
+
+- Two separate domains with separate byte quotas:
+  - `INTERVENTION_TELEMETRY`: closed control segments and compacted telemetry
+    chunks. Proposed quotas: 32 MiB RAM and 16 MiB durable ingress; the
+    durable telemetry DB quota must be published explicitly, never treated as
+    unlimited.
+  - `WORLD_RECORDER`: sealed replay chunks and anchored checkpoints. Proposed
+    quotas: 32 MiB RAM (33,554,432 B) and 128 MiB durable optional replay
+    storage (134,217,728 B).
+- Quotas are bytes, never durations. Missing/null/infinite/non-integer quota
+  is `QUOTA_MISSING`, not “unlimited”.
+- Retention works on a validated inventory of artifacts with domain, kind,
+  sequence, RAM/DB bytes, clip identity, protection and status. A segment in
+  the recorder domain or unknown type is rejected.
+- **Export before delete:** cleanup requires an export document
+  (`self-driving-academy-retention-export`, format version 1) of the exact
+  domain with totals and SHA-256 over canonical JSON. `planCleanup` refuses
+  without the export digest (`EXPORT_REQUIRED`); `applyCleanup` recomputes and
+  refuses if inventory changed (`EXPORT_MISMATCH`).
+- Criteria: `OLDEST_FIRST` (ascending sequence, tie by artifact ID UTF-16
+  order), `LARGEST_FIRST` (declared bytes descending), `WHOLE_DOMAIN`.
+  Optional target bytes and `maxEvictions`. Plan/result expose before/after,
+  evicted and retained. Plans are deterministic; applying an unknown, modified
+  or twice-applied plan is refused (`PLAN_UNKNOWN`, `PLAN_STALE`).
+- **Protected rows** (`PROFILE`, `PROGRESS`, `ACTIVE_CHECKPOINT`,
+  `DEDUP_LEDGER`) consume quota but are never eviction candidates. If only
+  protected rows exceed quota, state is `PROTECTED_OVERFLOW`; cleanup evicts
+  nothing and returns `NOTHING_TO_EVICT`.
+- **Partial clip:** if eviction touches only part of a sealed clip, retained
+  rows are re-declared `PARTIAL` with reason `RETENTION_EVICTED` and exact
+  `missingSequences` in result, inventory and next export.
+- Closed codes: `QUOTA_MISSING`, `INVENTORY_INVALID`, `DOMAIN_UNKNOWN`,
+  `CRITERION_UNKNOWN`, `REQUEST_INVALID`, `EXPORT_REQUIRED`,
+  `EXPORT_MISMATCH`, `PLAN_UNKNOWN`, `PLAN_STALE`, `PROTECTED_EVICTION`,
+  `NOTHING_TO_EVICT`.
+- Raw telemetry retention target: recent 30 minutes of manual-driving
+  telemetry, pinned segments retained, aggregate evidence kept separately.
+  Retention may delete old replay chunks but never the active checkpoint,
+  commercial ledger, XP dedup evidence or current profile/progress. On quota
+  pressure the game offers export and deletion of old replays; it never
+  auto-deletes current profile/progress.
+
+## 7. Complete savefile `.sdasave`
+
+### 7.1 Envelope and payload
+
+Envelope fields: `format = "self-driving-academy-save"`, `formatVersion = 1`,
+`integrityVersion = 1`, `schemaVersion = 1`, `createdAt`, `payload`,
+`checksum`.
+
+| Payload slot | Content |
+| --- | --- |
+| `versions` | `engine`, `physics`, `map`, `schema` identities for the payload. |
+| `sessions.ACADEMY` / `sessions.CHAOS` | Session archive for each kind: checkpoint/envelope, progress/tracker, campaign journal, settings, profile reference, scenarios, daily/XP, economic ledger/reviews/KPI and company/challenge slots as applicable. `null` means absent, not an empty session. |
+| `decor.ACADEMY` / `decor.CHAOS` | Destructible decor snapshot bound to `sessionId`/`worldEpoch` with its checksum. |
+| `optional.replays` | Up to 4 optional replay files encoded in base64 with declared decoded sizes. Missing replays do not invalidate the save. |
+| `sizes` | Canonical byte size per slot, total and cap. |
+
+The two sessions stay separate: the same `sessionId` in both slots is
+`DUPLICATE_SESSION`; reported total XP is the sum of balances, never a merge.
+Versions are explicit: `formatVersion` describes file layout,
+`integrityVersion` describes integrity rules, `schemaVersion` describes the
+payload, and `payload.versions.schema` names the payload schema. A newer
+format is refused before checksum interpretation; a newer schema is refused
+after checksum passes.
+
+Planning budgets (reconciled calibration target proposals, not current
+measurements): body/record limits from §4.3; optional replays ≤ 4 and ≤ 4 MiB
+decoded total; savefile cap 12,285,272 bytes, under the 16 MiB ingress budget.
+The implementation must publish one versioned budget table and measure files
+with a representative fixture rather than inherit conflicting legacy sizes.
+
+### 7.2 Canonical JSON and checksum
+
+- Checksum algorithm: SHA-256 over the UTF-8 bytes of canonical form
+  `SDA-CJSON-1` of the envelope **without** the top-level `checksum` field. It
+  covers metadata, versions, both sessions, both decor slots, replays and the
+  size balance; it never includes itself. Construction and reading use the
+  same function.
+- `SDA-CJSON-1`: only finite JSON values; reject duplicate keys before
+  hashing; sort object keys lexicographically by UTF-16 code units at every
+  level; preserve array order; no Unicode normalization; `JSON.stringify`
+  tokens with no whitespace; `-0` becomes `0`; safe integers only; base64 is
+  syntactically validated and decoded length must match declared size; dates
+  are ISO-8601 UTC strings; SHA-256 is 64 lowercase hex characters; dangerous
+  keys (`__proto__`, `constructor`, `prototype`) are rejected.
+- Strict parsing rejects duplicate keys, trailing content, `NaN`/`Infinity`,
+  truncated input and invalid literals before any value is used.
+
+### 7.3 Read order and closed rejections
+
+Read order is:
+1. byte/depth/size budget;
+2. strict JSON parse (duplicate key, trailing content, invalid literal);
+3. `format`, `formatVersion`, `integrityVersion`;
+4. canonicalization and canonical size budget;
+5. checksum (algorithm, canonicalization, value);
+6. `schemaVersion` and payload schema;
+7. session/decor/replay slots and ownership;
+8. size balance.
+
+Checksum passes before schema/migration checks, so a re-stamped invalid schema
+is still rejected. A rejected file causes zero writes.
+
+| Case | Closed code |
+| --- | --- |
+| Edit without updated checksum (including XP) | `CHECKSUM_MISMATCH` |
+| Duplicate key | `DUPLICATE_KEY` |
+| Truncated file / content after document | `PARSE_ERROR` / `TRAILING_CONTENT` |
+| File over cap | `FILE_TOO_LARGE` |
+| Missing checksum / unknown algorithm / canonicalization | `MISSING_FIELD` / `UNSUPPORTED_ALGORITHM` / `UNSUPPORTED_CANONICALIZATION` |
+| Unknown integrity rules | `UNSUPPORTED_INTEGRITY` |
+| Newer file format | `FORMAT_VERSION_TOO_NEW` |
+| Newer/unknown schema after checksum passed | `SCHEMA_TOO_NEW` / `UNSUPPORTED_SCHEMA` |
+| Invalid/oversized replay | `REPLAY_INVALID` / `REPLAY_TOO_LARGE` |
+| Unsafe counter / invalid number | `INVALID_COUNTER` / `INVALID_NUMBER` |
+| Decor belongs to another session/epoch | `DECOR_SESSION_MISMATCH` |
+| Same session ID in both slots | `DUPLICATE_SESSION` |
+| Active session absent / no sessions | `ACTIVE_SESSION_MISSING` / `SAVEFILE_EMPTY` |
+| Bare legacy session archive, not savefile | `LEGACY_SAVEFILE` |
+| Missing or stale preview confirmation | `PREVIEW_REQUIRED` / `PREVIEW_STALE` |
+| Non-writer tab | `WRITER_REQUIRED` |
+| User cancel / world cannot be staged | `CANCELLED` / `WORLD_PREPARE_FAILED` |
+
+Additional profile/slot-level rejection codes from §8 apply when a contained
+profile fails validation.
+
+### 7.4 Export flow
+
+- Export pauses the session, closes the open segment with an explicit capture
+  reason, captures one coherent generation and reads only durable stores plus
+  the owner's current decor snapshot. It never invents values or writes.
+- Payload never combines the world checkpoint of one generation with rewards or
+  economy rows of another. Snapshot and base64 conversion enforce byte caps;
+  hashing/encoding obey the bounded pipeline.
+- Export/import are a four-step job with fraction 0–1 and cooperative
+  `cancel()` between phases and before commit. UI shows “Preparing file”,
+  then “File ready for download”; this is distinct from `AUTOSAVE_SAVED`.
+  `claimsBrowserWrite` is always false: the browser cannot confirm that a file
+  reached disk.
+- File save/load actions are available from start/pause menus. A corrupt or
+  incompatible file never touches the live session; export remains available
+  even if the renderer cannot start.
+
+### 7.5 Preview, staging and atomic import
+
+- `preview` validates the whole file and returns a summary (sessions, tick,
+  XP/level, daily, company/KPI, profile, scenarios, decor, replays, checksum,
+  sizes) plus current state it would replace. Preview writes nothing.
+- Import requires the exact `previewId` of the displayed summary
+  (`PREVIEW_REQUIRED`/`PREVIEW_STALE` otherwise). The player confirms
+  replacement after seeing that save loading replaces current progress (this is
+  a separate choice, not a gameplay XP penalty).
+- Before the transaction, a world port prepares a fresh generation/decor
+  without touching the live world. Then one transaction over `profiles`,
+  `profileActivations`, `checkpoints`, `progress`, `settings`, `scenarios` and
+  `meta` (plus domain rows) replaces both sessions' data. In the same
+  transaction rows are re-read and compared with the archive digests: XP
+  totals, micro-XP balance, daily rewards and settlements.
+- Only after commit is the prepared world published. Refusal, cancel or
+  staging failure discards it and leaves the DB byte-identical. No
+  `settle`, `creditMission`, `creditDaily` or `recordDailyReward` is called on
+  import; rewards are replaced, not added. A second import of the same file
+  reports `xpDelta: 0`, unchanged daily reward count and same economic revision.
+- Launch after replacement: `PAUSED_AUTO`, input released, zero `MANUAL`
+  vehicles. Open segments become `INCOMPLETE` (`RELOAD`); jobs relaunch only on
+  matching `profileId` + `learningEpoch`, otherwise invalidated; already
+  accepted results are not replayed (`rewardsReapplied: 0`); daily set is
+  reconciled to real date; no offline income/XP.
+- Import/export always requires writer role (`WRITER_REQUIRED` in a second
+  tab). A legacy session archive must be explicitly wrapped into a savefile
+  slot, preserving its inner document/checksum; it is never guessed as a
+  savefile.
+
+## 8. Driving-profile export and import
+
+### 8.1 Export document
+
+Envelope: `format = "self-driving-academy-profile-export"`,
+`formatVersion = 1`, `schemaVersion = 1`, `units = "SI"`, `createdAt`,
+`engineVersion`, and `checksum` (SHA-256 over canonical `SDA-CJSON-1` of the
+whole document without `checksum`). Sections: `profile`, `aggregates`,
+`telemetry`, `checksum`.
+
+- `profile`: `profileId`, version source category (`BASE`, `LEARNING` or
+  `MANUAL_TUNING`), `activeVersionId`, activation metadata, list of versions
+  and reserved-key map. Values inside versions retain provenance including
+  `IMPORTED` where applicable. Every version retains `versionId`,
+  `parentVersionId`, `depth`, `createdAt`, `engineVersion`, source, version
+  checksum, parameters with units and full provenance (origin, source
+  segments/interventions, delta changes). Reader recomputes every version
+  checksum (`PROFILE_CHECKSUM_MISMATCH`); a history gap is
+  `HISTORY_INCOMPLETE`.
+- Reserved keys remain `null`: a reserved key with a value (`RESERVED_KEY_SET`),
+  missing (`RESERVED_KEY_MISSING`) or usable key placed in the reserved map
+  (`RESERVED_KEY_INVALID`) is refused. Unknown parameters are
+  `UNKNOWN_PARAMETER`. In V1, reserved keys cannot receive values
+  (`RESERVED_KEY_IN_V1`).
+- `aggregates`: recomputed counts (versions, base/derived/manual-tuning/learning
+  versions, parameters, reserved parameters, source segments/interventions),
+  indicator rows (id, unit, state, value, sample size, reason) and per-key
+  aggregate evidence (effective count, quality, uncertainty, source segments).
+  Reader recalculates counts and refuses mismatch (`AGGREGATE_MISMATCH`).
+- `telemetry`: references to segment IDs only by default (`included = false`,
+  `rawEventCount = 0`). Raw events are included only when the caller explicitly
+  requests them, capped at 512 events (`TELEMETRY_LIMIT_EXCEEDED` above cap).
+  The repository export path never exposes raw telemetry; raw evidence is not
+  included automatically.
+- Reader limits: 1 MiB and depth 24 (`FILE_TOO_LARGE`, `DEPTH_EXCEEDED`);
+  strict parse rejects duplicate key, trailing content and invalid literals.
+  Active values, reserved keys and all versions are returned only after full
+  validation; no partial activation occurs.
+- Export/import of a profile never includes or changes campaign progress, XP,
+  daily, settings, economy or company.
+
+### 8.2 Validated import and explicit activation
+
+- Import order: size/format/schema version checks; strict parse; full document
+  validation (units, ranges, unknown/reserved keys, every version checksum,
+  document checksum, provenance, complete history, depth); identity checks
+  (`profileId`, `engineVersion`, optional `playerId`); history budget. Any
+  refusal is a closed code with message/path and leaves profile, versions and
+  activation byte-identical.
+- Version newer than build: `FORMAT_VERSION_TOO_NEW` or `SCHEMA_TOO_NEW` before
+  checksum interpretation; `ENGINE_INCOMPATIBLE` for engine mismatch. A
+  version cannot be guessed from a newer schema.
+- Import writes all reconstructed versions in one `profiles` transaction:
+  every row belongs to the imported profile (`REFERENCE_MISSING`), version IDs
+  are unique (`INVALID_RECORD`), stored rows are immutable
+  (`IMMUTABLE_RECORD`), and every parent is stored earlier or already present.
+  A failure rolls back (`IMPORT_WRITE_FAILED`). Import **never activates**:
+  `activated: false`, `activation: null`, even if the document names an active
+  version.
+- Activation is a separate explicit step: the version must already exist in
+  the store and match profile/engine/tick. It opens the `learningEpoch` barrier
+  at the next tick boundary, closes the current segment with `PROFILE_CHANGE`,
+  invalidates old-epoch learning jobs and publishes one common activation for
+  all taxis/civilians. Only after the barrier resolves does it persist the
+  activation pointer and resulting `learningEpoch` together through the atomic
+  profile/activation transaction, so reload cannot reuse an old epoch or
+  reapply accepted segments. `TICK_NOT_REACHED` is `PENDING` with no
+  activation write; barrier refusal writes nothing; `ALREADY_ACTIVE` creates
+  no second barrier. Old-epoch late results are refused
+  (`LATE_RESULT`/`STALE_GENERATION`).
+- Import never reads or writes `progress`, `settings` or economy rows.
+- Profile-transfer codes include: `CHECKSUM_MISMATCH`, `DUPLICATE_KEY`,
+  `PARSE_ERROR`, `TRAILING_CONTENT`, `FILE_TOO_LARGE`, `DEPTH_EXCEEDED`,
+  `INVALID_LITERAL`, `MISSING_FIELD`, `UNSUPPORTED_ALGORITHM`,
+  `UNSUPPORTED_CANONICALIZATION`, `UNSUPPORTED_INTEGRITY`,
+  `FORMAT_VERSION_TOO_NEW`, `SCHEMA_TOO_NEW`, `CATALOG_TOO_NEW`,
+  `CATALOG_UNSUPPORTED`, `INVALID_PROFILE`, `UNKNOWN_KEY`,
+  `UNKNOWN_PARAMETER`, `UNIT_MISMATCH`, `VALUE_OUT_OF_RANGE`,
+  `ENGINE_INCOMPATIBLE`, `IMPORT_PROFILE_MISMATCH`, `IMPORT_PLAYER_MISMATCH`,
+  `HISTORY_TOO_DEEP`, `IMPORT_TARGET_NOT_FOUND`, `IMPORT_TARGET_MISMATCH`,
+  `IMPORT_STORE_REJECTED`, `IMPORT_WRITE_FAILED`, `IMPORT_STALE_ACTIVATION`,
+  `IMPORT_BARRIER_REJECTED`, `IMPORT_ACTIVATION_MISSING`,
+  `IMPORT_ACTIVATION_STALE_TICK`, `PROFILE_CHECKSUM_MISMATCH`,
+  `HISTORY_INCOMPLETE`, `RESERVED_KEY_SET`, `RESERVED_KEY_MISSING`,
+  `RESERVED_KEY_INVALID`, `RESERVED_KEY_IN_V1`, `AGGREGATE_MISMATCH`,
+  `TELEMETRY_LIMIT_EXCEEDED`.
+
+### 8.3 V1→V2 profile document migration
+
+- Separate version axes remain explicit: profile `schemaVersion`, catalog
+  version (e.g. a versioned catalog identifier), and engine version. V2 uses
+  `schemaVersion = 2` plus `catalogVersion`.
+- Explicit V1→V2 migration preserves every V1 value, unit, provenance and
+  historical evidence. Missing keys receive the catalog default marked
+  `DEFAULT`/`CATALOG_DEFAULT` with no fabricated evidence/confidence/
+  uncertainty. Reserved V2 keys may remain `null` with `RESERVED_UNSET`.
+- The migrated document keeps `migratedFrom` containing the full V1 document
+  and original checksum; `rollbackProfileV2ToV1` restores it exactly. A
+  post-migration V2 edit that cannot be represented in V1 is refused with
+  `MIGRATION_NOT_REPRESENTABLE`.
+- UI labels support state (`SUPPORTED`, `DEFAULT_ONLY`, `RESERVED`) and origin
+  (`PLAYER_SET`, `INHERITED_V1`, `DEFAULT`, `UNSET`). V2 parser rejects newer
+  or unsupported schema/catalog before interpreting values. The V2 read model
+  does not replace immutable stored V1 profile rows.
+
+## 9. Savefile/profile UX and accessibility
+
+- Start and pause menus expose separate “Save game to file”, “Load game from
+  file”, and profile export/import actions. Exporting a profile is visibly
+  distinct from saving the whole game.
+- Save/load dialogs use native buttons and `role="dialog"`, labelled/described,
+  focus entering and trapped (`Tab`/`Shift+Tab`), `Escape` cancelling through
+  the pause focus port with focus restored, and no global listeners added by
+  the dialog.
+- Export/import jobs show step, fraction/indeterminate state and Cancel while
+  running. Results are shown only after real outcomes: pending, success, or
+  error with closed code/stage/tick. For file export, “file ready for download”
+  never claims the browser wrote to disk.
+- Import shows a summary preview and requires explicit confirmation of that
+  exact preview. For a complete savefile, the summary states that loading
+  replaces current progress; for a profile import, it states that import does
+  not activate and does not change progress/economy.
+- Quota/failure UI offers export and deletion of old replays, with checksum
+  verification, rather than automatically deleting current data. A save
+  failure keeps the current world interactive or safely paused according to the
+  operation; session switching does not abandon unsaved state on `SAVE_FAILED`.
+- A load/import/world restore starts paused/`AUTO` with input released, so the
+  player sees the restored mode/tick/health before driving.
+
+## 10. Versioning and migrations
+
+Version axes are independent and stored explicitly; none is inferred from data
+shape:
+
+- local DB schema (`self-driving-academy` version 2);
+- local record envelope/format (e.g. `self-driving-academy-local` record
+  format);
+- savefile format, integrity and payload schema (`formatVersion`,
+  `integrityVersion`, `schemaVersion`, `payload.versions.schema`);
+- payload engine/physics/map versions;
+- driving-profile schema, engine and parameter-catalog versions;
+- economy clock, pricing, review model and cost schedule versions;
+- daily generator/template catalog versions, challenge template versions, XP
+  rule and level table versions.
+
+Rules:
+
+- Each supported upgrade is an explicit versioned step; no step is deduced from
+  row presence. Requesting/migrating from a version newer than the build is
+  `SCHEMA_TOO_NEW` before opening with fewer stores.
+- Local DB migration runs inside the adapter upgrade transaction. Before
+  changing anything, create a pre-migration export document
+  (`self-driving-academy-save-migration-export`, format version 1) containing
+  all source rows, source/target schema versions, a document checksum and a
+  separate row digest. The schema marker in `meta` is declared as
+  source/target, not copied as user data.
+- A failed migration reopens the source version and reports `untouched` only
+  if row digest equals the pre-migration digest. Recovery refuses a non-empty
+  target (`RECOVERY_TARGET_NOT_EMPTY`), writes all exported rows in one
+  transaction and recomputes the digest in that transaction; mismatch rolls
+  back (`RECOVERY_WRITE_FAILED`). An edited export is refused
+  (`EXPORT_CHECKSUM_MISMATCH`) before any write.
+- Version-specific profile/document migrations preserve provenance; missing
+  evidence stays missing, never becomes zero. An incompatible world checkpoint
+  can be exported but is not silently loaded (`INCOMPATIBLE`).
+- Historical entries (costs, reviews, KPI buckets, tariff settlements) keep the
+  model/pricing version that produced them; changing a model creates a new
+  version and does not rewrite stored history.
+
+## 11. Error handling and recovery summary
+
+| Failure | Behavior |
+| --- | --- |
+| `STORAGE_FULL` / quota pressure | Commit refused; world/current data kept; facts remain pending for retry; UI offers export + old-replay cleanup; never auto-deletes current profile/progress/checkpoint/ledger. |
+| `SAVE_FAILED` during session switch/reset | Epochs, checkpoints, jobs, input and current world unchanged; switch/reset can be retried. |
+| Failed autosave/progress write | Previous coherent generation remains recovery base; no newer checkpoint published over older rewards; status shows real error. |
+| Failed checkpoint commit | World keeps running/paused safely; previous checkpoint remains; retry at next due tick or explicit close retry. |
+| Invalid newest checkpoint | Try older generations, report each skipped identity/tick/generation/reason; all invalid → blocked restore, not optimistic. |
+| Duplicate/stale tab writer | Read-only until explicit writer wait/transfer; stale token/tick/generation refused. |
+| Corrupt savefile/profile | Rejected with closed code before any write; live session untouched; export of current state still available. |
+| Failed migration | Source DB byte-identical, pre-migration export available, recovery runs atomically. |
+| Incompatible version | Export/backup allowed; old world not resumed silently; new scenario can use retained/exported progress where schema permits. |
+| `PROTECTED_OVERFLOW` | Pipeline suspends; no silent loss of commercial/reward/learning facts; resume after export/cleanup. |
+| Checkpointing while GPU/device lost | Prepared capture stays in RAM as a consistent copy; durable commit refused with `DEVICE_LOST` until recovery integration, then published from RAM. |
+
+Core storage/integrity codes (closed vocabulary extended by domain-specific
+codes above): `STORAGE_FULL`, `SAVE_FAILED`, `WRITER_HELD_BY_OTHER_TAB`,
+`WRITER_REQUIRED`, `WEB_LOCKS_UNAVAILABLE`, `MIGRATION_FAILED`, `OPEN_FAILED`,
+`OPEN_TIMEOUT`, `SCHEMA_TOO_NEW`, `LIST_LIMIT`, `IMMUTABLE_RECORD`,
+`STALE_REVISION`, `REFERENCE_MISSING`, `SNAPSHOT_INVALID`,
+`FOREIGN_CHECKPOINT`, `CHECKPOINT_INVALID`, `TICK_NOT_BOUNDARY`,
+`SUBSYSTEM_TICK_MISMATCH`, `STALE_TICK`, `STALE_GENERATION`,
+`COMMIT_IN_PROGRESS`, `PROTECTED_OVERFLOW`, `CHUNK_TOO_LARGE`,
+`CHECKPOINT_COMMIT_FAILED`, `SCENARIO_RESET`, `WORLD_RESET`,
+`SESSION_SWITCH`, `PROFILE_MISMATCH`, `LEARNING_EPOCH_MISMATCH`.
+
+## 12. Acceptance criteria
+
+- [ ] Only the four target documents are not part of runtime; target code adds
+      no storage outside the documented repository/file paths and keeps
+      `shuto.sprint.v1.<routeIndex>` only as base sprint best-lap storage.
+- [ ] Local DB opens at version 2, creates/upgrades through explicit steps,
+      refuses newer versions without destructive open, and leaves a failed
+      migration byte-identical (`untouched`) with a verifiable pre-migration
+      export/recovery path.
+- [ ] Single writer via Web Locks: second tab read-only, writes
+      `WRITER_REQUIRED`, explicit wait transfer, no fallback without Web Locks.
+- [ ] Record limits, immutability, profile checksum re-verification, atomic
+      profile+activation with parent/sequence rules and crash injection
+      (`beforeCommit` rollback, `afterCommit` durable) are verified.
+- [ ] Segment three-step write reports every incomplete reason without
+      inventing events; bounded FIFO queue refuses overflow with `STORAGE_FULL`.
+- [ ] Coherent checkpoint capture rejects non-boundary/mixed ticks; envelope and
+      snapshot commit atomically; load verifies checksum/consistency/versions
+      and falls back past invalid generations with reasons.
+- [ ] Autosave runs at 1,800-tick multiples, skips tick 0, costs nothing on
+      non-due ticks, bounds one preparing + one committing generation, coalesces
+      newest pending, protects facts, writes progress before checkpoint, and
+      reports saved only after durable commit with zero unsaved ticks.
+- [ ] Close succeeds/partially fails/fails with exact statuses and retry;
+      world switch/reset on failed save leaves world/epochs/input unchanged.
+- [ ] Restore launches `PAUSED_AUTO`, releases input, sets zero `MANUAL`, marks
+      open segments `INCOMPLETE/RELOAD`, relaunches only matching-epoch jobs,
+      invalidates others, reapplies zero accepted rewards and credits zero
+      offline time/income/XP.
+- [ ] Progress resets are isolated; tracker snapshots round-trip through real
+      restore; campaign journal replay digest rejects mismatches; settings
+      defaults are explicit.
+- [ ] Retention uses separate byte-quota domains, export-before-delete,
+      deterministic criteria, protected rows, partial-clip declaration and
+      closed failure codes; no current profile/progress is auto-deleted.
+- [ ] `.sdasave` envelope/checksum matches `SDA-CJSON-1`; every rejection case
+      is refused in the documented order before any write; round-trip preserves
+      both sessions/decor/optional replays separately; import preview requires
+      exact confirmation; failed/cancelled staging leaves DB byte-identical.
+- [ ] Import replaces rather than adds; a second identical import yields
+      `xpDelta: 0` and no duplicate reward; no settlement path runs on import;
+      post-import launch is `PAUSED_AUTO` with no offline credit.
+- [ ] Profile export uses aggregate evidence, never raw telemetry from the
+      repository path, caps explicit raw telemetry at 512 events, validates all
+      versions/checksums/history, and never touches progress/settings/economy.
+- [ ] Profile import writes all versions atomically without activation; explicit
+      activation waits for the next tick boundary through the learning barrier
+      and persists with the activation transaction; stale/foreign activation is
+      refused.
+- [ ] V1→V2 profile migration preserves values/units/provenance/evidence, marks
+      defaults/reserved keys correctly, retains exact V1 rollback and refuses
+      non-representable edits.
+- [ ] Save/load/export/profile UI provides progress, cancel, summary, exact
+      preview confirmation, real error/success reporting, accessible focus
+      handling and no claim that the browser confirmed a disk write.

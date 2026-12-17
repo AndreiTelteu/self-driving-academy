@@ -1,0 +1,468 @@
+# Profiles
+
+This document defines the planned **immutable driving-profile model**, its
+version history, atomic fleet rollout, maneuver continuity, restore/import/new
+profile paths, and UI expectations. None of these systems exists in the current
+base.
+
+Related documents: [Architecture](ARCHITECTURE.md) for the composition root
+and frame loop, [Data formats](DATA_FORMATS.md) for pack/manifest conventions,
+[Parameters](PARAMETERS.md) for the catalog, [Telemetry](TELEMETRY.md) for
+evidence capture, and [Learning](LEARNING.md) for how a learned delta reaches a
+profile version.
+
+## Status
+
+`Status: Planned` — the base has **no profiles, no profile store, no fleet
+style activation, no restore/import flow and no learning epochs**. The only
+persistent game data in the base is sprint best times stored under
+`localStorage` key `shuto.sprint.v1.<routeIndex>` for the four sprint routes in
+`src/sim/race.js`; that data is unrelated to driving profiles.
+
+`Status: Implemented in base` — `src/core/runtime.js` is the only sanctioned
+home for cross-domain mutable state (`sim`, `city`, `skywellSources`), and
+`src/main.js` is the only composition root. Any future profile system must be
+created by `src/main.js` through factories and passed explicitly; it must not
+introduce global variables such as `window.GARAGE`, `window.FLEET`,
+`window.EDEN_DATA` or `window.createX`.
+
+## Proposed module map
+
+All paths below are proposals; they do not exist in the base.
+
+| Proposed module | Contract |
+| --- | --- |
+| `proposed: src/sim/profiles.js` | Immutable profile versions, checksum, history, delta application, restore/import/new-profile barrier |
+| `proposed: src/sim/learning.js` | Evidence, validation, estimator queue, delta composition and profile pipeline |
+| `proposed: src/sim/telemetry.js` | Mode/segment lifecycle and telemetry facts referenced by profile provenance |
+| `proposed: src/world/fleet.js` (existing file, planned extension) | Fleet registry profile reference and atomic activation at a common tick |
+| `proposed: src/ui/profiles.js` | Profile panel, version history and active-target read view |
+| `proposed: src/ui/learning.js` | Explanation and notification views fed by real learning results |
+
+The future implementation may split these into smaller factory modules, but
+ownership boundaries must remain: the store does not publish, activation does
+not decide deltas, estimators do not write versions, and UI does not invent
+versions.
+
+## Profile and delta model
+
+`Status: Planned`
+
+Engine code version, parameter-schema/catalog version and profile version are
+separate concepts. A style change must not silently change engine behavior; any
+engine or schema change is explicit and compatibility is validated.
+
+A profile version is immutable and contains at least:
+
+| Field | Meaning |
+| --- | --- |
+| `profileId` | Logical profile namespace (for example an academy profile or a distinct mode profile) |
+| `versionId` | Unique identifier within the store |
+| `parentVersionId` | Explicit parent, or `null` for a base version |
+| `schemaVersion` | Declared profile schema version |
+| `engineVersion` | Engine contract version that produced/validates this version |
+| `catalogVersion` | Declared parameter catalog version when applicable |
+| `parameters` | Complete canonical SI values for the profile's keys |
+| `evidenceByParameter` | Provenance and evidence summary per key, if any |
+| `sourceSegmentIds` | Accumulated source segment identifiers in the chain |
+| `sourceInterventionIds` | Accumulated intervention identifiers in the chain |
+| `createdAt` / audit metadata | Creation metadata; never used to schedule simulation work |
+| `provenance` | Base/derived/imported/manual-tuning origin and reason |
+| `checksum` | Deterministic content checksum |
+
+The checksum is a deterministic **FNV-1a 64-bit** hash over the canonical
+content (sorted parameters, provenance, depth, metadata), not a cryptographic
+signature. It must be stable across reads and change whenever a value, engine,
+parent or provenance changes. `verifyProfileVersionChecksum` must be able to
+recheck any record.
+
+A profile is **deeply frozen**: parameters, provenance, source lists, delta
+changes and nested entries cannot be mutated. Reads return frozen copies, not
+internal references. A new change always creates a child version; the parent's
+values and checksum never change.
+
+A delta contains:
+
+- `baseVersionId` — the exact parent used (no hidden absolute replacement);
+- validator contract/version;
+- `segmentId`, `interventionId` and `reason`;
+- `changes`: one entry per changed key with `key`, canonical `unit`, `value`
+  from the parent and new `value`;
+- optional schema/catalog/engine compatibility fields.
+
+Rules:
+
+- A delta cannot introduce a key absent from the parent. A new key is rejected
+  (`DELTA_KEY_NOT_IN_BASE`), and values not changed by the delta are copied
+  verbatim from the parent.
+- A version has one `profileId`; its parent must have the same `profileId`, so
+  distinct profile chains cannot mix.
+- Every stored key/unit/range must exist in the planned catalog
+  ([Parameters](PARAMETERS.md)). Stage R/extension keys cannot receive learned
+  deltas until an explicit migration opens them.
+- `schemaVersion` and catalog version are declared and validated. A profile
+  with a newer/unknown schema or catalog is refused before interpreting any
+  value; an older supported version may be migrated only by an explicit
+  migration path that preserves values, units, provenance and evidence and does
+  not invent evidence for missing keys.
+
+## Profile store
+
+`Status: Planned`
+
+The planned store (`proposed: src/sim/profiles.js`) is an in-memory,
+bounded-history owner of versions and interventions for a fixed `engineVersion`.
+It is created by a factory and receives a required delta-validation port; the
+canonical wiring uses the candidate validator from
+`proposed: src/sim/learning.js`.
+
+Minimum operations:
+
+- `createBase(input)` — creates a base version (`parentVersionId: null`,
+  depth 0, `BASE` provenance).
+- `derive(request)` — applies a validated delta to an existing parent and
+  creates one immutable child.
+- `getVersion(versionId)` — returns a frozen copy or `null`.
+- `listVersions(profileId?)` — frozen copies in creation order.
+- `getHistory(profileId, versionId?)` — base-to-head chain; without a version
+  it starts from the latest version of that profile.
+- `getInterventionVersion(profileId, segmentId)` — version produced by a
+  segment.
+- `stats()`, `clear()` and `dispose()` — bounded lifecycle and counters.
+
+Limits and behavior:
+
+- Default caps: **256 versions total**, **128 versions per profile**, **512
+  interventions**. Limits are validated at creation. Exceeding a cap returns a
+  closed rejection; the store never grows silently and never evicts parents.
+- The store returns exactly two branches: `ACCEPTED` (with the version copy,
+  `created` and `deduplicated` flags) or `REJECTED` (with a closed code). No
+  partial version exists.
+- Closed rejection reasons include disposed store, duplicate version id,
+  missing parent, foreign-profile parent, self-parent, engine/version/base
+  mismatch, invalid delta (with nested validator reasons), key absent from
+  base, intervention conflict, provenance limit, history limit and
+  intervention limit.
+- Idempotency is keyed by `segmentId` scoped to `profileId`. Re-submitting the
+  same segment with the same parent, engine and key/value set returns
+  `ACCEPTED` with the existing `versionId` and `deduplicated: true`, even if
+  the retry uses a new request timestamp or requested version id. A known
+  segment with a different payload is rejected as a conflict.
+- The store does **not** publish, activate, mark values `LEARNED`, compute
+  estimates or mutate the parameter catalog. Publication is a separate
+  activation path.
+
+## Learning-to-profile pipeline
+
+`Status: Planned`
+
+Only a closed, eligible **LEARNING** segment enters the pipeline. MANUAL and
+AUTO segments are skipped before queue admission; MANUAL still records
+telemetry and history, but never learns. Details of evidence and estimators are
+in [Learning](LEARNING.md).
+
+Target flow:
+
+1. A closed eligible segment is validated for profile, player, generation
+   (`learningEpoch`), base version, session and world identity.
+2. Evidence is projected per parameter; estimators produce candidate values or
+   intervals with quality/confidence.
+3. Blending computes at most one bounded candidate update per key.
+4. The numeric candidate gate validates finite values, known keys, canonical
+   units, inclusive catalog ranges, M-stage eligibility and base/engine/schema
+   compatibility. It is atomic: any invalid item rejects the whole delta, with
+   no partial delta.
+5. The store creates one immutable version whose parent is the current head,
+   keyed idempotently by `segmentId`. A valid composition with no value change
+   is `NO_CHANGE` and creates no version. A stale/superseded result in the same
+   generation may be recomposed in intervention order; a result from another
+   generation/base is `STALE_JOB` and cannot overwrite the current head.
+6. A changed, accepted version is published for activation at the next common
+   fleet tick through the activation controller.
+
+The pipeline has no hidden retry. A failure/rejection preserves the real domain
+code and detail and produces no version and no activation. The base version is
+updated only by an explicit publication/activation adoption path, not silently.
+
+## Atomic activation and rollout to the fleet
+
+`Status: Planned`
+
+Activation is a single fleet-wide transaction, not a per-vehicle decision.
+
+### Shared target
+
+All taxis and civil vehicles use the **same style profile version**; routes,
+vehicle classes and mechanical capabilities differ, but there are no hidden
+extra personalities. Probabilistic policy sampling is seeded per vehicle and
+opportunity, so all vehicles share the tendency without taking the same action
+simultaneously.
+
+### Common tick
+
+- Publishing an immutable version creates exactly one `PENDING` activation
+  command for a future tick.
+- `activateAtTick` must be strictly greater than both the current accepted tick
+  and `publishedAtTick`. Wall-clock time never schedules activation.
+- `applyAt(tick)` writes nothing before `activateAtTick` (`PENDING`). It applies
+  only when `tick >= activateAtTick`. The applied tick is `activateAtTick`,
+  raised to the greatest tick already present in the fleet if the loop delivers
+  the activation late; every vehicle receives that same tick.
+- After application the command becomes `APPLIED` and is never re-applied.
+  Subsequent calls are idle with no writes.
+
+### Atomic plan and rollback
+
+Before the first write, the entire plan is validated: every existing vehicle
+exists, every state is readable and the common tick is a safe integer. Then
+each vehicle receives `{ tick, appliedProfileVersion }` through one registry
+update.
+
+If a write throws, the controller restores each already-written vehicle to its
+previous version and control mode, closes the command as rejected and reports
+`rolledBack`, restored count and whether rollback was exact. The fleet must
+never remain split across two versions. The registry may refuse to move the
+tick backwards; rollback therefore restores version and control mode, and the
+report states whether the tick itself was restored.
+
+Only `appliedProfileVersion` and `tick` (and the planned audit command state)
+are modified. `controlMode`, routes, rides, assignments, positions, speeds and
+physics are not touched. `MANUAL`, `LEARNING`, selected, hidden and player-driven
+vehicles are all included in the same plan; selection and camera visibility are
+presentation state and never filter the fleet registry.
+
+### Vehicles created later
+
+The activation controller publishes a city profile source. A fleet registry
+created with that source reads the current target on each vehicle creation:
+the pending version while the command is `PENDING`, then the applied version.
+A vehicle created after activation receives the active version without a second
+activation. A rejected publication or rollback returns the source to the last
+applied target.
+
+### Idempotency, history and refusals
+
+- The same `idempotencyKey` with the same target returns the existing command
+  (`duplicate: true`) without a second command. Reusing a key for a different
+  target is stale.
+- A second distinct activation while one is pending is refused
+  (`ACTIVATION_PENDING`) until the first applies or is rejected.
+- Activation history keeps at most 16 commands (bounded), never evicts a
+  pending command and counts dropped older commands.
+- Closed refusal reasons include invalid version identity, profile mismatch,
+  engine mismatch, stale version, non-advancing tick, already-pending command
+  and disposed controller. Structural input errors throw the contract's
+  validation error rather than inventing a domain code.
+
+## Maneuver continuity at activation
+
+`Status: Planned`
+
+Activation changes the style target; it must not teleport, reset speed,
+rewrite heading, cancel a lane change, resample an already-evaluated signal
+opportunity or override a player command.
+
+The continuity guard reads a maneuver snapshot before and after the common
+activation tick. A snapshot contains:
+
+- `vehicleId`, `tick`, position, speed, heading, `controlMode`,
+  `appliedProfileVersion`;
+- the active lane-change latch: phase, target lane, started tick, progress and
+  last-change/cooldown tick;
+- the already-evaluated signal opportunity: opportunity id, occurrence,
+  decision, sampled tick and profile version;
+- manual authority: seat, mode and held command.
+
+Missing parts are explicitly `null`. At activation, only
+`appliedProfileVersion` and `tick` may differ. All other fields are compared
+with **exact equality (`Object.is`)**, tolerance `0`. Reported violations are
+closed: position changed, speed changed, heading changed, control mode changed,
+lane change cancelled, manual command overridden, opportunity resampled, or
+version not applied.
+
+The opportunity decision memo is bounded (default **256**, maximum **4096**
+entries, FIFO eviction). Its key is `vehicleId + opportunityId + occurrence` —
+not the tick or profile version. It samples exactly once per key and returns
+the stored decision on later calls, retaining the sampled version and tick.
+A new opportunity is a miss and uses the newly active version. A cache hit
+never calls the sampler again.
+
+Manual authority has priority: activation never takes over a seat and never
+writes the held command. `MANUAL`/`LEARNING` still receive the profile
+reference, but control mode, seat and input remain unchanged.
+
+The combined publish-and-continuity operation returns `APPLIED` only when the
+activation applied and the violation list is empty. `BLOCKED` does not repair
+or undo anything: the activation writes already happened and the real
+activation report is preserved. This guard verifies continuity; it does not
+replace lane-change or signal policy rules.
+
+## Restore, import, new profile and style reset
+
+`Status: Planned`
+
+These explicit target changes use a **learning-epoch barrier** resolved at a
+tick boundary. `learningEpoch` is a monotonically increasing generation of the
+learning target, distinct from `versionId`.
+
+### Two-call commit barrier
+
+The barrier resolves only at a tick boundary:
+
+- A first call at tick `t` records a `PENDING` barrier for `resolveAtTick = t
+  + 1` and returns `PENDING`.
+- A second call at `t + 1` (when the tick limit is reached) resolves the
+  transaction and returns `COMMITTED` with the activation.
+- A repeated call after commit returns `ALREADY_ACTIVE` without a second
+  barrier.
+- A duplicate request for the same target while pending/committed returns the
+  existing barrier as duplicate without effects. A second different target
+  while one is pending is refused (`CHANGE_PENDING`). A target equal to the
+  current base is `SAME_TARGET`.
+
+At commit, in order:
+
+1. Read the authoritative physical state of the current segment and close the
+   current segment with reason `PROFILE_CHANGE`; the receipt must confirm the
+   segment, reason and tick.
+2. Re-read physical state and compare with the pre-close snapshot; a change is
+   a physical-state violation.
+3. Settle or invalidate any pending old-generation activation: a pending
+   activation for a different target is applied at the current tick if
+   possible and counted as invalidated; if it remains pending because it was
+   scheduled later, refuse and roll back rather than publish over it. A pending
+   activation for the exact requested target may be reused.
+4. Publish the target profile through the activation controller for the next
+   tick.
+5. Cancel unpublished learning jobs from the old generation.
+6. Increment `learningEpoch` by exactly one, mark the old generation
+   `CANCELLED_BY_PROFILE_CHANGE`, open the next segment at the same tick with
+   the new epoch/base, and commit the barrier.
+7. Keep physical state byte-identical across the rotation. Old evidence remains
+   in history but can no longer produce a version; late old-generation results
+   are `LATE_RESULT`/`STALE_GENERATION` with no version.
+
+Atomicity is reported, not hidden. If activation refuses, the barrier rolls
+back: the old segment is reopened with the same identity, epoch and base stay
+unchanged and the report says whether rollback was exact. If a later step fails
+after publication, the report preserves exactly what was activated, cancelled
+and restored; there is no silent rollback of a published activation.
+
+### Paths
+
+| Path | Provenance | Barrier reason | Activation origin | Store effect |
+| --- | --- | --- | --- | --- |
+| Restore old version | `RESTORE` | `RESTORE` | `RESTORE` | None: the existing immutable version is targeted |
+| Import validated profile | `IMPORT` | `IMPORT` | `IMPORT` | One new immutable version with an explicit parent |
+| New profile from base | `NEW_PROFILE` | `NEW_PROFILE` | `MANUAL_TUNING` | One new base version |
+| Reset style | `RESET_STYLE` | `RESTORE` | `RESTORE` | None: the base/system version is targeted |
+
+Rules for each path:
+
+- **Restore**: verify the version exists, belongs to the `profileId`, has the
+  same engine and a valid checksum. It is not cloned, derived or edited; the
+  store count and checksums remain identical. An already-active target is
+  `ALREADY_ACTIVE` and opens no barrier. After commit, recheck checksum and
+  parameters; a mutation is reported as a version-mutation violation, never
+  hidden.
+- **Import**: validate through the real publishable-profile path (schema, SI
+  units, catalog keys/ranges, provenance `IMPORTED`/`BASE`), engine and profile,
+  then derive a new version through the store with an explicit parent. Import
+  cannot introduce keys absent from the parent and cannot import R/extension
+  keys. An invalid import is `REJECTED` **before any effect**: no barrier, no
+  segment close, no job cancellation, no activation, no store write; queue,
+  job and current segment remain exactly as they were. Re-importing the same
+  checksum/version is idempotent and returns the existing version; if already
+  active it returns `ALREADY_ACTIVE`. The UI preview must validate without
+  writing and enable confirmation only for a valid file.
+- **New profile from base**: create a new base version from the real catalog
+  defaults or validated base parameters, then publish the barrier and activation.
+  Other profiles' histories are untouched. A new profile with no existing
+  generation cannot use an epoch-change barrier as its first target; its first
+  activation is an initial activation, not a restore/epoch change. Changing to
+  a different existing `profileId` requires a pinned barrier/activation for that
+  profile supplied by the host; without it the request is rejected before any
+  write. A target with no existing generation reports `BASE_NOT_FOUND` for an
+  epoch-change request.
+- **Reset style**: activates the profile's base/system version through a
+  `RESTORE` barrier without creating a learned version. It does not call any
+  progression port: XP, level, missions and challenges remain identical
+  (`progressionCalls` must be `0`), and profile history/checksums remain
+  unchanged. It is not a savegame reset.
+
+## Persistence and integrity boundary
+
+`Status: Planned`
+
+In the target design the profile store, history, barrier journal and activation
+commands are **in-memory runtime state**; the base already uses local storage
+only for sprint best times. If profile persistence/export is added later, it
+must:
+
+- serialize a versioned document with explicit schema, catalog and engine
+  version plus checksum;
+- reject newer/unknown schemas/catalogs, unknown keys, unit mismatches, range
+  violations, reserved keys in a V1-style document and checksum mismatches
+  before applying anything;
+- never persist unbounded history or overwrite immutable records;
+- keep XP/missions/savegame data outside profile export/import;
+- make restore/import atomic across profile data and activation, so a crash
+  cannot leave half a profile or a split fleet.
+
+The current base has no such persistence and no savegame migration for
+profiles. Legacy profile migration must not fabricate `LEARNED` values,
+confidence or evidence for absent keys; defaults are marked as catalog defaults
+and reserved keys remain `RESERVED`/`null` or explicitly unset.
+
+## UI expectations
+
+`Status: Planned`
+
+The profile UI is a read view over real immutable versions and real activation
+state; it must never display illustrative data as if it were real.
+
+- **Profile panel**: shows the active/pending target, `profileId`, `versionId`,
+  base/parent, engine/schema/catalog version and checksum state. A missing real
+  version is an empty with `MISSING_VERSION`, not a fabricated profile.
+- **Version history**: base-to-head chain in order, with changes old value →
+  new value, canonical unit, provenance/reason and source segment/intervention
+  references when present. Selecting a historical version offers restore only
+  through the barrier; history records are not editable.
+- **Key rows**: one stable row per catalog key in catalog order. Show value,
+  origin (`BASE`, `LEARNED`, `MANUAL_TUNING`, `IMPORTED` or equivalent),
+  support status, evidence source and reason. Reserved keys display
+  `RESERVED`/`null`; unobserved keys display `UNOBSERVED`/`null`; absent
+  evidence in a version displays `NO_EVIDENCE_RECORD` rather than invented
+  evidence.
+- **Import**: strict preview of schema/catalog/engine/parent/validation checks
+  and a diff; confirmation is enabled only for a valid file and calls the same
+  barrier-backed import path. Invalid input leaves UI state unchanged.
+- **Restore/new/reset**: clear provenance and warning that the operation
+  rotates the learning epoch, closes the current segment and invalidates
+  unpublished old-generation jobs. Reset style must explicitly state that XP,
+  missions and progression are untouched.
+- **Feedback**: explanation and notification views consume actual learning
+  pipeline results (see [Learning](LEARNING.md)). A notification may say
+  “profile published” only when it receives a real applied activation payload
+  for a real version id; validated-but-unpublished candidates remain
+  “candidate validated, not published”.
+- **Refresh discipline**: UI reads are bounded and avoid rewriting unchanged
+  DOM. The base uses canvas/HUD plus DOM pause/photo surfaces; a future profile
+  view may use either, but must not add global keyboard listeners that steal
+  focus from driving. Mode/takeover keys are remappable and must not collide with
+  current `src/main.js` `commands` (`M` mute, `L` sky, `G` vehicle, etc.; see
+  [FLEET.md](FLEET.md) §4.6 or [Learning](LEARNING.md)).
+
+## Open questions / ambiguities
+
+- How profile persistence is exposed to the user (in-memory session export,
+  browser storage, or file import/export) is not fixed by the base. The
+  integrity, immutability and atomic-activation rules above are fixed
+  requirements regardless of storage.
+- The legacy design uses profile schema V1→V2 migration language. The new base
+  has no catalog file or profile schema yet; the migration table must be
+  specified when the catalog is actually introduced, preserving the rule that
+  migration never fabricates learned values or evidence.
+- Legacy tick references were written at 60 Hz. Target timings are fixed-tick
+  at 120 Hz; all stored tick fields remain raw simulation ticks, and any
+  conversion to seconds must divide by 120.

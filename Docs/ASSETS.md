@@ -77,5 +77,5 @@ manifest (including bounds, styles, designs and per-mesh inventories).
 - Add new packs to `PACK_NAMES` in `src/core/packs.js` **and** the generator's
   order list, then rebuild the manifest.
 - `vendor/three.min.js` is Three.js r160 (MIT); see `THIRD_PARTY_NOTICES.md`.
-  The `Docs/` folder also contains legacy documentation and evidence from the
-  previous Babylon.js project; those files are not game assets.
+  The `Docs/` folder contains the base architecture docs and target design
+  specifications (see `Docs/README.md`); none of those are game assets.

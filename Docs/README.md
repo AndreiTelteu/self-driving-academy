@@ -1,24 +1,25 @@
 # Documentația SHUTO / EDENFALL
 
-Acest folder conține documentația proiectului curent. Codul vechi Self Driving
-Academy (Babylon.js / TypeScript / Vite / Rapier / PBI) a fost eliminat din
-repository; documentele istorice rămase în acest folder sunt marcate mai jos și
-nu mai descriu aplicația curentă.
-
-## Ce este proiectul acum
-
-**SHUTO / EDENFALL** este o scenă procedurală de stradă și curse în browser,
+Acest folder conține documentația proiectului curent. Baza actuală este
+**SHUTO / EDENFALL**: o scenă procedurală de stradă și curse în browser,
 construită cu **Three.js r160** și **JavaScript ES modules**. Nu există bundler,
-build step, TypeScript sau dependențe npm: `index.html` încarcă `vendor/three.min.js`
-(UMD) și apoi `src/main.js` ca modul. Node 20+ este necesar doar pentru serverul
-static local și pentru tool-urile din `tools/`.
+build step, TypeScript sau dependențe npm: `index.html` încarcă
+`vendor/three.min.js` (UMD) și apoi `src/main.js` ca modul. Node 20+ este necesar
+doar pentru serverul static local și pentru tool-urile din `tools/`.
+
+Documentele de design descriu **starea finală dorită**: ce există deja în baza
+nouă și ce trebuie implementat peste ea. Fiecare capabilitate este marcată
+`Status: Implemented in base`, `Status: Partial` sau `Status: Planned`; căile
+propuse sunt marcate `proposed: src/...` și nu există încă în cod.
+
+## Ce este implementat în bază
 
 - **Lume**: oraș procedural pe grilă de 120 m (intersecții la multipli de 120),
   în limitele ±600 m; două arhologii (Senbon, Suiren), canal și cascade, grădini
   adaptive, trafic instanțiat, pietoni și agenți, tren Aoba Line, dragonul Kōryū.
-- **Vehicule**: două mașini jucător — **Akari R** și **Kai GT** — cu fizică
-  proprie pe pas fix de **120 Hz** (model bicycle dinamic, cutie dual-clutch,
-  forțe de anvelopă saturate, coliziune cu trei discuri, masă suspendată).
+- **Vehicule**: două mașini — **Akari R** și **Kai GT** — cu fizică proprie pe
+  pas fix de **120 Hz** (model bicycle dinamic, cutie dual-clutch, forțe de
+  anvelopă saturate, coliziune cu trei discuri, masă suspendată).
 - **Gameplay**: free drive, 4 rute de sprint (`Neon Sprint`, `Tower Run`,
   `Outer Loop`, `Shio Circuit`), 3 rivali AI, demo showrun cu autopilot, city
   flight cinematic, photo studio cu export PNG, hartă/atlas cu fast travel.
@@ -28,17 +29,19 @@ static local și pentru tool-urile din `tools/`.
   cu frustum unic „texel-snapped”, ploaie/stropi/urme de frânare, ceață și sky
   dome procedurale.
 - **Asseturi**: 10 pack-uri binare `.bin` în `public/assets/packs/` cu 192 de
-  mesh-uri, ~524k vertecși, 13.9 MB; texturile, plăcuțele, cadranele și tot
-  sunetul (AudioWorklet) sunt procedurale. Nu există fișiere imagine sau audio.
+  mesh-uri, 524.227 vertecși, 13.861.885 bytes (~13,9 MB); texturile,
+  plăcuțele, cadranele și tot sunetul (AudioWorklet) sunt procedurale.
+- **Persistență**: doar timpii `best lap` ai rutelor de sprint în `localStorage`
+  (`shuto.sprint.v1.<routeIndex>`).
 
 ## Pornire rapidă
 
 ```bash
-npm run dev            # server static → http://localhost:5173
-npm run verify         # pack-uri, sintaxă, importuri/exporturi, globals, referințe asset
-npm run docs:map       # regenerează Docs/CODE_MAP.md din graful de module
+npm run dev             # server static → http://localhost:5173
+npm run verify          # pack-uri, sintaxă, importuri/exporturi, globals, referințe asset
+npm run docs:map        # regenerează Docs/CODE_MAP.md din graful de module
 npm run assets:manifest # regenerează public/assets/packs/manifest.json
-npm run test:smoke     # Chrome headless: primul frame + race/pause/map/photo → artifacts/smoke.png
+npm run test:smoke      # Chrome headless: primul frame + race/pause/map/photo → artifacts/smoke.png
 ```
 
 Deschide `http://localhost:5173/?test` pentru build-ul automatizabil: expune
@@ -64,7 +67,7 @@ WebGL2, ocolind post-procesul WebGPU.
 | `H` / `M` / `F3` / `F` | HUD / mute / FPS / fullscreen |
 | `B` | Recover / întoarcere pe șosea |
 | `Esc` / `P` | Pauză și meniul Pit Lane |
-| `Home` | Înapoi la poarta de start (reset zona inicială) |
+| `Home` | Înapoi la poarta de start (reset zona inițială) |
 
 Gamepad-ul și controalele touch (pe pointer coarse) sunt mapate pe același set
 de taste/axe.
@@ -111,7 +114,9 @@ optics.render()  HDR + post-proces (WebGL2 sau WebGPU)
 hud.draw()       HUD 2D
 ```
 
-## Harta documentației curente
+## Harta documentației
+
+### Documente canonice ale bazei actuale
 
 | Document | Conținut |
 | --- | --- |
@@ -120,57 +125,31 @@ hud.draw()       HUD 2D
 | [ASSETS.md](ASSETS.md) | Inventarul asseturilor, pack-uri, asseturi procedurale, reguli |
 | [MODULE_CONVENTIONS.md](MODULE_CONVENTIONS.md) | Convenții pentru module și verificare |
 | [CODE_MAP.md](CODE_MAP.md) | Harta generată a modulelor (importuri/exporturi) — nu se editează manual |
-| [../README.md](../README.md) | README-ul proiectului (engleză): rulare, controale, layout |
+| [../README.md](../README.md) | README-ul proiectului: rulare, controale, layout |
 | [../AGENTS.md](../AGENTS.md) | Manualul de operare pentru agenți |
 | [../THIRD_PARTY_NOTICES.md](../THIRD_PARTY_NOTICES.md) | Licențe (Three.js MIT) și provenance |
 
-## Documente de design p?strate din versiunea anterioar?
+### Documente de produs și design țintă
 
-Dup? cur??are au r?mas 92 documente din versiunea anterioar?
-**Self Driving Academy**. Nu descriu implementarea curent? ?i nu sunt surs? de
-adev?r pentru cod; sunt p?strate inten?ionat ca referin?? de design pentru
-sistemele pe care vrem s? le dezvolt?m peste baza nou?:
+Aceste documente sunt **sursa de adevăr pentru starea finală dorită**. Nu
+descriu cod care nu există încă drept implementat: fiecare secțiune are marcaj
+de status, iar căile propuse sunt `proposed:`.
 
-- **misiuni ?i progres**: `01-produs-si-scope.md`, `13-misiuni-si-progres.md`,
-  `23-misiuni-zilnice-si-experienta.md`, `28-provocari-random-si-revenire.md`,
-  `19-roadmap-si-decizii.md`;
-- **learning ?i profiluri**: `10-invatarea-stilului.md`, `11-catalog-parametri.md`,
-  `12-profiluri-si-propagare.md`, `14-experimente-si-indicatori.md`,
-  `learning-*.md`, `profile-*.md`, `*-estimator.md`, `candidate-validation.md`,
-  `evidence-confidence.md`;
-- **autopilot, trafic ?i reglement?ri**: `06-autonomie-si-trafic.md`,
-  `autonomy-scenarios.md`, `behavior-*.md`, `control-authority.md`,
-  `cruise-targets.md`, `following*.md`, `lane-*.md`, `lateral-controller.md`,
-  `longitudinal-control.md`, `route-planner.md`, `road-context.md`,
-  `signal-*.md`, `signals.md`, `stop-*.md`, `priority-rules.md`,
-  `yield-policy.md`, `blocked-recovery.md`, `decision-explanation.md`,
-  `simulation-scheduling.md`, `spatial-index.md`, `mode-controls.md`,
-  `three-modes.md`;
-- **taxi, livr?ri, flot? ?i economie**: `07-flota-si-curse.md`,
-  `dispatcher.md`, `ride-*.md`, `pickup.md`, `dropoff.md`, `eta.md`,
-  `fleet-*.md`, `live-*.md`, `manual-*.md`, `passenger-visual.md`,
-  `takeover-continuity.md`, `22-kpi-economie-si-review-uri.md`,
-  `32-companie-profit-si-evolutie.md`;
-- **telemetrie, salvare ?i servicii**: `09-telemetrie-si-oportunitati.md`,
-  `15-salvare-si-import-export.md`, `29-savefile-si-integritate.md`,
-  `telemetry-*.md`, `metric-service.md`, `comfort-metrics.md`,
-  `behavior-metrics.md`, `opportunity-ids.md`, `eligibility-windows.md`,
-  `vehicle-normalization.md`.
+| Document | Conținut |
+| --- | --- |
+| [PRODUCT.md](PRODUCT.md) | Viziune, piloni, decizii confirmate, bucla jucătorului, domeniu V1/V2/V3 și non-obiective |
+| [ROADMAP.md](ROADMAP.md) | Baseline-ul implementat, status pe capabilități, module propuse, faze A–G, dependențe și porți de acceptare |
+| [MISSIONS.md](MISSIONS.md) | Campanie în 8 etape + tutorial, schema misiunilor, evaluatori, recompense, XP, misiuni zilnice, provocări random, Chaos/distrugere |
+| [PERSISTENCE.md](PERSISTENCE.md) | IndexedDB, autosave, checkpoint-uri, retenție/cotă, fișier `.sdasave`, checksum, import/export profil, migrare |
+| [LEARNING.md](LEARNING.md) | Moduri AUTO/MANUAL/LEARNING, segmente eligibile, estimatori, dovezi/încredere, worker serial, bucla live, explicații/notificări |
+| [PARAMETERS.md](PARAMETERS.md) | Constantele fizice actuale pentru Akari R/Kai GT și catalogul țintă al parametrilor de stil |
+| [PROFILES.md](PROFILES.md) | Profiluri imuabile versionate, blend, pipeline, activare atomică în flotă, continuitate, restore/import |
+| [TELEMETRY.md](TELEMETRY.md) | Mostre pe tick, oportunități, eligibilitate, filtre de artefacte, normalizare, stocare, telemetrie live, metrici |
+| [AUTOPILOT.md](AUTOPILOT.md) | Stiva de autonomie: autoritate/moduri, context rutier, lane graph, rutare, behavior FSM, control, semafoare/STOP/yield, scheduling |
+| [TRAFFIC.md](TRAFFIC.md) | Traficul instanțiat actual și modelul țintă de actori taxi/civil, reguli live de trafic, integrare cu autonomia |
+| [TAXI.md](TAXI.md) | Cereri/curse taxi, dispecerizare, lifecycle, pickup/dropoff, ETA/progres, pasageri, preluare manuală, HUD/panouri |
+| [FLEET.md](FLEET.md) | Registru flotă, ID-uri/clase deterministe, actori live, sănătate/reset, selecție și tranziția de la traficul instanțiat |
+| [ECONOMY.md](ECONOMY.md) | Tarife/decontări, recenzii simulate, KPI-uri, ceas economic, ledger companie, profit/cash, nivel, achiziții și upgrade-uri |
 
-Aceste fi?iere pot con?ine referin?e la Babylon.js, TypeScript, Rapier, Vite,
-PBI-uri, module vechi (`src/...`) ?i linkuri c?tre dovezi ?terse. Trateaz?-le
-ca input de produs/design, nu ca specifica?ie a codului actual; c?nd un sistem
-este reimplementat pe baza nou?, documentul vechi trebuie rescris sau ?ters.
-
-### Ce a fost ?ters
-
-- documentele de engine/arhitectur?/UI/render/fizic?/performan?? ale versiunii
-  Babylon.js (`02`, `03`, `04`, `05`, `08`, `16`, `17`, `18`, `20`, `21`,
-  `24`, `25`, `27`, `30`, `31`, `GAME_DESIGN.md` ?i contractele vechi de
-  implementare);
-- `driving-parameters.json`, `performance-budgets.json`;
-- `Archive/`, `manual/`;
-- `Evidence/` ? 45.150 de fi?iere, ~3,5 GB de dovezi istorice.
-
-Documentele canonice curente r?m?n cele ?ase din tabelul de mai sus. Restul
-istoricului este disponibil ?n Git dac? apare nevoia s? recuper?m ceva.
+Documentele istorice Babylon.js/TypeScript/PBI și dovezile vechi au fost
+șterse din folder; istoricul rămâne în Git dacă este nevoie de recuperare.

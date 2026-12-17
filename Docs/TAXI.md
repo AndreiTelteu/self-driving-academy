@@ -1,0 +1,986 @@
+# TAXI — Target Taxi Delivery System
+
+Status of this document: **target specification**. Sections and rows are labelled
+with one of:
+
+- `Status: Implemented in base` — exists in the current SHUTO / EDENFALL base
+  and may be relied on.
+- `Status: Partial` — a related base capability exists, but the target behavior
+  is not implemented.
+- `Status: Planned` — not implemented in the current base. Proposed module
+  paths are marked `proposed:` and do not exist yet.
+
+This document replaces the legacy taxi/fleet/lifecycle/ETA/passenger/takeover
+design notes. It is the source of truth for what the taxi system should become,
+grounded in the current base described in [ARCHITECTURE.md](ARCHITECTURE.md).
+Fleet identities and health are in [FLEET.md](FLEET.md); money, reviews and KPI
+in [ECONOMY.md](ECONOMY.md).
+
+---
+
+## 1. What the base already has
+
+`Status: Implemented in base`
+
+- Three.js r160 UMD (`vendor/three.min.js`) through the `src/core/three.js`
+  boundary; vanilla ES modules, no bundler, no runtime dependencies.
+- One composition root, `src/main.js`, and one cross-domain mutable registry,
+  `src/core/runtime.js` (`sim`, `city`, `skywellSources`).
+- Fixed **120 Hz** simulation step (`fixed = 1 / 120`). Rendering interpolates
+  `previous → state` with `dtBank`.
+- World: procedural Shuto street grid with 120 m blocks, junctions at multiples
+  of 120, drivable area roughly ±600 m (wall limit ±635 m). Forward is −Z, right
+  is +X, yaw/steering positive to the driver's right. Metres and SI units.
+- Two player cars, **Akari R** (`createDriver(0)`) and **Kai GT**
+  (`createDriver(1)`), from the `garage` pack, with a pure 120 Hz bicycle-model
+  driver (`src/sim/driver.js`).
+- Instanced lane traffic (`src/world/traffic.js`): 22 closed-circuit lanes with
+  15 instanced batches (5 fleet designs × 3 LODs, capacity 112 per batch), plus
+  three race rival meshes in `life.rivals` driven by `race.ai`.
+- Four sprint routes (`src/sim/race.js`: Neon Sprint, Tower Run, Outer Loop,
+  Shio Circuit), free drive, race/showrun demo, photo studio (`src/ui/photo.js`),
+  canvas HUD (`src/ui/hud.js`), north-up atlas with fast travel
+  (`src/ui/atlas.js`), procedural audio and weather.
+- Showrun autopilot `pursue(model, race, car, wet)` in `src/sim/autopilot.js`,
+  a pure function of its arguments returning `{ gas, turn, brake }`. It follows
+  a race route; it is not a taxi controller and does not learn.
+- `localStorage` is used only for sprint best times, key
+  `shuto.sprint.v1.<routeIndex>`.
+
+`Status: Planned` — not present in the base:
+
+- ride requests/schedule, queues, dispatch, taxi claims, ride lifecycle FSM;
+- pickup/dropoff zones, speed/dwell proof, ETA/progress, passenger markers;
+- fleet registry/actors/health, player taxi takeover, manual/learning segments;
+- tarifare/settlement, reviews, KPI, company finance/evolution/panels.
+
+---
+
+## 2. Architecture and proposed modules
+
+`Status: Planned`
+
+Follow [MODULE_CONVENTIONS.md](MODULE_CONVENTIONS.md) and the architecture
+rules in [ARCHITECTURE.md](ARCHITECTURE.md):
+
+- Pure domain modules export `createX(...)` factories, never singletons or
+  top-level side effects.
+- `src/main.js` constructs and orders everything and owns input, camera, frame
+  loop and the `sim` API.
+- Cross-domain mutable state belongs only in `src/core/runtime.js`. Add fields
+  only when two domains need them (proposed, minimal: `runtime.taxi` read model
+  for HUD/atlas/audio, `runtime.fleet` actor read model).
+- Three.js is imported only from `src/core/three.js`. Pure sim modules must not
+  import Three.js, DOM or wall-clock APIs.
+- All ride/ETA/dispatch/health logic advances on the **authoritative fixed
+  120 Hz tick** supplied by the caller, not on `Date`, `performance.now`,
+  timers, animation frames or `Math.random`. Determinism comes from explicit
+  seeds and stable IDs.
+
+Proposed files (all `Status: Planned`):
+
+| Proposed path | Responsibility |
+| --- | --- |
+| `proposed: src/sim/ride-demand.js` | deterministic ride request plan, validation, bounded FIFO queue |
+| `proposed: src/sim/dispatcher.js` | taxi availability, candidate scoring, claims and releases |
+| `proposed: src/sim/ride-fsm.js` | ride records, closed state machine, terminal reasons, snapshot/restore |
+| `proposed: src/sim/taxi-service.js` | pickup/dropoff gate evaluation, ETA/progress, live ride composition |
+| `proposed: src/sim/taxi-autopilot.js` | route-following AI taxi driver with anchor stop/dwell |
+| `proposed: src/sim/fleet-registry.js` | stable taxi/civilian identities, classes and per-vehicle state |
+| `proposed: src/sim/fleet-health.js` | availability facts and scenario reset |
+| `proposed: src/world/taxi-markers.js` | world markers `P`/`S`/`D`, passenger indicator, zone feedback |
+| `proposed: src/ui/taxi-hud.js` | HUD ride strip, ETA interval, progress, phase, reason |
+| `proposed: src/ui/fleet-panel.js` | fleet/rides panel (read-only, 10 Hz, accessible) |
+| `proposed: src/core/save.js` | versioned persistence beyond sprint bests (see ECONOMY.md) |
+
+Integration order in `src/main.js`:
+`world construction → traffic → race → driver → taxi service (pure) → economy
+(see ECONOMY.md) → HUD/atlas/panels`. The fixed-step loop order is:
+autopilot/player inputs → player `driver.step` → traffic/actors → ride/taxi
+observation → dispatch (on its cadence) → economy settle (after terminal rides).
+
+### 2.1 Tick-rate adaptation (120 Hz)
+
+The legacy design used 60 Hz ticks for dispatch, dwell, comfort and HUD cadence.
+The target base runs at 120 Hz, so all tick-based constants are defined in
+seconds and converted with **120 ticks = 1 s**:
+
+| Quantity | Legacy (60 Hz) | Target (120 Hz) |
+| --- | ---: | ---: |
+| Dwell for pickup/dropoff | 180 ticks = 3.0 s | **360 ticks** = 3.0 s |
+| Dispatch/decision cadence | 6 ticks = 10 Hz | **12 ticks** = 10 Hz |
+| Comfort/telemetry sample | 10 Hz | every **12 ticks** = 10 Hz |
+| First request spawn | tick 60 = 1.0 s | **tick 120** = 1.0 s |
+| Live window span | 60 ticks = 1.0 s | **120 ticks** = 1.0 s |
+| Economic day (ECONOMY.md) | 1,200 s | 1,200 s = **144,000 ticks** |
+
+The authoritative tick is integer, non-negative and non-decreasing; every event
+with a smaller tick is rejected as `STALE_TICK`.
+
+---
+
+## 3. World geometry: service zones and routes
+
+`Status: Planned` (base grid is `Status: Implemented in base`)
+
+### 3.1 Service zones
+
+A service zone is a real XZ polygon on the drivable street network, never a
+radius around a marker:
+
+- `zoneId`: stable semantic identity derived from location/kind, not an array
+  index.
+- `kind`: `PICKUP`, `DROPOFF`, or `BOTH`.
+- `access`: must include `TAXI`.
+- `geometry`: XZ polygon, boundary **included** in point-in-polygon, at most
+  256 vertices; finite coordinates in metres.
+- `anchor`: a real point inside the polygon on a navigable lane, used for the
+  marker, AI stop target and stop-distance calculation.
+
+Proposed initial zone generation: deterministic rectangles in XZ aligned to a
+street axis, on the kerb-side lane centreline (new-base lane offset 7.5 m from
+the street axis, matching `src/world/traffic.js` straight-lane geometry),
+typically 14 m along the street × 3.2 m across, inside ±600 m and excluding
+water blocks and blocked corners. Zone count/positions are calibration, authored
+as data or generated from a seed; they must stay inside the 120 m grid network.
+A missing zone or anchor never produces an invented point: the consumer omits
+the marker with `ZONE_MISSING`/`ANCHOR_MISSING`.
+
+Pickup eligibility requires `TAXI` access and not being exclusively `DROPOFF`.
+Dropoff eligibility requires `TAXI` access and not being exclusively `PICKUP`.
+
+### 3.2 Lane graph and routes
+
+The base has no lane-graph/planner module. Target introduces a deterministic
+grid lane graph (proposed inside `src/sim/taxi-service.js` or a sibling
+`proposed: src/sim/lane-graph.js`):
+
+- directed lane segments over the 120 m grid, including junction connections;
+- real access kinds `TAXI` and `CIVIL`;
+- per-segment geometry, length in metres and speed limit in m/s;
+- version tags `graphVersion` and `costVersion`; blocks/congestion signatures are
+  explicit caller inputs, never guessed;
+- route search returns `READY`, `BLOCKED`, `UNREACHABLE` or
+  `BUDGET_EXHAUSTED`, with a lane sequence and `costSeconds` (including turn,
+  continuation and caller-supplied traffic penalties).
+
+A route has at most 256 lanes. Route costs are the single currency of dispatch
+and ETA; snapshots of earlier route cost are never reused at assignment time.
+
+---
+
+## 4. Ride requests and demand schedule
+
+`Status: Planned` — `proposed: src/sim/ride-demand.js`
+
+Transforms a scenario plan and a uint32 seed into a deterministic list of ride
+requests, validates them against real zones and the route planner, and feeds a
+bounded FIFO queue. It never chooses taxis or creates rides.
+
+### 4.1 Plan contract
+
+```text
+RideDemandPlan {
+  schemaVersion: 1
+  units: 'SI'
+  scenarioId: string
+  domainId: string            // identifies the zone/graph domain
+  seed: uint32
+  namespace: string
+  windows: RideDemandWindow[]
+}
+RideDemandWindow {
+  windowId: string            // semantic unique key, not array position
+  startTick: int              // inclusive, >= 0
+  endTick: int                // exclusive, > startTick
+  demandLevel: 'LOW' | 'NORMAL' | 'HIGH'
+  requestCount: int           // 1..256
+  originZoneId: string | null
+  destinationZoneId: string | null
+}
+```
+
+- Windows are sorted canonically by `startTick`, then `windowId`; input array
+  order does not matter.
+- Spawn tick distribution: with `span = endTick - startTick`,
+  `q = floor(span / requestCount)`, `r = span % requestCount`,
+  `spawnTick = startTick + min(span - 1, q * ordinal + min(ordinal, r))`.
+- Zones: when a window leaves origin/destination `null`, zones are chosen
+  deterministically from real service zones using a seed derived from
+  `(seed, scenarioId)` and addressed by `(windowId, ordinal)`. Origin is a
+  taxi-usable pickup zone (not `DROPOFF`), destination is a taxi-usable dropoff
+  zone (not `PICKUP`), and origin ≠ destination whenever an alternative exists.
+  A window that forces the same zone yields an explicitly rejected request, not
+  a silent correction.
+- Request ID is semantic and stable:
+  `ride-request:<namespace>:<windowId>:r<ordinal padded 4>`; it does not depend
+  on seed, arrival order or a global counter. Maximum 256 code units for IDs,
+  64 for `windowId`.
+
+### 4.2 Validation before allocation
+
+Each request is validated on creation; the result is one closed status:
+
+| Status | Cause |
+| --- | --- |
+| `READY` | real zones, `TAXI` access, correct pickup/dropoff kinds, planner `READY` |
+| `UNKNOWN_ORIGIN` | origin zone does not exist |
+| `UNKNOWN_DESTINATION` | destination zone does not exist |
+| `NOT_PICKUP_ZONE` | origin kind is `DROPOFF` |
+| `NOT_DROPOFF_ZONE` | destination kind is `PICKUP` |
+| `ACCESS_MISMATCH` | a zone does not allow `TAXI` |
+| `SAME_ZONE` | pickup and dropoff are the same zone |
+| `NO_ROUTE` | planner returned `BLOCKED`, `UNREACHABLE` or `BUDGET_EXHAUSTED` |
+
+For `READY`, the validation stores the planner's `routeStatus`, `costSeconds`
+and `laneCount`. Every other status is listed in `rejections()` with
+`reason: 'INVALID_REQUEST'`, never enters `pending()` and can never be
+assigned. Validation is a snapshot at creation; the dispatcher must replan at
+assignment because blocks and versions may change.
+
+### 4.3 Queue
+
+- FIFO ordered by `(spawnTick, requestId)`.
+- Limit **64** pending requests (configurable 1..64).
+- Overflow policy **`REJECT_NEWEST`**: a valid request admitted while full is
+  not queued, increments overflow stats and gets rejection `QUEUE_OVERFLOW`.
+  It is never resurrected by a later dequeue.
+- `advance(tick)` accepts only integer, non-negative, monotonic ticks; a
+  decreasing tick throws `Stale ride demand tick`.
+- API surface: `requests()`, `validation(requestId)`, `rejections()`,
+  `pending()`, `advance(tick)`, `dequeue()`, `stats()`,
+  `reset({ preserveStats })`, `dispose()`.
+- `dispose()` is idempotent and releases any internally owned planner; injected
+  dependencies stay caller-owned.
+- No rating→demand feedback loop in V1: the schedule is a controlled scenario
+  plan, not an inferred consequence of revenue or ratings.
+
+### 4.4 Live schedule defaults
+
+Proposed live scenario (calibration): 8 windows × 8 requests = 64 requests,
+first spawn at simulated 1.0 s (tick 120), one window per simulated second
+(span 120 ticks), queue limit 64, dispatch every 12 ticks (10 Hz), 2
+assignments per dispatch step, 128 route searches per dispatch step. A live
+request moves through closed states `SCHEDULED`, `PENDING`, `ASSIGNED`,
+`RELEASED`, `REJECTED_INVALID`, `REJECTED_QUEUE`, `REJECTED_NO_ROUTE`; an
+admitted request may never vanish unnoticed (`CONSUMED` is an invariant
+violation, expected count zero).
+
+Limits: 256 windows per plan, 1024 requests per plan, 256 requests per window,
+64 queued, 256 code units per request ID, 64 per `windowId`.
+
+---
+
+## 5. Dispatch and taxi claims
+
+`Status: Planned` — `proposed: src/sim/dispatcher.js`
+
+Links the queue to real fleet taxis and the route planner. Candidates are only
+registry vehicles with `driverKind: 'TAXI'`, sorted by stable `vehicleId`.
+Civilians are never candidates and a civilian ID passed to status/release APIs is
+refused.
+
+### 5.1 Availability and claims
+
+| Status | Published by | Meaning |
+| --- | --- | --- |
+| `AVAILABLE` | caller / composition | may receive a request |
+| `ASSIGNED` | dispatcher only | active claim; never set directly |
+| `BLOCKED` | caller / fleet health | blocked in traffic or immobilized |
+| `DAMAGED` | caller / fleet health | damaged |
+| `OFFLINE` | caller / fleet health | withdrawn from service |
+
+- `AVAILABLE` is a fleet health status; `ASSIGNED` is the 060-style claim status
+  layered on top. The health report must never show a taxi `ASSIGNED` while
+  health is not `AVAILABLE`.
+- `BLOCKED`, `DAMAGED`, `OFFLINE` never appear in `availableTaxis()` and cannot
+  be assigned. `setTaxiStatus` refuses changing status of a claimed taxi.
+- A taxi driven by the player (`playerVehicleId` or `controlMode !== 'AUTO'`) is
+  excluded from **new** assignments. With `keepPlayerClaims: true` (target
+  default for player takeover, see §10) its existing claim and ride are kept;
+  with `keepPlayerClaims: false` its claim is released with `CANCELLED` and
+  live cause `PLAYER_TAKEOVER`. The composition keeps a claimed player-driven
+  taxi visible to registry validation while still excluding it from selection.
+- Claims are held simultaneously by taxi and by request: one request cannot get
+  two taxis, one taxi cannot get two requests.
+- `positions` port returns a real lane/anchor reference for a taxi; a taxi
+  without a real position is not assigned.
+
+### 5.2 Cost, replanning, tie-break
+
+1. Head of queue is taken strictly FIFO; the queue head blocks later requests
+   until it becomes assignable or is permanently rejected (no hidden reorder).
+2. At assignment, replan **both** legs: taxi→pickup (`pickupCostSeconds`) and
+   pickup→dropoff (`tripCostSeconds`). If the trip leg is no longer `READY`, the
+   request is permanently rejected (`TRIP_UNREACHABLE`, raw `routeStatus`
+   recorded). A stale validation snapshot's cost is never read.
+3. `totalCostSeconds = pickupCostSeconds + tripCostSeconds` is stored for the
+   ride/lifecycle/ETA. Candidate choice uses only `pickupCostSeconds`.
+4. Candidates are scanned in stable `vehicleId` order. Strictly lower cost wins;
+   equal cost goes to the lexicographically smaller `vehicleId`. Result is
+   independent of Map/insertion/registry ordering.
+5. Candidate scan is all-or-nothing against the per-step route-search budget:
+   if the budget cannot cover the entire candidate list, the step assigns
+   nothing and reports `ROUTE_BUDGET_EXHAUSTED`.
+6. Assignment keeps both real routes, `graphVersion` and `costVersion`; identity
+   `dispatchAssignmentId(namespace, requestId, taxiId)` is stable.
+
+### 5.3 Dispatcher reasons and release table
+
+| Reason | Effect |
+| --- | --- |
+| `NO_TAXI` | no available taxi; request stays queued; zero route searches |
+| `NO_POSITION` | available taxis have no real position; request stays queued |
+| `PICKUP_UNREACHABLE` | no taxi→pickup `READY` route; request stays queued |
+| `TRIP_UNREACHABLE` | pickup→dropoff no longer `READY`; request removed and permanently rejected |
+| `ROUTE_BUDGET_EXHAUSTED` | step budget insufficient; request stays queued |
+
+Transient blocks are not auto-resurrected or reordered; the queue head is retried
+next dispatch step.
+
+| Release reason | Next taxi status |
+| --- | --- |
+| `COMPLETED`, `CANCELLED`, `FAILED` | `AVAILABLE` |
+| `TAXI_BLOCKED` | `BLOCKED` |
+| `TAXI_DAMAGED` | `DAMAGED` |
+| `TAXI_REMOVED` | `OFFLINE` |
+
+`release(taxiId, reason, tick)` returns the released assignment or `null` when
+the taxi is unassigned; it requires tick ≥ assignment tick, preserves a bounded
+journal, and allows explicitly releasing a claim whose taxi was removed from the
+registry (`TAXI_REMOVED`/`FAILED`). `step` never silently releases a claim
+without its vehicle; the composition must close the ride or release explicitly.
+
+`reset({ tick, preserveStats })` requires zero active claims, clears caller
+statuses, already-dispatched request set and journals, keeps the tick monotonic,
+and resets cumulative counters unless `preserveStats` is true. Clearing the
+"already dispatched" set is required so a rewound request queue can be dispatched
+again without duplicate live allocations.
+
+### 5.4 Budgets and limits (120 Hz base)
+
+| Limit | Value |
+| --- | ---: |
+| Dispatch cadence (live) | every 12 ticks = 10 Hz |
+| Assignments per dispatch step | 2 live (core default 4, max 16) |
+| Taxi candidates per request | 30 |
+| Route searches per dispatch step | 128 (max 256) |
+| Release journal entries | 128 |
+| Rejection journal entries | 128 |
+| Requests assigned from one plan | plan capacity 1024 |
+
+---
+
+## 6. Ride lifecycle FSM
+
+`Status: Planned` — `proposed: src/sim/ride-fsm.js`
+
+A ride exists only after dispatch claims a taxi for a request. It starts in
+`TO_PICKUP` (there is no `AVAILABLE` ride state; `AVAILABLE` belongs to taxi
+status).
+
+### 6.1 States and transitions
+
+| From | Allowed to |
+| --- | --- |
+| `TO_PICKUP` | `PICKUP`, `FAILED`, `CANCELLED` |
+| `PICKUP` | `TO_DROPOFF`, `FAILED`, `CANCELLED` |
+| `TO_DROPOFF` | `DROPOFF`, `FAILED`, `CANCELLED` |
+| `DROPOFF` | `COMPLETED`, `FAILED` |
+| `COMPLETED` | — terminal |
+| `FAILED` | — terminal |
+| `CANCELLED` | — terminal |
+
+After `DROPOFF` a ride cannot be cancelled (passenger has arrived); it can only
+complete or fail. Terminal states have no outgoing edges, so a second terminal
+result is impossible rather than ignored.
+
+### 6.2 Events
+
+| Event | From | To |
+| --- | --- | --- |
+| `ASSIGNED` | — (creation) | `TO_PICKUP` |
+| `ARRIVED_PICKUP` | `TO_PICKUP` | `PICKUP` |
+| `PICKUP_COMPLETE` | `PICKUP` | `TO_DROPOFF` |
+| `ARRIVED_DROPOFF` | `TO_DROPOFF` | `DROPOFF` |
+| `DROPOFF_COMPLETE` | `DROPOFF` | `COMPLETED` |
+| `CANCELLED` | `TO_PICKUP`, `PICKUP`, `TO_DROPOFF` | `CANCELLED` |
+| `FAILED` | `TO_PICKUP`, `PICKUP`, `TO_DROPOFF`, `DROPOFF` | `FAILED` |
+
+Terminal reason vocabularies are closed:
+
+- `FAILED`: `TAXI_BLOCKED`, `TAXI_DAMAGED`, `TAXI_REMOVED`,
+  `ROUTE_UNAVAILABLE`, `SERVICE_TIMEOUT`, `PLAYER_ABANDONED`,
+  `SCENARIO_RESET`.
+- `CANCELLED`: `PLAYER_CANCELLED`, `PASSENGER_CANCELLED`,
+  `DISPATCH_WITHDRAWN`.
+- Other events reject any `reason`; a reason from the wrong vocabulary is
+  rejected.
+
+### 6.3 Identity, idempotency and monotonic ticks
+
+- Stable IDs: `rideId` derived from `(namespace, requestId)`; `transitionId`
+  derived from `(rideId, eventId)`. `eventId` is semantic and stable, supplied by
+  the caller (e.g. `pickup-boarded:<requestId>`), never an array index or clock.
+- Replaying the same `eventId` with the same event and reason returns the
+  original transition with `duplicate: true`, no state change and no release.
+  Reusing the same `eventId` for a different event/reason throws
+  `Ride event id conflict`. Replaying `begin` with the same `eventId` is
+  idempotent; a second `begin` with a different `eventId` for the same request is
+  refused.
+- New events need tick ≥ last authoritative tick and ≥ the ride's tick. An
+  idempotent replay is recognized by `eventId` before freshness checking.
+- A ride copies `taxiId`, `assignmentId`, `requestId`, pickup/dropoff zone IDs,
+  both routes and both cost values from the assignment. There is **no retarget
+  API**: selecting another taxi/vehicle in UI/HUD cannot cancel or move a ride;
+  an event carrying `taxiId` is rejected as an unknown field.
+- Terminal transitions follow a strict order: validate state/edge/reason/tick/
+  history → read exact claim from dispatcher → `dispatcher.release(taxiId,
+  COMPLETED|CANCELLED|FAILED, tick)` → require the exact released assignment →
+  only then record the transition and `RideRelease`. A missing claim throws
+  `Ride taxi claim is missing` and the ride stays in its current state (e.g.
+  `DROPOFF`); a terminal state without a real release is impossible.
+
+### 6.4 Snapshot, restore, limits
+
+- `snapshot()` contains only active rides in stable `rideId` order plus
+  authoritative tick. `restore(snapshot)` requires an empty lifecycle and
+  verifies version, tick, non-terminal states, continuous transition chain
+  starting with `ASSIGNED`, exact `updatedTick`/`appliedEventIds`,
+  `transitionId` derivation, and the dispatcher still holding the exact claim.
+  Terminal rides or missing claims are refused.
+- Limits: 64 active rides, 128 retained terminal rides (oldest dropped in stable
+  order and counted in `droppedTerminal`), 16 events per ride, 256 code units per
+  `requestId` and `eventId`, 512 per `rideId`.
+- `reset({ tick, preserveStats })` clears retained rides and event memory, keeps
+  tick monotonic and reports `discardedActive` so the composition can prove
+  active rides were closed with `SCENARIO_RESET` first; it never releases claims
+  by itself.
+
+---
+
+## 7. Pickup and dropoff gates
+
+`Status: Planned` — part of `proposed: src/sim/taxi-service.js`
+
+One evaluation function serves manual and autonomous control identically; there
+is **no mode field** and unknown fields are rejected.
+
+### 7.1 Zone, speed and dwell rules
+
+| Rule | Target value (120 Hz) | Meaning |
+| --- | ---: | --- |
+| `tickRateHz` | 120 | time is simulated ticks only |
+| `speedThresholdMps` | 0.3 | max speed, inclusive (speed magnitude) |
+| `dwellTicks` | 360 | 3.0 s measured as tick intervals |
+| `displacementToleranceM` | 0.05 | max XZ movement between consecutive observations |
+
+- Zone test is point-in-polygon in XZ over the real assignment zone, boundary
+  included; no radius around a marker. Wrong zone kind or missing/incompatible
+  id is `WRONG_ZONE` before any dwell proof.
+- First stationary observation in the correct zone starts proof at 0. Proof
+  continues only for the same taxi, on consecutive ticks, with speed ≤ threshold
+  and displacement ≤ tolerance. At 360 completed intervals boarding/completion
+  fires; 359 intervals is insufficient.
+- Leaving the zone, exceeding speed, moving more than tolerance, a missing tick
+  or a stale tick resets proof. Repeating the same observation at the same tick
+  returns the previous decision without double-counting.
+- Thresholds are provisional service rules, separate from driving-style
+  preferences; calibration against `driver.js` physics/playtest is open.
+
+### 7.2 Closed reasons and check order
+
+| Reason | Status | When |
+| --- | --- | --- |
+| `STALE_TICK` | `REJECTED` | tick below last observed or authoritative ride tick |
+| `WRONG_RIDE` | `REJECTED` | unknown/terminal ride or wrong phase |
+| `FOREIGN_VEHICLE` | `REJECTED` | `taxiId` differs from ride's claimed taxi |
+| `RIDE_NOT_ON_TRIP` | `REJECTED` | dropoff observed before `TO_DROPOFF`/`DROPOFF` |
+| `WRONG_ZONE` | `REJECTED` | ride zone missing/incompatible or position in another real zone |
+| `NOT_AT_PICKUP` / `NOT_AT_DROPOFF` | `REJECTED` | position outside every service zone |
+| `TOO_FAST` | `REJECTED` | inside zone but above speed threshold |
+| `NOT_STATIONARY` | `PENDING` | inside zone, under speed, dwell proof incomplete |
+| `PENDING`/accepted | — | returns decision; writes events only at the dwell boundary |
+
+Check order: tick freshness → ride existence → claimed taxi → already
+boarded/completed → terminal state → trip state → zone → speed → dwell. A
+foreign taxi cannot consume another ride's proof; a cancelled/failed ride cannot
+receive `PICKUP_COMPLETE`/`DROPOFF_COMPLETE`.
+
+### 7.3 Event wiring
+
+Stable event IDs are derived from `requestId`:
+`pickup-arrived:<requestId>`, `pickup-boarded:<requestId>`,
+`dropoff-arrived:<requestId>`, `dropoff-complete:<requestId>`.
+
+- Pickup: first valid stationary observation writes `ARRIVED_PICKUP`
+  (`TO_PICKUP → PICKUP`, phase `PICKUP`, marker `S` visible during dwell); after
+  360 intervals writes `PICKUP_COMPLETE` (`PICKUP → TO_DROPOFF`). The taxi stays
+  claimed.
+- Dropoff: first valid stationary observation writes `ARRIVED_DROPOFF`
+  (`TO_DROPOFF → DROPOFF`, phase `DROPPING_OFF`); after 360 intervals writes
+  `DROPOFF_COMPLETE` (`DROPOFF → COMPLETED`) and releases exactly the claim with
+  `COMPLETED` through the lifecycle. The module does not release the taxi itself.
+  If the claim is missing, the lifecycle refuses and the ride remains `DROPOFF`.
+- Completion does not mutate ride costs/zones/routes; metrics stay identical.
+- Replayed completion observation returns `duplicate: true` with the same
+  transition and no second event/release.
+- Limits: 64 active attempts, 128 retained boardings/completions for replay,
+  256 polygon vertices, 512 code units per identity. `dispose()` is idempotent
+  and never releases the dispatcher's claim.
+
+---
+
+## 8. ETA and certified progress
+
+`Status: Planned` — part of `proposed: src/sim/taxi-service.js`
+
+ETA turns the stored assignment routes and ride state into an estimate with a
+declared interval and a forward-only certified progress value. ETA is not a
+guarantee; missing/stale/blocked routes produce a closed reason, never a
+fabricated `0 s`.
+
+### 8.1 Planned time and service states
+
+- A route is a sequence of directed lane segments. Each lane's free-flow time is
+  `lengthM / max(speedLimitMps, 1)`.
+- The planner's `costSeconds` (including turn/continuation/traffic penalties) is
+  distributed proportionally across the stage lanes:
+  `scale = costSeconds / Σ freeFlowTime`, `plannedLaneTime = freeFlowTime × scale`.
+- Real gaps between consecutive lane polylines (junctions) add distance but no
+  planned time, so a position inside a junction stays on route.
+- Remaining planned time:
+
+```text
+plannedRemainingSeconds =
+  (1 − currentLaneFraction) × plannedLaneTime(current)
+  + Σ plannedLaneTime(remaining lanes)
+```
+
+- Service states and factors:
+
+| Service state | Nominal factor | Min factor | Max factor | Effect |
+| --- | ---: | ---: | ---: | --- |
+| `FREE_FLOW` | 1 | 0.9 | 1.1 | nominal ETA, ±10% speed interval |
+| `CONGESTED` | 0.5 | 0.35 | 0.65 | doubled nominal ETA, wider interval |
+| `BLOCKED` | — | — | — | unavailable, reason `SERVICE_BLOCKED` |
+
+```text
+etaNominal = plannedRemainingSeconds / nominalFactor
+etaMin     = plannedRemainingSeconds / maxFactor
+etaMax     = plannedRemainingSeconds / minFactor
+```
+
+- `plannedSpeedMps = laneDistance / costSeconds`;
+  `speedBasisMps = plannedSpeedMps × nominalFactor`. Instantaneous observed
+  speed is validated and reported but never replaces the planned basis: a stopped
+  taxi does not produce infinity or turn ETA into a promise.
+- A real `costSeconds = 0` route (origin already equals destination lane) is
+  valid and yields `0`; a missing route is different and never yields `0`.
+- Proposed service-state mapping in the new base: `FREE_FLOW` by default;
+  `CONGESTED` when an explicit caller signal says the ride's current region is
+  congested (e.g. blocked junction/traffic density threshold); `BLOCKED` only
+  by explicit caller state (e.g. health/manual override). Factors are declared
+  calibration, not a traffic prediction.
+
+### 8.2 Progress and reprojection
+
+- `traveledDistanceM` is certified distance; `remainingDistanceM = total −
+  traveled`; `progressFraction = traveled / total`. Snapshot also reports
+  segment index, lane id, segment kind (`LANE` or `CONNECTION`) and segment
+  progress.
+- Forward-only rule:
+  1. Locate the real lane of the position. If that lane appears at the current
+     route index or later, project directly (`reprojected: false`).
+  2. Otherwise reproject only onto route segments in the forward window
+     `[currentIndex, currentIndex + 8]` (max 64 lanes), within lateral tolerance
+     **4 m**, and only when the candidate segment is not oriented opposite to
+     the real lane direction. A parallel neighbouring lane or junction gap is
+     accepted with `reprojected: true` and `offRouteDistanceM`.
+  3. A real lane with no candidate yields `OFF_ROUTE`; a position with no real
+     lane and no route segment yields `POSITION_INVALID`.
+  4. Progress is capped: `traveled = max(previousTraveled, newTraveled)`. A
+     delayed/rearward observation cannot reduce progress and never jumps to an
+     earlier or ambiguous later occurrence.
+- A position behind certified progress is refused (`OFF_ROUTE`) and keeps
+  progress; ETA is unavailable for that tick. `PICKUP`/`DROPOFF` arrival is
+  reported as `ARRIVED` with progress `1`, remaining distance `0`, ETA `0`
+  without inventing a route.
+
+### 8.3 Closed ETA reasons and freshness
+
+| Reason | When |
+| --- | --- |
+| `ROUTE_MISSING` | stage has no route, a lane is missing or not a real `TAXI` lane |
+| `ROUTE_STALE` | planner inputs changed after creation; stored route no longer matches current plan or lane sequence is disconnected |
+| `ROUTE_INVALID` | negative/non-finite cost, geometry without planned time |
+| `POSITION_INVALID` | position on no real lane and not near a forward route segment |
+| `OFF_ROUTE` | position on a real lane not on current/forward route |
+| `SERVICE_BLOCKED` | caller declared service blocked |
+| `STALE_TICK` | tick lower than last observed or lifecycle tick |
+| `WRONG_RIDE` | ride does not exist |
+| `FOREIGN_VEHICLE` | observed taxi is not the ride's claimed taxi |
+| `RIDE_TERMINAL` | ride is terminal |
+
+For `ROUTE_MISSING`/`ROUTE_STALE`/`ROUTE_INVALID`, route fields are `null`
+including remaining distance (never `0 s`). For `OFF_ROUTE`/`POSITION_INVALID`/
+`SERVICE_BLOCKED`, total and last certified progress remain readable, but
+`etaSeconds` is `null` and progress does not advance.
+
+Freshness: ETA captures planner input signatures at creation (`graphVersion`,
+`costVersion`, `blockedSignature`, `trafficSignature`); any later change yields
+`ROUTE_STALE`. On stage load the planner is queried again for the exact stage
+(pickup route from its first lane to pickup zone; trip route from pickup zone to
+dropoff zone); not `READY`, different lane sequence or different cost ⇒
+`ROUTE_STALE`. The lifecycle never retargets an active ride; a real reroute is a
+new assignment with a new route and progress starting at zero.
+
+Limits: 64 active estimates, 256 lanes per route, 512 code units per identity,
+reprojection window 8 lanes (max 64), lateral tolerance 4 m. Terminal rides
+release route/progress immediately; a bounded last estimate remains for the
+panel. `reset({ preserveStats })` clears routes/progress/estimates/tick, rebases
+planner signatures and restores initial service state.
+
+---
+
+## 9. Passenger representation and world markers
+
+`Status: Partial` (props pack and instanced population exist; taxi passenger
+markers/passenger state do not) — `proposed: src/world/taxi-markers.js`
+
+The passenger is a read-model-driven representation, not a physical pedestrian
+system in V1. A simple character or indicator is allowed; style learning must
+never depend on passenger animation or meshes.
+
+### 9.1 Phase, occupancy, visibility, markers
+
+| Real ride state | Passenger phase | `occupancy` | `passengerVisible` | Markers |
+| --- | --- | ---: | --- | --- |
+| `TO_PICKUP` | `WAITING_PICKUP` | 0 | `false` | `PICKUP` (`P`) |
+| `PICKUP` | `BOARDING` | 0 | `true` | `PICKUP` (`P`), `PASSENGER` (`S`) |
+| `TO_DROPOFF` | `ONBOARD` | 1 | `true` | `DROPOFF` (`D`) |
+| `DROPOFF` | `DROPPING_OFF` | 1 | `true` | `DROPOFF` (`D`) |
+| `COMPLETED`/`FAILED`/`CANCELLED` | `NONE` | 0 | `false` | none |
+| no active ride | `NONE` | 0 | `false` | none |
+
+- `passengerVisible` means the V1 representation exists: at the real pickup
+  anchor during `BOARDING`, and seated in the claimed taxi during `ONBOARD`/
+  `DROPPING_OFF`. No separate marker is invented inside the car.
+- Marker positions come from the real zone anchor (`pickupZoneId` /
+  `dropoffZoneId` → zone anchor). Marker ID is stable `(rideId, role)`, not an
+  array index or mesh index. Roles that leave the phase are removed; the role
+  persisting across a phase change keeps its identity.
+- Missing zone/anchor yields omission `ZONE_MISSING`/`ANCHOR_MISSING` with the
+  real zone id; the marker is omitted, accessibility text names the reason, and
+  no zero/interpolated/fabricated position is used.
+- A ride belonging to another taxi is foreign: no passenger, no markers.
+- Projection is side-effect free: no lifecycle mutation, no dispatcher read, no
+  release, no telemetry/opportunity/event creation. `DROPPING_OFF ≠ COMPLETED`.
+- Reset: a `NONE` frame has `reset: true` and produces at most one `clear()`;
+  a subsequent empty `NONE` writes nothing. Terminal rides keep their final
+  text; a lifecycle reset yields a frame without `rideId`.
+
+### 9.2 New-base rendering
+
+- Markers are world-space sprites/billboards or reused `props` pack meshes
+  (`Sector`/`Goal` exist in the base props pack) built once by
+  `createTaxiMarkers(scene, ...)` and updated per frame; no per-frame mesh or
+  material creation.
+- A marker behind the camera is hidden, never moved to an invented screen/world
+  coordinate. Markers respect HUD hide/photo studio/cinema visibility rules.
+- Optional passenger indicator: simple mesh or reused low-LOD character geometry
+  anchored at the ride's seat/anchor; it does not create collision bodies,
+  pedestrians, AI, or audio sources in V1.
+- Limits: 2 markers per frame, 2 omissions, 5 accepted commands per frame, 512
+  code units per identity, 64 per short label, 1024 per accessible text, 0
+  V1 pedestrian actors.
+
+---
+
+## 10. Player takeover, manual trip, live composition and autopilot
+
+`Status: Planned` (base `pursue` autopilot is `Status: Implemented in base` but
+is race-demo-only; `Status: Partial` for driver physics used by a takeover car)
+
+### 10.1 Live rides composition
+
+- Composes demand queue, dispatcher and live fleet actors (`FLEET.md`).
+- Reads the authoritative frame after the world step: tick, each vehicle's
+  `{ vehicleId, driverKind, laneId/anchor, blocked, controlMode }` and the single
+  `playerVehicleId` (or null).
+- Decision cadence: every 12 ticks (10 Hz); maximum 2 assignments and 128 route
+  searches per dispatch step. When all taxis are claimed, the step reports
+  `NO_TAXI` with zero searches.
+- Health facts from fleet health are merged with live block flags with precedence
+  `OFFLINE > DAMAGED > BLOCKED > AVAILABLE`; a claimed taxi that becomes
+  unavailable is released before dispatch with the closed reason below.
+- `keepPlayerClaims: true` is the target composition mode: a player-driven taxi
+  keeps its claim and ride, is excluded from new assignments, and can be driven
+  to pickup/dropoff by the player. Legacy `false` releases with `CANCELLED`/
+  `PLAYER_TAKEOVER`.
+
+| Live cause | Ride state | Ride reason | Dispatcher release |
+| --- | --- | --- | --- |
+| `BLOCKED` | `FAILED` | `TAXI_BLOCKED` | `FAILED` |
+| `DAMAGED` | `FAILED` | `TAXI_DAMAGED` | `FAILED` |
+| `OFFLINE` | `FAILED` | `TAXI_REMOVED` | `FAILED` |
+| `SCENARIO_RESET` | `FAILED` | `SCENARIO_RESET` | `FAILED` |
+| `PLAYER_TAKEOVER` (only when claims are not kept) | `CANCELLED` or `FAILED` at `DROPOFF` | `PLAYER_CANCELLED` / `PLAYER_ABANDONED` | `CANCELLED` / `FAILED` |
+| `COMPLETED` | `COMPLETED` | — | `COMPLETED` |
+
+Order on unavailable taxi: close the active ride first at the same tick (so a
+release has one real `RideRelease`), then release the claim. Each terminal ride
+has exactly one release and one receipt; closed FSM edges make a second closure
+impossible.
+
+### 10.2 AI route execution and base autopilot
+
+- `Status: Implemented in base` — `src/sim/autopilot.js` `pursue(model, race,
+  car, wet)` is pure pursuit on the active sprint route with curvature-based
+  speed target, reading only its arguments. It is used for race demo/showrun; it
+  does not follow taxi routes, stop at anchors or learn.
+- `Status: Planned` — `proposed: src/sim/taxi-autopilot.js` follows an assigned
+  lane route with pure-pursuit steering and a longitudinal target that decelerates
+  to the zone anchor at **2.4 m/s²** with stop tolerance **0.01 m**, stops at the
+  anchor and stays stationary while pickup/dropoff dwell requires it. No skipped
+  position/teleport at the anchor. On boarding, command the dropoff route from
+  the current lane; at terminal clear the service route and resume ambient route.
+- `driver.js` specs exist for Akari R (`index 0`) and Kai GT (`index 1`) only;
+  fleet class physics specs are part of the planned transition (`FLEET.md`).
+  AI taxis may use the same kinematic lane controller as fleet actors; a
+  player-driven taxi uses the 120 Hz driver model for its class and reconciles
+  its pose back to the lane graph (below).
+- A stuck/blocked actor is a fact from an explicit producer (immobilization
+  timer, collision/wall contact, health fact), never silently inferred from
+  speed alone.
+
+### 10.3 Takeover and return continuity
+
+- Controls: proposed unbound keys in `src/main.js` (do not collide with current
+  bindings): `E` take over selected fleet vehicle in `MANUAL`, `Z` release back
+  to `AUTO`, `U` `LEARNING` (only once a learning system exists), `N` fleet panel,
+  `K` KPIs/company panel. All planned; current `M` is mute and `L`/`G` are
+  already bound.
+- On takeover of an AI actor: read authoritative pose/velocity; freeze actor with
+  authority `MANUAL` (or `LEARNING`) at the same tick **without writing pose**;
+  move player authority to the same position with matched state — no teleport,
+  no second authority. While driven, reconcile the driven pose into the actor
+  each tick before the world step so lane occupancy and leaders stay real.
+- On return to `AUTO`: project the driven pose onto the lane graph. If still on
+  the planned route, keep the route; if off-route, replan to the **same
+  destination** and record the replan; only then resume `AUTO`. A pose that
+  cannot be projected is refused explicitly, never force-moved. Rides and
+  destinations belong to the ride modules; selection/panel never invents a
+  `rideId`.
+- **One ride across a mode change:** `AUTO → MANUAL → LEARNING → AUTO` keeps
+  the same `rideId`/`requestId`/`assignmentId`/claim, zones, routes, costs and
+  `startedTick`; pickup/dropoff proofs and dwell ticks are unchanged; returning
+  to `AUTO` resumes the same ride state and writes `DROPOFF_COMPLETE` once.
+  A mode change never calls `begin`. If the player stays MANUAL/LEARNING after
+  delivery, a new segment opens at the completion boundary without changing
+  mode.
+- **Manual vs learning segments:** MANUAL is service telemetry with
+  `learningEligible: false`; it never enters learning intake and never publishes
+  parameters. LEARNING is eligible only from an explicit host eligibility fact;
+  a closed eligible segment publishes only the parameter keys the host actually
+  observed in that segment (intersection with the 24 initial learning targets);
+  unobserved parameters are reported as unobserved and profile values/proofs are
+  never written by the trip itself. New base has no driving-profile/learning
+  system yet; this is target behavior once one exists.
+- Segment close reasons: `RETURN_TO_AUTO`, `MODE_CHANGE`, `RIDE_COMPLETED`,
+  `VEHICLE_SWITCH`, `SHUTDOWN`. Segment samples bounded (32 per segment
+  proposed); telemetry never learns from MANUAL.
+- Deterministic accepted ticks: a step accepts exactly `currentTick + 1`; a mode
+  intent applies at `tick + 1`; any other tick is `TICK_NOT_NEXT`/`TICK_NOT_CURRENT`;
+  pause is not time (a suspended controller rejects intents/steps; paused wall
+  time never becomes ticks).
+- **Handover continuity bounds** (measured, never repaired/clamped/teleported):
+
+| Channel | Bound (dt = 1/120 s) |
+| --- | --- |
+| position | `max(speedBefore, speedAfter) × dt + 1e-3 m` |
+| heading | `max(yawRateBefore, yawRateAfter) × dt + 1e-3 rad` |
+| velocity | `12 m/s² × dt + 1e-3 m/s` (exempt only for declared real collision; magnitude still reported) |
+| yaw rate | `12 rad/s² × dt + 1e-3 rad/s` (same collision exemption) |
+| drivetrain direction | exact equality |
+| damage | exact equality |
+
+  Command step between last manual command and first autonomy target is compared
+  channel-wise (`gas/throttle`, `brake`, `steer`, `handbrake`) against
+  `maximumCommandStepPerTick = 0.5` per accepted tick (legacy constant; verify
+  calibration at 120 Hz). Excess is reported (`EXCEEDS_BOUND`) and not clamped;
+  the driver/controller remains the command arbiter. A physical mismatch is
+  reported as `STATE_CONTINUITY_VIOLATION` with `statePreserved: false` and
+  enumerated violations; the caller treats it as a contract failure. Return to
+  `AUTO` while off the graph raises an explicit blocked recovery decision, never
+  a silent teleport.
+
+### 10.4 Learning integration
+
+`Status: Planned`
+
+- Base has no learned driving profile, no learning worker, no profile store.
+  Showrun autopilot is fixed pure pursuit; drift scoring and race times are not
+  learning evidence.
+- Target: learning consumes only closed, eligible LEARNING segments from real
+  observed telemetry by the host; MANUAL segments and replay/isolated experiments
+  never train or write profile versions. A profile activation affects new
+  vehicles/civilians via the fleet registry `appliedProfileVersion`; existing
+  vehicles keep their reference until explicit update/atomic activation.
+- Profile reset/import does not erase commercial history; style changes never
+  rewrite economics (see [ECONOMY.md](ECONOMY.md)).
+
+---
+
+## 11. HUD, minimap, atlas and panels
+
+`Status: Partial` (base HUD, minimap and atlas exist; ride UI does not) —
+`proposed: src/ui/taxi-hud.js`, `proposed: src/ui/fleet-panel.js`
+
+### 11.1 Ride HUD (planned)
+
+- Shows active ride phase and objective (`Pickup` / `Dropoff`), pickup/dropoff
+  zone label, ETA with interval (`etaMin–etaMax`), certified progress
+  (`progressFraction`), and an explicit unavailable reason when ETA is null.
+- `ETA ARRIVED` is shown as `At passenger` / `At destination`; never `0 s` for a
+  missing or blocked route.
+- Shows passenger state `P`/`P+S`/`D` consistently with markers; no active ride
+  leaves the free-drive HUD unchanged (implemented base HUD layout remains).
+- Adaptive cadence ≤10 Hz (every 12 ticks) for text, while progress/ETA values
+  update from authoritative snapshots; drift/race/finish overlays keep
+  precedence in race modes.
+- Implemented base HUD contract stays: `createHud(app)` canvas 2D, `panel()`
+  builds the pause menu from `options` rows in `main.js`, `hud.key(k)` handles
+  keyboard navigation.
+
+### 11.2 Minimap and atlas (partial/planned)
+
+- `Status: Implemented in base`: circular minimap in `src/ui/hud.js` draws
+  nearby traffic (`ui.vehicles`) and race rivals, route gates; route line,
+  player arrow, districts. North-up atlas (`src/ui/atlas.js`) draws districts,
+  routes, landmarks, fast travel, with `Tab` toggle; fast travel is only allowed
+  in free drive.
+- `Status: Planned`: show active ride pickup/dropoff markers and claimed taxi on
+  minimap and atlas; show fleet actors with filters/markers; clicking a fleet
+  row/marker changes only camera selection (no authority change). Fast travel
+  while a ride is active must not teleport a ride passenger/taxi silently: either
+  lock fast travel during an active ride (`FAST TRAVEL LOCKED`) or treat it as an
+  explicit cancel/abandon with the proper FSM reason (decision: lock by default).
+
+### 11.3 Fleet/rides panel (planned)
+
+- Read-only projection of the authoritative frame/list, updated at ≤10 Hz only
+  while open; no second store, no ledger, no simulation mutation.
+- Lists **all** taxis and civilians with stable `vehicleId`, `driverKind`,
+  control mode (`AUTO`/`MANUAL`/`LEARNING`), ride stage, pickup, destination,
+  ETA estimate, speed, applied profile, health/block reason. Sorting by
+  `vehicleId` is stable.
+- Filters: All / Available / In ride / Blocked, applied before sorting. Row of
+  the selected camera target and row of the `PLAYER` seat remain visible in
+  every filter, marked "kept by filter", never duplicated.
+- `PLAYER` seat is unique at any tick (max 1). Clicking a row/marker selects the
+  camera target only; explicit takeover/release are separate actions.
+- Accessibility: native buttons/options with selected/pressed state and full
+  accessible description; dialog focus enters the filter/panel, Tab/Shift+Tab
+  trapped, Escape closes and restores focus; no `window`/`document` listeners
+  besides the host key binding in `main.js`; panel open pauses simulation per
+  host pause policy and closes after accepted action so simulation resumes and
+  the command applies at the next tick.
+- Limits: 110 vehicles/rows/markers per frame (registry cap 70, headroom for
+  extensions), 10 Hz refresh, 0 global listeners, 1 `PLAYER` seat.
+
+---
+
+## 12. Fleet health interaction (summary)
+
+Full model in [FLEET.md](FLEET.md). Taxi-relevant consequences:
+
+| Fact | Health state | Release without ride | Ride terminal reason with ride |
+| --- | --- | --- | --- |
+| `TRAFFIC_BLOCK` / `IMMOBILIZATION` | `BLOCKED` | `TAXI_BLOCKED` | `FAILED` / `TAXI_BLOCKED` |
+| `COLLISION_DAMAGE` | `DAMAGED` | `TAXI_DAMAGED` | `FAILED` / `TAXI_DAMAGED` |
+| `SERVICE_WITHDRAWN` | `OFFLINE` | `TAXI_REMOVED` | `FAILED` / `TAXI_REMOVED` |
+| `RECOVERY` / `SERVICE_RETURNED` | `AVAILABLE` | — | never resurrects or retargets |
+
+Health applies facts before dispatch, closes any active ride first, releases any
+remaining claim, then records health. Health never infer damage from speed/renderer.
+
+---
+
+## 13. Scenario reset
+
+`Status: Planned`
+
+`reset({ tick, stats: 'RESET'|'PRESERVE', profiles: 'RESET'|'PRESERVE' })`
+rewinds the scenario coherently, monotonic tick preserved:
+
+1. Validate tick before mutating.
+2. Close each active ride with `SCENARIO_RESET` (a ride whose claim already
+   vanished is reported in `discardedRides` with `CLAIM_MISSING`, not hidden).
+3. Release remaining claims with `FAILED`.
+4. Reset lifecycle, dispatcher, demand queue/schedule cursor and ETA progress/
+   estimates.
+5. Reset profiles per policy (`controlMode` untouched); health always returns
+   `AVAILABLE`; history and stats per policy.
+6. Economics boundary: rides closed by reset with `SCENARIO_RESET` are not
+   settled into revenue/reviews (explicit limitation, no invented fare); already
+   settled history is untouched (see ECONOMY.md).
+
+A second reset at the same tick yields zero closed rides/claims/health clears and
+the same structural state. Next scenario reuses the same semantic request/
+assignment/ride IDs without stale cached ETA or duplicate assignments.
+
+---
+
+## 14. Acceptance behavior
+
+Deterministic CPU tests must run without DOM/Three.js (pure modules supplied a
+fixed tick and scene-free inputs, like `createRace(null)`):
+
+1. **Demand:** deterministic plan from seed; window order independent; stable
+   IDs; real zones; invalid zones/access/same-zone/no-route rejected; queue
+   limit 64 with `REJECT_NEWEST`; stale tick rejected; reset rewinds cursor/queue.
+2. **Dispatch:** real route cost at assignment; both legs replanned; blocked/
+   damaged/offline/player-driven/civilians never assigned; tie goes to lower
+   `vehicleId` regardless of order; budget exhaustion assigns nothing; FIFO head
+   blocking; unique claims; every release reason yields the correct next status;
+   reset allows redispatch without duplicates.
+3. **FSM:** full path `TO_PICKUP → PICKUP → TO_DROPOFF → DROPOFF → COMPLETED`
+   with exact claim release; every illegal edge rejected; terminal without claim
+   refused; closed reasons; event idempotency and conflict; stale tick; selecting
+   another taxi/vehicle never cancels/moves a ride; snapshot/restore active only.
+4. **Pickup/dropoff:** boundary-inclusive polygon; wrong zone/outside/too fast
+   rejected; dwell completes at exactly 360 intervals at 120 Hz (not 359);
+   exit/speed/displacement/gap/stale tick resets proof; same-tick repeat not
+   double-counted; replay after completion returns duplicate; manual == auto.
+5. **ETA:** planned time distribution reproduces stored `costSeconds`; service
+   state factors and interval; forward-only progress; parallel-lane/junction
+   reprojection; behind-progress refusal; missing/stale/blocked route never
+   reports `0 s`; terminal release clears route; reset clears estimates.
+6. **Passenger/markers:** phase table exact; `P`, `P+S`, `D`, then none; stable
+   IDs across phase; missing zone/anchor omission; no side effects; reset clears
+   once; marker behind camera hidden.
+7. **Takeover:** takeover at same pose without teleport; player-driven taxi keeps
+   claim/ride (`keepPlayerClaims`); drive to pickup and dropoff manually yields
+   one completion/release; return to AUTO reprojects/replans to same destination;
+   unprojectable pose refused; one `PLAYER` seat; mode change never calls `begin`;
+   MANUAL segment never enters learning intake; closed eligible LEARNING publishes
+   only observed keys; handover bounds reported not clamped.
+8. **Health/reset:** facts map to correct states/reasons; second reset
+   idempotent; tick monotonic; no wall-clock calls; `dispose()` returns all owned
+   structures to zero.
+
+---
+
+## 15. Open decisions / ambiguities
+
+- Service-zone generation (count, exact rectangles, exclusions) is proposed
+  calibration, not a fixed base asset.
+- No lane graph/planner exists in the base; segment speed limits and cost
+  penalties must be authored before route/dispatch/ETA/tariff values are final.
+- Waypoint/marker visual art is not finalized (props pack beacons or billboards).
+- Key bindings `E`/`Z`/`U`/`N`/`K` are proposals and must be checked against the
+  `commands` map in `src/main.js` when implemented.
+- Turn/speed calibration for AI taxi stopping (2.4 m/s², 0.01 m tolerance) and
+  pickup/dropoff thresholds should be validated against `src/sim/driver.js` and
+  playtests; they are provisional service rules.

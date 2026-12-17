@@ -1,0 +1,1012 @@
+# ECONOMY — Target Revenue, Reviews, KPIs and Company Evolution
+
+Status of this document: **target specification**. Every section and mixed table
+is labelled with one of:
+
+- `Status: Implemented in base` — exists in the current SHUTO / EDENFALL base and
+  may be relied on.
+- `Status: Partial` — a related base capability exists, but the target behavior
+  is not implemented.
+- `Status: Planned` — not implemented in the current base. Proposed module paths
+  are marked `proposed:` and do not exist yet.
+
+This document replaces the legacy economy, tariff, review, KPI, company finance
+and company evolution notes. It defines the desired commercial model on top of
+the current base described in [ARCHITECTURE.md](ARCHITECTURE.md). Taxi requests,
+dispatch, rides and pickup/dropoff are in [TAXI.md](TAXI.md); fleet identities,
+actors and health are in [FLEET.md](FLEET.md).
+
+> **Scope separation.** Revenue is money collected from taxi rides, not profit.
+> Profit, cash, company level, vehicle purchases and upgrades are a separate
+> company ledger. Neither has a path to player XP or a driving profile.
+
+---
+
+## 1. What the base already has
+
+`Status: Implemented in base`
+
+- One composition root, `src/main.js`, and one cross-domain mutable registry,
+  `src/core/runtime.js` (`sim`, `city`, `skywellSources`). Vanilla ES modules,
+  Three.js r160 through `src/core/three.js`, no bundler and no build step.
+- Fixed **120 Hz** simulation step (`fixed = 1 / 120`) with render
+  interpolation (`previous → state`, `dtBank`).
+- Procedural world, 120 m street grid, two player cars (Akari R and Kai GT in
+  `src/sim/driver.js`), instanced traffic (`src/world/traffic.js`), four sprint
+  routes and race timing (`src/sim/race.js`), showrun autopilot
+  (`src/sim/autopilot.js`), photo studio (`src/ui/photo.js`), canvas HUD
+  (`src/ui/hud.js`), north-up atlas (`src/ui/atlas.js`) and procedural audio.
+- `localStorage` is used only for sprint best times, key
+  `shuto.sprint.v1.<routeIndex>`. Race results and best times are gameplay
+  timing, not currency, revenue or an economic clock.
+- The existing HUD and pause panel are rendered by `src/ui/hud.js` from
+  `options` in `src/main.js`; the atlas and photo studio are existing modal
+  surfaces. They can host future read-only projections, but contain no economy
+  widgets or dialogs today.
+
+`Status: Partial` — only generic UI, canvas, persistence and rendering
+infrastructure exists. There is **no** economic domain in the base.
+
+`Status: Planned` — none of the following exists in the base:
+
+- tariff schedules, quotes, fare settlement, refunds or a commercial ledger;
+- simulated customer reviews, comfort/incident penalties or review reissue;
+- KPI day/month buckets, projections, history selectors or feedback models;
+- a simulated economic calendar or economic epochs/sessions;
+- a company entity, operating costs, monthly fixed costs, profit, cash, fleet
+  value, company level, purchases, upgrades or company panel;
+- economy save/checkpoint/migration beyond `localStorage` sprint bests;
+- taxi requests/rides, passenger traces, fleet actors/health or incident facts
+  that feed the economic owners (see [TAXI.md](TAXI.md) and [FLEET.md](FLEET.md)).
+
+All legacy implementation claims and verification numbers describe a previous
+codebase and are not evidence for the current base. Target tests must be written
+against the planned contracts below.
+
+---
+
+## 2. Architecture, ownership and proposed modules
+
+`Status: Planned`
+
+Follow [ARCHITECTURE.md](ARCHITECTURE.md) and
+[MODULE_CONVENTIONS.md](MODULE_CONVENTIONS.md):
+
+- Pure simulation/economy modules export `createX(...)` factories and never
+  self-start on import, use singletons, read `Date`/`performance.now`, install
+  timers or call `Math.random`. Determinism comes from explicit integer ticks,
+  explicit seeds and stable IDs.
+- `src/main.js` constructs and orders all modules, owns input, camera, commands,
+  pause policy, the frame loop and the `sim` API.
+- Cross-domain mutable state belongs only in `src/core/runtime.js`. Add an
+  `economy` read model there only if at least two domains (for example HUD and
+  panels) need it; otherwise pass snapshots explicitly. Never introduce a
+  global `window.*` economy store.
+- Three.js is imported only from `src/core/three.js`; pure economy modules must
+  not import Three.js, DOM, renderer, store or wall-clock APIs.
+- All economic inputs arrive from real owners: terminal ride records from the
+  ride lifecycle, real lane routes from the lane graph, real comfort/incident/
+  blocked facts from their producers, and explicit ticks from the composition.
+  Missing facts remain unavailable or zero per the contract; they are never
+  invented.
+
+### 2.1 Proposed module map
+
+| Proposed path | Responsibility |
+| --- | --- |
+| `proposed: src/sim/economy-tariff.js` | versioned tariff schedules, quote at accept, planned-distance/reference-duration calculation, service fee |
+| `proposed: src/sim/economy-ledger.js` | commercial settlement ledger, refunds/adjustments, bounded idempotency, incremental totals |
+| `proposed: src/sim/economy-reviews.js` | simulated review model, preference seed, closed reason codes, reissue, bounded review/idempotency memory |
+| `proposed: src/sim/economy-kpi.js` | day/month KPI buckets, history selector, partial-period projection, weighted aggregation |
+| `proposed: src/sim/company-finance.js` | separate company ledger: operating costs, fixed monthly costs, adjustments, profit and cash |
+| `proposed: src/sim/company-evolution.js` | company level, levels/offers/upgrades, pending cost modifiers, refusals, snapshot/restore |
+| `proposed: src/sim/fleet-economy.js` | optional composition factory wiring tariff, ledger, reviews, KPI and company over terminal rides |
+| `proposed: src/ui/economy-hud.js` | live role=status economy strip, 10 Hz, changed lines only, no listeners |
+| `proposed: src/ui/kpi-panel.js` | KPI history dialog: tables, charts, period selector, focus/Escape, read-only |
+| `proposed: src/ui/company-panel.js` | company dashboard dialog: indicators, months, costs, offers/upgrades, confirmation and refusal display |
+| `proposed: src/ui/city-panel.js` | optional city/consequences dialog projecting existing ride/health/KPI data without a second ledger |
+| `proposed: src/core/save.js` | versioned checkpoint persistence/migration beyond sprint bests (shared with [TAXI.md](TAXI.md)) |
+
+Integration order in `src/main.js`, per authoritative fixed step:
+
+```text
+world/actors → ride observation → dispatch (on cadence) → ride lifecycle/terminals
+→ commercial settlement (tariff/revenue + review + KPI)
+→ company cost/finance/evolution → HUD/panel read models
+```
+
+The economy is a **downstream consumer** of terminal ride records. It never
+creates a ride, changes a route, retargets a taxi or writes fleet/vehicle state
+except through explicit company purchase/upgrade commands that call the fleet
+registry and actor composition (see [FLEET.md](FLEET.md)).
+
+### 2.2 Tick-rate adaptation (120 Hz)
+
+The legacy economic notes assumed 60 Hz. The target base runs at 120 Hz, so all
+tick cadences are defined in seconds and converted with **120 ticks = 1 s**:
+
+| Quantity | Legacy 60 Hz | Target 120 Hz |
+| --- | ---: | ---: |
+| Comfort/telemetry sample while a passenger is aboard | 10 Hz = every 6 ticks | **every 12 ticks** |
+| HUD/panel refresh while open | 10 Hz = every 6 ticks | **every 12 ticks** |
+| Economy step cadence | every authoritative shell step | **every fixed 120 Hz step after rides** |
+| Economic day | 1,200 s = 72,000 ticks | 1,200 s = **144,000 ticks** |
+| Economic month | 30 days = 36,000 s = 2,160,000 ticks | 30 days = 36,000 s = **4,320,000 ticks** |
+| Projection minimum exposure | 300 s = 18,000 ticks | 300 s = **36,000 ticks** |
+| Ride dwell/pickup/dropoff (cross-reference) | 180 ticks | **360 ticks** ([TAXI.md](TAXI.md) §2.1) |
+
+The authoritative tick is a non-negative integer supplied by the caller; stale
+or decreasing events are rejected. Wall time, animation frames, browser timers
+and pause duration never become economic ticks.
+
+---
+
+## 3. Economic clock and accounting periods
+
+`Status: Planned` — part of `proposed: src/sim/economy-kpi.js` and composition
+
+The economic calendar is **reporting compression only**. It does not change
+physics, braking, ride timing, controllers or race timing.
+
+- **Physics clock:** fixed 120 Hz tick, the authority for all simulation.
+- **Economic clock:** versioned separately from physics ticks. Proposed rule:
+  **1 economic day = 1,200 simulated seconds**, **1 economic month = 30 economic
+  days**, with a versioned clock model. A different clock configuration starts a
+  new reporting series and never rewrites prior history.
+- **UI/cadence clock:** display refresh rates (10 Hz while a panel is open) are
+  not simulation time and create no events.
+- **Suspension:** pause, lost focus, hidden/offline page and paused panels do not
+  advance the authoritative shell step, so the economic clock does not advance
+  and no rides, revenue, reviews, exposure or costs are generated during that
+  interval.
+- **No offline generation:** being offline or reloading never creates rides,
+  revenue, reviews, exposure or company costs.
+- Events are bucketed by the **tick of the terminal outcome**. A ride ending at
+  a day/month boundary belongs wholly to the bucket of its terminal tick;
+  refunds/adjustments are recorded at their own tick and reference the original
+  transaction/ride.
+- Buckets are marked with `economyClockVersion`, `currency`, `startTick`,
+  `endTick`, `completeness` and profile/control markers so a later clock or model
+  change cannot silently mix incompatible periods.
+
+---
+
+## 4. Revenue and tariff schedules
+
+`Status: Planned` — `proposed: src/sim/economy-tariff.js`,
+`proposed: src/sim/economy-ledger.js`
+
+### 4.1 Revenue definition
+
+**Revenue** is collected ride income after refunds. It is **not** profit after
+operating costs, fuel, maintenance, salaries or investments. A taxi ride in
+`AUTO`, `MANUAL` or `LEARNING` produces the same commercial event rules; control
+mode changes how the ride is driven, not what the tariff formula is.
+
+### 4.2 Tariff quote and versioning
+
+The tariff is displayed, quoted and **fixed when the ride is accepted**:
+
+```text
+fareMinorUnits = baseFare
+               + distanceRate × plannedDistance
+               + timeRate × referenceTripDuration
+```
+
+- Monetary values are **integer minor units** in fictional currency **`SDA`**,
+  with a `pricingVersion` and a versioned tariff schedule. Rounding and the
+  exact coefficient values are part of the versioned schedule, not ad hoc UI
+  arithmetic.
+- `plannedDistance` is computed from the real planned route lane IDs in the
+  lane graph ([TAXI.md](TAXI.md) §3.2). `referenceTripDuration` is computed from
+  the route's reference cost in seconds.
+- Because both distance and duration are **planned**, a detour, traffic delay,
+  wheelspin or deliberate waiting cannot raise the fare of the same ride. Faster
+  execution can only allow more rides in a period; it does not change this
+  ride's quote.
+- `quote` remains stable for the life of the ride. A new tariff schedule is a
+  new version: already-settled entries keep the tariff/version with which they
+  were recorded; changing coefficients never rewrites history.
+- Exact `baseFare`, `distanceRate`, `timeRate`, service fee and rounding
+  constants are **not implemented in the base** and must be authored and
+  calibrated as a versioned schedule before implementation. The legacy example
+  values are acceptance examples, not fixed defaults.
+
+### 4.3 Settlement rules
+
+Settlement runs once per terminal ride after the ride lifecycle has closed it.
+The settle key is **`ride-settled:<rideId>`** in a bounded idempotency memory.
+
+| Terminal ride state | Revenue rule | Refund/adjustment | Review eligibility |
+| --- | --- | --- | --- |
+| `COMPLETED` | Full quoted fare, collected once | None; settlement records accepted tariff and amount received | One evaluable review |
+| `FAILED` | **0**; full tariff refunded | Explicit refund referencing the original settlement and `rideId` | Review only if the passenger was aboard / had an evaluable experience, reason `RIDE_FAILED` |
+| `CANCELLED` without passenger | **0**; full refund | Explicit full refund referencing the original settlement and `rideId` | No invented review |
+| `CANCELLED` with passenger | Only the **versioned service fee** | Service-fee settlement, not full fare | Review with `RIDE_CANCELLED` |
+
+Rules and edge cases:
+
+- An explicit refund is a separate signed adjustment referencing the original
+  transaction and `rideId`; the original tariff is not rewritten. Accepted
+  tariff, amount received, refunds, economic tick and cause remain inspectable in
+  the ledger.
+- Re-delivering the same terminal event is `duplicate: true`; an explicit replay
+  of the same settlement key returns `DUPLICATE` and changes nothing. A reload
+  or checkpoint restore must not collect twice.
+- **Civilians never reach revenue settlement.** A `vehicleKind: 'CIVILIAN'` (or
+  equivalent civil actor) is rejected **before any quote/charge**; civilians
+  affect congestion and incidents but produce no taxi revenue, rides or reviews.
+- Rides closed by a scenario reset with `SCENARIO_RESET` are not terminal
+  commercial rides visible to settlement: they produce no invented fare or
+  review. Already-settled history stays intact (see §7 and
+  [TAXI.md](TAXI.md) §13).
+- Replays, isolated experiments and diagnostic simulations must not write the
+  live commercial ledger.
+- Revenue totals are aggregated from actual settlements, never from UI
+  projections or future estimates.
+
+---
+
+## 5. Simulated reviews
+
+`Status: Planned` — `proposed: src/sim/economy-reviews.js`
+
+### 5.1 Review record and uniqueness
+
+A review record carries at least:
+
+`reviewId`, `rideId`, `customerId`, `rating` (integer 0–5), `reasonCodes`,
+`tick`, `reviewModelVersion`, `exposure`, `controlIntervals`, `profileVersions`
+and evidence references to the facts used (route/ride timing, comfort snapshot,
+incidents, blocked seconds, preference seed).
+
+- Customers are simulated; the game must not imply they are real people.
+- At most **one review per evaluable `rideId` and passenger**. The idempotency
+  key is **`ride-review:<rideId>`**.
+- A completed ride with a passenger is eligible. A failed ride with a passenger
+  and a cancellation after a passenger/evaluable wait may receive a review with
+  a reason. A request cancelled before assignment or without relevant
+  experience produces no invented rating.
+- A second event for the same ride returns the existing review (`EXISTING` /
+  `DUPLICATE`) and never rewrites it. A model update does not silently
+  recalculate historical reviews.
+- The only reissue path is explicit **`reissueReview`** with
+  **`acknowledgeModelChange: true`**. It keeps exactly one review for the ride,
+  increments `revision`, records the new model version and applies **only the
+  delta** to KPI aggregates and histograms. Historical settlements are
+  untouched.
+
+### 5.2 Rating formula
+
+```text
+rating = clamp(round(5
+  − delayPenalty
+  − comfortPenalty
+  − incidentPenalty
+  − failurePenalty
+  + preferenceAdjustment), 0, 5)
+```
+
+- Individual ratings are rounded to an integer 0–5; period averages may be
+  fractional and are always computed as `ratingSum / reviewCount`.
+- Coefficients, thresholds, rounding and preference distributions are versioned
+  and tested. Preference/adjustment is deterministically seeded from
+  `rideId` and `customerId` (via an explicit preference seed) so comparisons
+  reuse the same customer variation.
+- Delay penalty comes from actual ride duration versus the planned reference
+  duration. Comfort uses the real passenger trace (§5.3). Incident/failure
+  consequences come from real facts (§5.4).
+- The UI shows only reviews actually produced; no rating is manufactured for a
+  zero-review period.
+
+### 5.3 Comfort evidence and penalty
+
+- Comfort is defined **only while a passenger is aboard** (`TO_DROPOFF` and
+  `DROPOFF`/dropoff phase). The composition samples the authoritative taxi
+  speed, heading and control mode at **10 Hz = every 12 ticks** into a bounded
+  per-ride buffer. At terminal it derives intervals once with the shared
+  derivations (the proposed comfort helper) using any explicit suppression
+  windows for the ride, and retains a bounded per-ride snapshot for the review.
+- Review uses that exact snapshot; there is no second comfort calculation in
+  the review module or UI.
+- `comfortPenalty = min(5, accelPenalty + jerkPenalty + lateralPenalty)` and
+  `comfortScore = 5 − comfortPenalty`. Proposed initial calibration (versioned,
+  not implemented): up to 2 points from the fraction of intervals above the
+  acceleration threshold, 2 from jerk and 1 from lateral acceleration, capped
+  at the rating base.
+- Lateral capability is the real vehicle class value `grip × 9.81 m/s²`, never
+  a constant. Teleports and impact impulses are excluded from the style/comfort
+  estimate; the real incident remains in `incidentPenalty` (§5.4).
+- Suppression windows only exclude samples/intervals from comfort derivation.
+  They do not erase a real impact, delay or blocked-route consequence. Counters
+  for excluded samples/intervals remain reported for inspection.
+- Missing suppression-wheel owner or missing trace data is not invented;
+  unavailable facts take their documented zero/unavailable behavior.
+
+### 5.4 Incident, blocked and failure facts
+
+- **Incidents** come only from explicit owner facts (real collision/impact
+  records for the ride, with intensity and timing), supplied as facts for the
+  authoritative tick. They remain in `incidentPenalty` and can emit `COLLISION`
+  even when comfort filtering excludes surrounding samples.
+- **Blocked seconds** come only from an explicit blocked-time owner. If that
+  owner is absent, compose only authoritative ticks where the ride's taxi was
+  explicitly marked blocked while carrying the passenger; a missing tick never
+  becomes a blocked second. Blocked time contributes to `incidentPenalty` and
+  can emit the blocked-route reason.
+- If an owner for incidents, blocked time or comfort is absent, the
+  corresponding optional term is **0** and the missing evidence is not
+  fabricated. Collisions/violations/comfort may be reported as unavailable in a
+  read model rather than disguised as zero where the contract distinguishes
+  "unavailable" from "zero".
+- `failurePenalty` reflects explicit failure/cancellation outcomes with
+  passenger; it is never inferred from UI state.
+
+### 5.5 Reason vocabulary
+
+The review reason vocabulary is closed. The baseline set is:
+
+- positive/neutral: `ON_TIME`, `SMOOTH_DRIVE`, `EFFICIENT_DELIVERY`;
+- delay/driving/incident/failure: `LATE_ARRIVAL`, `HARD_BRAKING`, `COLLISION`,
+  `RIDE_FAILED`, `RIDE_CANCELLED`.
+
+A blocked-route penalty uses blocked seconds; legacy material also names
+`BLOCKED_ROUTE` as a reason while another section lists a closed set without it.
+**Open decision:** the target review model version must explicitly include or
+exclude `BLOCKED_ROUTE` in its reason enum before implementation. Until then no
+unversioned or unknown reason code may be emitted.
+
+### 5.6 Rating, demand and control modes
+
+- **No rating→demand feedback in V1.** Ratings and revenue are independent
+  outcomes of the same rides and traffic. A future revision may add feedback
+  only as an explicit new contract; the target must not hide a demand-death
+  spiral.
+- `MANUAL` changes the driven ride experience and may indirectly affect other
+  rides through traffic; it does not change the common style. `LEARNING` may
+  affect future driving through a separate learning contract. `AUTO` produces
+  the same commercial events. Driving style is never changed merely to raise a
+  score.
+- More efficient/smooth driving can improve both KPIs under comparable
+  conditions; aggressive driving can raise throughput/revenue while lowering
+  ratings; incidents/blocks can hurt both. No monotonic relation to an
+  aggressiveness parameter is forced in the acceptance story.
+- Comfort/`controlIntervals` and profile-activation markers let charts show
+  interventions; a timeline suggests association, not exact attribution.
+
+---
+
+## 6. KPI buckets, history and projections
+
+`Status: Planned` — `proposed: src/sim/economy-kpi.js`
+
+### 6.1 Bucket schema and aggregation
+
+`FleetKpiBucket` contains at least:
+
+```text
+periodId, startTick, endTick, economyClockVersion, currency,
+revenueMinorUnits, completedRides, failedRides, cancelledRides,
+reviewCount, ratingSum, ratingHistogram, exposureSeconds,
+profileActivationMarkers, completeness
+```
+
+- Day and month buckets are updated incrementally in the same settlement/review
+  path. A terminal ride enters the bucket for its terminal tick; refunds are
+  adjustments referencing the original transaction.
+- `meanRating = ratingSum / reviewCount`. At zero reviews the mean is
+  **unavailable** (`NO_REVIEWS` in a period that has events), never `0` or a
+  perfect score.
+- Multi-period totals sum `ratingSum` and `reviewCount` and divide once; never
+  average daily/monthly averages. Histograms sum the same six 0–5 buckets.
+- A day with rides but no reviews has revenue/ride counts plus an unavailable
+  rating. A day/month with no events is missing data (`NO_DATA`, null values),
+  distinct from a real zero (`0 SDA`, zero rides). A real bucket with fixed
+  costs can legitimately have negative profit; it is not missing data.
+- `exposureSeconds` counts actual simulated exposure from authoritative steps
+  (or an explicit certified ride exposure); a truncated/unknown exposure is
+  marked `NOT_CERTIFIED` rather than fabricated.
+- `profileActivationMarkers` and control-mode intervals are retained for
+  inspection; profile changes do not rewrite prior buckets.
+
+### 6.2 Realized revenue, projection and completeness
+
+- The monthly KPI shows separately: **realized revenue of the current month**,
+  completed prior months, and a **monthly projection**.
+- Projection formula:
+
+```text
+projectedMonthlyRevenue =
+  revenue of the active observation window
+  / observed economic duration in that window
+  × duration of one economic month
+```
+
+- Projection requires at least **10 terminal rides** and **300 simulated
+  seconds of exposure** (36,000 ticks at 120 Hz) in the window. Below either
+  threshold report `INSUFFICIENT_DATA` with the closed reason (`FEW_RIDES`,
+  `SHORT_EXPOSURE`, `NO_MONTH`) and show the minimum. Projection is displayed
+  separately and never replaces realized revenue.
+- A partial current month is marked `PARTIAL` with a note that it shows only
+  the observed interval and must not be compared as a full month. It may have a
+  separate projected bar.
+- The UI distinguishes an absent month (`NO_DATA`, null, "no data") from a real
+  zero (`0 SDA`) and from a real negative company profit.
+
+### 6.3 History capacity and read cost
+
+- Fixed capacity: **4096 settlements FIFO**, **4096 reviews FIFO with 8192
+  idempotency keys**, **512 days and 24 months** of KPI history. Refusal reasons
+  are closed and reported when capacity is exceeded.
+- Reading KPI snapshots/aggregates is incremental. `snapshot` structurally
+  reports `historyScans: 0`: reading totals or KPI history does not scan or
+  replay the settlement ledger, review store or history.
+- Raw exact daily data remains available for tables/tooltips within the
+  documented capacity; visual charts downsample only their rendering (§8).
+
+---
+
+## 7. Economic epochs, sessions, resets and persistence
+
+`Status: Planned`
+
+### 7.1 Epochs and session boundaries
+
+- Each session has its own commercial ledger, reviews and KPI buckets. A brand
+  new session starts with empty commercial history; rides from another session
+  cannot leak into it because the economy is created/selected only after the
+  ride lifecycle for the requested session is empty.
+- Returning to an existing session preserves its history and opens a **new
+  reporting epoch**. An explicit economic reset likewise opens a new epoch and
+  **does not clear** the previous ledger, reviews or buckets. The epoch record
+  tracks at least `{ index, startTick, resets }`.
+- Before a session switch/reset, terminal rides already visible are settled
+  (`flush`). Then the ride lifecycle closes active rides; active rides closed
+  with `SCENARIO_RESET` are not settled and produce no invented fare or review.
+  Already-settled history stays unchanged, and new-epoch rides are appended over
+  it.
+- The low-level economy `reset` used for a clean test/fixture clears its three
+  owned structures together; production session reset must use the epoch
+  boundary above rather than erasing history.
+- **Style/profile reset does not erase commercial history.** Importing or
+  resetting a driving profile has no effect on revenue, reviews, buckets,
+  company ledger or XP. Importing a session may replace company data only
+  through the versioned save/checkpoint contract with preview and confirmation.
+
+### 7.2 Persistence and migration
+
+- The commercial ledger, reviews, KPI buckets, tariff/economy-clock versions,
+  company ledger, evolution journal and configurations are saved together with
+  the session checkpoint and an explicit schema/migration path.
+- Reloading/restoring must not double-settle a ride, duplicate a review, repeat
+  a fixed monthly cost or double-apply an investment/upgrade.
+- Exporting a session may include economy data; exporting a driving profile does
+  **not** include revenue, commercial progress or company data.
+- Snapshot/restore contracts are versioned. For company evolution, restore
+  requires the company finance ledger to already be restored to the same
+  operational state; restore either replays the evolution journal over the real
+  registry or adopts restored investments/vehicles while verifying cash, level
+  and slot. It does not invent a second save file.
+- Base has no save system beyond sprint bests: the proposed path is
+  `proposed: src/core/save.js`; file persistence, reload and atomic session
+  import are `Status: Planned`.
+
+---
+
+## 8. Company finance and operating costs
+
+`Status: Planned` — `proposed: src/sim/company-finance.js`
+
+### 8.1 Separation and definitions
+
+The company has a **separate ledger** (`proposed` company ledger schema). It
+does not import or write the revenue settlement ledger, review store, KPI store
+or any XP/profile store. Revenue is copied read-only from an accepted revenue
+settlement; the company ledger never calls a write method on the commercial
+ledger.
+
+Read cost/ownership counters include `historyScans: 0`, `xpWrites: 0`,
+`economyWrites: 0`, and `investmentWrites` counting only company investments in
+the company ledger (zero when there are no investments). Negative profit has no
+path to XP.
+
+| Concept | Definition | Source |
+| --- | --- | --- |
+| Revenue | Ride income after refunds | Commercial settlement ledger (copied read-only) |
+| Operating cost | Expense attributed to a ride or a simulated month | Company ledger |
+| Profit | `revenue − operating costs` | Company ledger |
+| Cash | Company available cash, never negative | Company ledger |
+| Fleet value | Sum of remaining acquisition values of owned vehicles | Company evolution / fleet |
+| Company level | Cumulative reinvested profit thresholds | Company evolution, separate from XP |
+
+### 8.2 Per-ride cost entries and adjustments
+
+- A terminal ride produces **exactly one immutable per-ride cost entry**, keyed
+  by `rideId` for idempotency. A second delivery is `DUPLICATE` and changes
+  nothing. The entry carries the ride's revenue settlement reference and
+  versioned cost lines.
+- Per-ride categories are **`ENERGY`**, **`MAINTENANCE`**, **`INCIDENT`** and
+  **`SERVICE`**. Each category has its own `costModelVersion`; each stored line
+  keeps the version used to produce it, so a model change never rewrites old
+  entries.
+- Monthly fixed categories are **`INSURANCE`**, **`SALARIES`** and
+  **`LICENSES`**. They are applied **once per simulated month**, independent of
+  whether any ride occurred. A month with zero rides is a real bucket with
+  `terminalRides: 0`, fixed costs and negative profit—not `NO_DATA`.
+- A cancellation without passenger keeps the gross cost entry and adds an
+  explicit signed adjustment **`SERVICE_NOT_DELIVERED`**; it does not rewrite
+  the gross service line. An explicit refund is a separate signed adjustment
+  referencing the original entry. Signed adjustments make the resulting cost
+  inspectable without history rewrites.
+- `netCost = grossCost + adjustments`.
+  `profit = revenue − netCost`.
+- `cashBeforeInvestmentMinorUnits = max(0, initialCash + profit)`.
+  `cash = max(0, initialCash + profit − investments)`.
+  Uncovered loss (when `initialCash + profit` is negative) is reported
+  separately; cash is clamped at zero. Bankruptcy and fleet consequences of
+  sustained loss remain a follow-up, not part of V1.
+- Investments are cash outflows in separate entries with an investment model
+  version; they are **not** an operating cost category and do not reduce
+  operating profit.
+
+### 8.3 Default cost calibration (proposed values)
+
+These are calibration proposals, not certified or implemented values in the
+base. They must be versioned in a cost schedule; changing them creates a new
+schedule version without rewriting history.
+
+| Category | Default | Application |
+| --- | ---: | --- |
+| `ENERGY` | 60 SDA/km | Each costed ride |
+| `MAINTENANCE` | 45 SDA/km | Each costed ride |
+| `INCIDENT` | 2,500 SDA/incident | Ride or event with explicit incident facts |
+| `SERVICE` | 40 SDA/ride | Terminal ride service |
+| `INSURANCE` | 1,200 SDA/month | Fixed per simulated month |
+| `SALARIES` | 2,400 SDA/month | Fixed per simulated month |
+| `LICENSES` | 400 SDA/month | Fixed per simulated month |
+| Initial company cash | 50,000 SDA | Starting company balance |
+
+- Exact per-ride calculation inputs (how class, distance, driving style and
+  incident count enter energy/maintenance/incident totals) are **not specified
+  by the defaults**. The target schedule must define them deterministically per
+  category/version before implementation. The cost model must never alter the
+  revenue tariff.
+- Monthly reporting keeps revenue, cost per category, adjustments, profit and
+  completeness separately, and reports `historyScans: 0` from incremental
+  aggregates.
+
+---
+
+## 9. Company level, purchases and upgrades
+
+`Status: Planned` — `proposed: src/sim/company-evolution.js`
+
+Evolution uses the **same company ledger**, extended with an investment journal
+and versioned cost modifiers. There is no second ledger, second registry or
+XP/profile store.
+
+### 9.1 Company level
+
+```text
+reinvestedProfitMinorUnits =
+  min(investmentMinorUnits, profitHighWaterMinorUnits)
+companyLevel = levelFor(reinvestedProfitMinorUnits)
+```
+
+- Level 1 = **0**, level 2 = **5,000**, level 3 = **15,000**, level 4 =
+  **35,000**, level 5 = **70,000**, level 6 = **120,000 SDA reinvested**
+  (versioned level table).
+- `investmentMinorUnits` and `profitHighWaterMinorUnits` are monotonic, so a
+  later loss does not lower company level. Profit alone does not raise the
+  level: money must be reinvested through a purchase or upgrade.
+- Company level is a pure function of reinvested profit; it never reads or
+  writes the player's XP/level or `PlayerProgress`. Negative profit never
+  retracts XP, lowers player level or deletes a learned profile.
+
+### 9.2 Vehicle offers and purchases
+
+- There are **six one-time vehicle offers** in a versioned vehicle catalog.
+  Each offer has a real mechanical class (`sedan` or `compact` from the fleet
+  class catalog in [FLEET.md](FLEET.md)), a cost, and a required company level.
+  Exact offer costs/levels/classes are calibration data to author; they are not
+  in the base.
+- An accepted purchase:
+  1. checks offer validity, one-time ownership, company level, cash and fleet
+     capacity;
+  2. spends the cost as a company investment/cash outflow;
+  3. adds the taxi to the **same fleet registry** (slot preserved from the
+     registry, never a presentation slot) and respects the **30-taxi** capacity;
+  4. creates the real actor and starts it with a real lane route through the
+     same composition as any other taxi.
+- A purchase and its actor spawn are atomic from the caller's observable
+  perspective. Any refusal leaves cash, fleet/registry, actor composition and
+  journal unchanged. Buying the same offer twice is `ALREADY_OWNED`.
+- Fleet value is the sum of remaining acquisition values of owned vehicles,
+  with no depreciation model in V1; the initial fleet's acquisition basis is an
+  open decision (§12).
+
+### 9.3 Cost-reduction upgrades
+
+- There are **five upgrades** in a versioned upgrade catalog. Each has a cost,
+  required company level and a versioned effect reducing exactly one operating
+  cost category.
+- Effects are recorded in basis points and are versioned; the legacy boundaries
+  state both a declared-effect range of **5,000–10,000 basis points** and a
+  **50% (5,000 bp) cap on actual reduction**. The target catalog must resolve
+  and test the effective cap before implementation.
+- An accepted upgrade spends cash and records a versioned
+  **`CompanyCostModifierEntry`** in the company ledger. Its effect begins at the
+  **start of the next simulated month** (pending effects are visible before
+  then) and applies to new cost lines only using the base schedule plus the
+  modifier's basis points. Historical cost entries are never rewritten.
+- Upgrades affect **only company operating costs**. They do not create a
+  driving-profile version, change physics, alter KPI revenue/review formulas or
+  write the profile store. A future upgrade affecting driving parameters would
+  require an explicit profile version with provenance, not an invisible
+  override.
+- A company level gates offers/upgrades but does not lock/remove classes or
+  taxis already owned.
+
+### 9.4 Refusals and invariants
+
+The refusal vocabulary is closed:
+
+`INSUFFICIENT_CASH`, `LEVEL_REQUIRED`, `ALREADY_OWNED`, `FLEET_UNAVAILABLE`,
+`FLEET_CAPACITY`, `FLEET_REFUSED`, `LEDGER_REJECTED`, `INVALID_OFFER`,
+`INVALID_INPUT`.
+
+- Any purchase/upgrade that would make cash negative is refused with
+  `INSUFFICIENT_CASH` and changes nothing. Insufficient level is
+  `LEVEL_REQUIRED`; duplicate ownership is `ALREADY_OWNED`; missing fleet
+  integration/registry or actor capacity maps to the closed fleet/ledger errors.
+- A purchase may add up to the 30-taxi limit; the 31st taxi must be refused
+  (`FLEET_CAPACITY`) with no partial cash deduction or orphan actor.
+
+---
+
+## 10. UI: live HUD, KPI/city dashboard and company panel
+
+`Status: Planned` — base HUD/atlas/pause infrastructure is `Status: Implemented
+in base`; all economy UI is new.
+
+### 10.1 Live economy HUD
+
+`proposed: src/ui/economy-hud.js`
+
+- One `role="status"` strip, **zero listeners**, reads the compact read model at
+  **10 Hz = every 12 ticks**, and writes only lines whose projected text changed.
+- Shows simulated day/month, revenue, completed/terminal rides, rating,
+  exposure, session total, settle/duplicate/rejected/review counters and the
+  last ride, plus a compact SVG icon/short transition. Detailed lines may remain
+  in the DOM for the contract/tests without occupying the main screen.
+- It has **no charts, historical tables, dialogs or hotkey**; those belong to
+  the KPI/company panels. A closed/inactive HUD never scans history
+  (`historyScans: 0`, zero ledger scans).
+- Labels always say "simulated day/month" (not real calendar) for economic
+  periods.
+
+### 10.2 KPI history panel
+
+`proposed: src/ui/kpi-panel.js`
+
+- A native button (for example `KPIs`, mounted by the host) opens a single
+  `role="dialog"` with `aria-labelledby`/`aria-describedby`. The dialog reads
+  the history projection, not a ledger/store/renderer/clock of its own.
+- **Periods:** default window **12 simulated months**, maximum **24**. The
+  selector fills slots month by month from the snapshot:
+  - absent month → `NO_DATA`, null values, text "no data";
+  - existing month with zero revenue → real `0 SDA` with its sample retained;
+  - current month → `PARTIAL` with the partial-month note and separate projected
+    bar;
+  - a fresh world shows only months elapsed since its epoch, never 12 invented
+    future/past slots.
+- **Charts:** primary KPIs are monthly fleet revenue and average customer rating
+  (0–5). Secondary charts show completed rides per day, reviews per day, the
+  0–5 rating histogram and daily mean. Each chart has period, unit, observation
+  count, keyboard-accessible table and tooltip; values are never only colour.
+  Monthly table has a stable row per selected month; daily table rows follow
+  visual points; histogram has six rows 0–5; all tables use `<caption>`, `<th
+  scope>` and text.
+- **Averages:** always `ratingSum / reviewCount` over exact sums for the window
+  and every visual group. Grouped days preserve exact sums and covered-day
+  count (`exactPoints`); tooltip/table show exact values. A period with rides
+  and no reviews has `NO_REVIEWS`, not a perfect score.
+- **Downsampling is visual only:** default **60 points**, maximum **90**;
+  exact days remain available up to capacity and tables use exact values.
+- **Projection:** same thresholds as §6.2 (10 terminal rides, 300 s exposure);
+  missing thresholds show `INSUFFICIENT_DATA` with `FEW_RIDES`,
+  `SHORT_EXPOSURE` or `NO_MONTH`; projection never substitutes for realized
+  revenue.
+- **Cost/refresh:** open panel may refresh at most **10 Hz (every 12 ticks)**;
+  when closed `update()`/`refresh()` return **`SKIPPED_CLOSED`** with zero
+  reads/renders. `historyScans` remains structurally 0.
+- **Accessibility:** focus moves to Close on open; Tab/Shift+Tab stay trapped;
+  Escape closes through the host surface and restores previous focus; panel
+  installs no `window`/`document` listeners. The host owns hotkey `K` (ignore
+  in input/textarea/select, during IME composition, while another modal is
+  visible, or while the host is not in its playing state). The host hides a
+  duplicate legacy panel button when its own `KPIs` button exists. A hidden
+  closed dialog retained for focus restoration must not block driving keys
+  (`[hidden]` is not a modal).
+- **Pause:** decided by the host composition, not by the panel. In
+  manual/learning driving or a modal surface, opening suspends simulation with
+  the host's `panel` pause cause and closing restores the exact prior mode. If
+  the target adds an explicit AUTO observation mode where live panels are
+  allowed, the panel may remain live without suspending simulation; base has no
+  such observation mode, so the default is host modal pause. The panel has no
+  path to the simulation tick and never changes control mode.
+
+### 10.3 City dashboard and consequence feedback
+
+`proposed: src/ui/city-panel.js` (optional projection; host may mount it with
+KPI/company panels)
+
+- A native `City` dashboard projects existing ride, health, incident and ETA
+  read models without recalculating indicators or adding a ledger. When an
+  owner is not mounted, its data is `UNAVAILABLE` with a closed reason, not
+  zero. Blocked counts are real zero only while no explicit block fact exists.
+  Total distance is the sum of real planned route lengths; exposure is the
+  certified ride exposure or `NOT_CERTIFIED` when truncated.
+- Consequence feedback compares the **current simulated day** with the
+  immediately previous simulated day retained in the same snapshot. Each side
+  is an exact copy of the day bucket (`revenueMinorUnits`, completed/failed/
+  cancelled rides, `reviewCount`, `ratingSum`, histogram 0–5). Mean is
+  `ratingSum / reviewCount`, null at zero reviews.
+  - `state`: `COMPARABLE`, `NO_BASELINE`, `NO_EVENT`;
+  - `currentDayMatchesTick`: whether the reported bucket is the tick's day or
+    the last retained day;
+  - direction: `UP`, `DOWN`, `FLAT`, `UNKNOWN`;
+  - rating availability: `AVAILABLE`, `CURRENT_EMPTY`, `BASELINE_EMPTY`,
+    `NO_BASELINE`;
+  - service incidents = failed + cancelled rides; "low reviews" = scores 0–2
+    from the histogram.
+- A first day with data is never presented as a decline; a world with no events
+  produces no comparison. The read model structurally reports
+  `xp: { debits: 0, credits: 0, negativeCredits: false }`: no commercial
+  consequence has a path to an XP ledger. Feedback text never promises XP loss
+  (`-XP`, "loss", "penalty", "negative XP" are forbidden in projected
+  consequence copy).
+- Consequence HUD is a single `role="status"` with zero listeners, reads at
+  most **10 Hz (every 12 ticks)**, writes only the plan whose projection
+  changed, has structural `historyRebuilds: 0` and `xpLossMessages: 0`. Before
+  the first commercial event the read model is null and the HUD stays hidden.
+  Mission plan is `NONE` with `xpGranted: 0` until a future mission system
+  exists; style fidelity copies the real control mode and the last review's
+  comfort term. No consequence writes XP.
+
+### 10.4 Company panel
+
+`proposed: src/ui/company-panel.js`
+
+- Native `Company` button mounted by the host; one dialog with proper name,
+  focus moved to Close, Tab/Shift+Tab trapped, Escape closes and restores focus.
+  No `window`/`document` listeners.
+- **Indicators:** revenue, net operating costs, profit (negative explicitly
+  marked, never hidden), cash, fleet value and company level, all from company
+  finance/evolution totals. It does not read XP/profile or write the commercial
+  ledger.
+- **Months:** default window **12 simulated months** built from the finance
+  months. A missing month is `NO_DATA` with null values/"no data"; a real zero
+  remains `0 SDA`; a real negative profit remains negative. Chart and table use
+  the same ordered month list, no averages of averages.
+- **Costs:** table of all seven categories with last month, window total and
+  share; last costed ride details each category and quantity.
+- **Investments:** every offer and upgrade shows cost, effect and state. An
+  available action requires an explicit confirmation in the panel; insufficient
+  cash/level or already-owned states disable the action and explain why. A
+  refusal returned by the evolution port is shown with its closed code and
+  detail. Purchase/upgrade commands go through the evolution port only; the
+  panel never owns a fleet/ledger/store/clock or invents an offer.
+- **Cost/pause:** reads at most 10 Hz only while open; closed `update()` and
+  `refresh()` return `SKIPPED_CLOSED` with zero reads/renders; `historyScans`
+  stays structural 0. Pause is owned by the host `panel` surface as in §10.2;
+  opening does not by itself advance or pause the economic clock outside the
+  host policy.
+- **Separation:** panel writes zero XP/profile/style/commercial-ledger state;
+  `economyWrites: 0`, `xpWrites: 0`; only evolution investment commands write
+  `investmentWrites` in the company ledger.
+
+---
+
+## 11. Acceptance behavior
+
+`Status: Planned` — deterministic CPU tests must run without DOM, Three.js,
+renderer, network or wall clock, using explicit ticks and scene-free inputs
+(matching the existing `createRace(null)` testing style). Structural UI tests
+may use a fake document surface but verify zero global listeners and zero
+closed-panel reads.
+
+### 11.1 Tariff and settlement
+
+1. Quote is displayed and fixed at accept using planned route distance and
+   reference duration; a detour, traffic delay or deliberate wait does not
+   change it. A new tariff version does not alter settled entries; `quote`
+   remains stable for the ride.
+2. `COMPLETED` collects the full fare exactly once; replay/second delivery is
+   `DUPLICATE`/`duplicate: true` and changes revenue, review and KPI not at all.
+   A reload/checkpoint restore does not double-collect.
+3. `FAILED` and `CANCELLED` without passenger produce zero revenue and an
+   explicit full refund referencing the original settlement and ride; a failed
+   ride with passenger produces no invented review. `CANCELLED` with passenger
+   collects only the versioned service fee and may produce `RIDE_CANCELLED`.
+4. `vehicleKind: 'CIVILIAN'` is rejected before quote; civilians contribute zero
+   revenue, zero rides and zero reviews.
+5. `SCENARIO_RESET` closures are not settled; already-settled history stays
+   unchanged; no fare/review is invented.
+6. Replays and isolated experiments never write live ledger state. Revenue is
+   independent of company costs; tariff changes do not rewrite company history.
+
+### 11.2 Reviews and facts
+
+1. Rating is `clamp(round(5 − delayPenalty − comfortPenalty − incidentPenalty −
+   failurePenalty + preferenceAdjustment), 0, 5)` as an integer 0–5; averages are
+   fractional `ratingSum / reviewCount`. Preference seed derived from
+   `rideId`/`customerId` reproduces the same variation.
+2. At most one review per evaluable ride/passenger; duplicate event returns
+   existing/duplicate without rewrite; `reissueReview` requires
+   `acknowledgeModelChange: true`, preserves one review, increments `revision`
+   and applies only its delta to KPI/histogram. Changing model/version alone
+   does not silently recalculate old reviews.
+3. Comfort uses the real 10 Hz (12-tick) trace only while the passenger is
+   aboard, bounded per ride, derived once with the shared derivation and
+   explicit suppression windows. Lateral capability comes from real class
+   `grip × 9.81`. Impact impulses/teleports are excluded from comfort but a
+   real incident remains in `incidentPenalty` and `COLLISION`.
+4. A real impact plus suppression windows that exclude comfort samples still
+   produces the incident penalty/reason; counted excluded samples/intervals are
+   reported. Real blocked seconds produce blocked penalty/blocked-route
+   consequence when the owner supplies them; with no owner, count only
+   authoritative ticks explicitly marked blocked; a missing tick is not a
+   blocked second. Missing optional owner terms stay 0, never invented.
+5. Every emitted reason is in the closed, versioned vocabulary; the
+   `BLOCKED_ROUTE` open decision is resolved consistently before implementation.
+6. `MANUAL`/`LEARNING`/`AUTO` produce the same commercial event rules; ratings
+   do not feed demand in V1.
+
+### 11.3 KPI and history
+
+1. Buckets contain all listed fields; settlement/review updates are incremental
+   and `snapshot` reports structural `historyScans: 0`.
+2. Day/month boundaries assign terminal rides to the terminal tick's bucket;
+   refunds/adjustments reference the original transaction/ride.
+3. Mean is `ratingSum / reviewCount`, unavailable at zero reviews; totals sum
+   ratingSum/reviewCount and histograms, never average averages. A period with
+   rides and no reviews is `NO_REVIEWS`; absent data is `NO_DATA`; real zero
+   revenue remains `0 SDA`.
+4. Current month is `PARTIAL`; projection uses revenue / observed duration ×
+   month duration only with at least 10 terminal rides and 300 s exposure, else
+   `INSUFFICIENT_DATA` with `FEW_RIDES`, `SHORT_EXPOSURE` or `NO_MONTH`;
+   projection does not replace realized revenue.
+5. FIFO limits enforce 4096 settlements, 4096 reviews + 8192 idempotency keys,
+   512 days / 24 months with closed refusal reasons. Economic clock advances
+   only on authoritative steps; pause/focus loss/offline advance nothing and
+   generate nothing. Changing clock configuration starts a new reporting series
+   without rewriting history.
+
+### 11.4 Company finance and evolution
+
+1. A `COMPLETED` ride produces one revenue-linked cost entry with all four
+   per-ride categories once; duplicate is `DUPLICATE` and changes nothing.
+   Cancellation without passenger keeps gross entry plus explicit
+   `SERVICE_NOT_DELIVERED` adjustment; refunds are separate signed adjustments
+   referencing the original; history entries are immutable.
+2. Fixed monthly insurance/salaries/licenses apply once per simulated month; a
+   zero-ride month is a real bucket with fixed cost and negative profit, not
+   `NO_DATA`. `netCost = grossCost + adjustments`; `profit = revenue − netCost`;
+   cash formulas clamp at zero and report uncovered loss separately;
+   `historyScans: 0`, `xpWrites: 0`, `economyWrites: 0`; no negative-profit path
+   to XP/profile/level.
+3. Company level is computed only from
+   `min(investmentMinorUnits, profitHighWaterMinorUnits)` thresholds
+   (0/5,000/15,000/35,000/70,000/120,000 SDA), rises only through
+   reinvestment, and never decreases on loss; it never reads/writes XP.
+4. Six one-time offers each have a real class, cost and level; accepted purchase
+   deducts cash, adds taxi to same registry with returned slot, creates a real
+   actor with a real route and respects 30-taxi capacity; duplicate is
+   `ALREADY_OWNED`; any refusal (`INSUFFICIENT_CASH`, `LEVEL_REQUIRED`,
+   `FLEET_CAPACITY`, etc.) leaves cash, fleet/journal unchanged and creates no
+   orphan actor.
+5. Five upgrades reduce one cost category in basis points, start at the next
+   simulated month, record `CompanyCostModifierEntry`, leave historical lines
+   unchanged and create no driving-profile version. Pending effect appears
+   before start; effect applies to new lines only. Basis-point range vs 50% cap
+   is resolved and tested.
+6. Fleet value equals sum of remaining acquisition values without depreciation;
+   initial fleet acquisition basis is explicitly configured or documented as
+   open, not guessed by the ledger.
+7. Snapshot/restore requires finance restored to the same state and verifies
+   cash/level/slot when replaying or adopting investments/vehicles; file reload
+   and atomic session import behavior is tested once persistence exists.
+
+### 11.5 UI, cost and persistence
+
+1. Live HUD has one `role="status"`, zero listeners, reads at most every 12
+   ticks, writes only changed lines, no charts, no `historyScans`; closed
+   panel `update()`/`refresh()` return `SKIPPED_CLOSED` with zero reads/renders.
+2. KPI panel: 12-month default/max 24, month with no bucket `NO_DATA`/null vs
+   real `0 SDA`, current month `PARTIAL`, exact weighted means, histogram, daily
+   `NO_REVIEWS`, projection reasons, visual downsample default 60/max 90 with
+   exact table/tooltip, native dialog focus/Escape/restore, no global listeners,
+   host hotkey `K` ignored in inputs/IME/other modals/non-playing state.
+3. Company panel: six indicators including marked negative profit, 12-month
+   default, seven cost categories last month/window/share, last costed ride
+   detail, offers/upgrades cost/effect/state with confirmation and refusal code;
+   closed zero reads, open ≤10 Hz, no global listeners, no ledger scans, no
+   XP/profile/economy writes from the panel.
+4. City dashboard/consequence feedback: unavailable owners stay `UNAVAILABLE`,
+   real zero blocked only with no facts, total distance real route sum,
+   exposure certified or `NOT_CERTIFIED`; day-over-day selector states and
+   directions exact; first event day not a decline; no event means no
+   comparison; consequence HUD 10 Hz changed-plan writes, structural zero XP and
+   forbidden loss copy count 0.
+5. Persistence: ledger/reviews/buckets/company checkpoints save with versions
+   and explicit migration; reload never duplicates settlement/review/cost/fixed
+   monthly cost; profile export excludes revenue/economy; style reset preserves
+   commercial history; explicit economic reset opens a new epoch preserving
+   prior history; reset closures with `SCENARIO_RESET` are not settled.
+6. `npm run verify` stays clean, `/?test` reaches a first frame with
+   `sim.data().frames` increasing and no shader errors when the planned code is
+   integrated. Performance reporting is structural (reads/renders/writes/
+   listeners/history scans); no FPS/GPU claim is made unless measured on
+   hardware.
+
+---
+
+## 12. Open decisions and ambiguities
+
+- **Tariff and service-fee calibration.** Base/legacy notes define the formula
+  and versioning but do not fix `baseFare`, `distanceRate`, `timeRate`,
+  rounding or the cancellation service fee. These must be versioned calibration
+  data; the legacy 551 SDA fare / 165 SDA fee examples are evidence examples,
+  not defaults.
+- **Cost formulas and catalogs.** Default rates are listed, but exact per-ride
+  quantity formulas (class/style/mileage/incident inputs), six offer
+  costs/levels/classes and five upgrade costs/levels/categories/effects are not
+  enumerated in the base or legacy summary. They must be authored and
+  versioned; do not infer them from the default rate table.
+- **Upgrade effect bound.** Legacy text mentions both a declared effect range
+  of 5,000–10,000 basis points and a 50% (5,000 bp) maximum reduction. Resolve
+  whether 10,000 is a pre-cap raw effect or an error before implementing.
+- **`BLOCKED_ROUTE` vocabulary.** Live-economy behavior emits a blocked-route
+  review penalty/reason, while the closed reason list omitted `BLOCKED_ROUTE`.
+  Define the target review model version's complete enum.
+- **KPI history capacity naming.** Capacity is listed as 512 days / 24 months,
+  while another boundary mentions exact daily capacity of 4096 settlements.
+  Clarify whether 512 is published bucket history and 4096 raw settlement FIFO,
+  or align the limits; tests must use one documented table.
+- **Economic reset API.** Low-level clean reset clears ledger/reviews/buckets,
+  while live session/economic reset opens a new epoch preserving prior history.
+  Keep these as separate APIs and document which host command uses which;
+  verify scenario reset never settles `SCENARIO_RESET` closures.
+- **Sessions/modes on the new base.** Base has free drive, race modes and photo
+  studio, not named Academy/Chaos sessions or a `PLAYING` shell state. Map the
+  target session/epoch/panel pause semantics onto concrete base composition
+  states before implementation.
+- **Panel observation/pause.** Legacy KPI panel can stay live in AUTO
+  observation while suspending in MANUAL/LEARNING, but the new base has no
+  observation mode; FLEET/TAXI default to modal panel host pause. Choose one
+  host pause contract and apply it consistently to fleet, KPI, city and company
+  panels.
+- **Hotkeys and labels.** `K` is a legacy host hotkey; base already binds `M`,
+  `L`, `G` etc. Proposed `N`/`K`/panel buttons and UI copy language (base
+  options are English; legacy labels include Oraș/Companie) need confirmation
+  against `src/main.js` commands and HUD conventions.
+- **Initial fleet acquisition value.** Fleet value is defined as sum of
+  remaining acquisition values without depreciation, but the initial 24-taxis'
+  acquisition basis is unspecified; do not make it up in the ledger.
+- **Driving profile/learning, XP and missions.** Base has no learning profile,
+  XP ledger or mission system. Economy must keep zero-XP paths and versioned
+  placeholders (`NONE`, `xpGranted: 0`, unavailable facts) until those owners
+  exist; never fake their data.
+- **Save/reload and migration.** File persistence, explicit schema migration,
+  atomic import/preview, and reload with restored registry/actors/claims are
+  planned; snapshot/restore alone does not implement a save file.
+- **Uncovered loss/bankruptcy.** Cash clamps at zero and uncovered loss is
+  reported, but bankruptcy, recovery/loans and consequences for owned vehicles
+  are explicitly undecided/follow-up.
+- **Demand feedback.** Rating→demand feedback is reserved for a future explicit
+  contract; V1 must not include hidden demand reduction.
+- **UI/ARIA localization and accessibility audit.** Dialog structure, focus
+  trap, Escape and zero global listeners are specified; concrete labels and
+  translations must follow the base UI language and still pass the same
+  accessibility tests once a DOM surface exists.

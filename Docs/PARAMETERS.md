@@ -1,0 +1,336 @@
+# Parameters
+
+This document is the source of truth for the driving-style parameter catalog of
+the SHUTO / EDENFALL base. It separates **implemented base physics** from the
+**planned, learnable driving-style catalog**.
+
+Related documents: [Architecture](ARCHITECTURE.md) for the module graph and
+120 Hz loop, [Data formats](DATA_FORMATS.md) for pack and manifest conventions,
+[Profiles](PROFILES.md) for immutable versions and rollout, [Telemetry](TELEMETRY.md)
+for evidence capture, and [Learning](LEARNING.md) for estimation and validation.
+
+## Status legend
+
+- `Status: Implemented in base` — exists and runs in the current repository.
+- `Status: Planned` — target contract; no current-base implementation exists.
+- `Status: Partial` — some base behavior exists, but the full target contract does not.
+
+## Implemented in base: vehicle physics constants
+
+`Status: Implemented in base`
+
+The current base has **no driving-style parameter catalog, no profile store and
+no learning estimator**. The only implemented vehicle values are hard-coded
+constants in `src/sim/driver.js`, used by the fixed-step dynamic bicycle model
+for the two playable cars:
+
+- `index 0` — **Akari R**
+- `index 1` — **Kai GT**
+
+The simulation advances at a fixed **120 Hz** (`dt = 1 / 120 s`) from
+`src/main.js`. `createDriver(index)` returns `{ state, reset, step }`; `step(dt,
+inputs, wet, traffic)` is deterministic for a fixed step and reads only its
+arguments. Nothing in `driver.js` reads the planned catalog below.
+
+| Base constant (`driver.js`) | Unit | Akari R (`index 0`) | Kai GT (`index 1`) | Meaning in the base model |
+| --- | --- | ---: | ---: | --- |
+| `mass` | kg | 1455 | 1525 | Vehicle mass |
+| `wheelbase` | m | 2.72 | 2.64 | Front-to-rear axle distance |
+| `front` | fraction | 0.445 | 0.532 | Static front-axle load fraction |
+| `height` | m | 0.462 | 0.51 | Sprung/load-transfer height parameter |
+| `inertia` | model constant | 1.58 | 1.69 | Yaw response denominator in the bicycle model |
+| `radius` | m | 0.346 | 0.335 | Wheel radius |
+| `final` | ratio | 3.73 | 3.83 | Final drive ratio |
+| `gears` | ratios | 3.16, 3.24, 2.22, 1.63, 1.29, 1.04, 0.87, 0.74 | 3.3, 3.13, 2.11, 1.55, 1.21, 0.97, 0.806 | Gearbox ratios |
+| `idle` | rpm | 990 | 895 | Idle engine speed |
+| `shift` | rpm | 8100 | 7370 | Upshift reference speed |
+| `red` | rpm | 8400 | 7700 | Redline / maximum engine speed |
+| `torque` | N·m | 695 | 544 | Peak torque scale |
+| `efficiency` | fraction | 0.896 | 0.874 | Drivetrain efficiency |
+| `cda` | m² | 0.656 | 0.711 | Aerodynamic drag area |
+| `traction` | fraction | 0.735 | 0.636 | Driven-axle traction factor |
+| `grip` | coefficient | 1.39 | 1.322 | Tyre grip multiplier (`grip × 9.81 m/s²`) |
+| `damping` | multiplier | 1 | 0.92 | Sprung-mass damping multiplier |
+| `steer` | rad | 0.586 | 0.625 | Maximum steering angle |
+| `shiftTime` | s | 0.096 | 0.151 | Gear-change torque interruption |
+
+Other implemented dynamics in `src/sim/driver.js` include wet grip scaling
+(`1 - 0.222 × wet`), speed-dependent grip/steering limits, engine braking and
+reverse hold, a three-disc hull colliding with the **±635 m** wall and **120 m**
+block corners, traffic contacts, and a damped heave/pitch/roll suspension. These
+are **base simulation constants**, not entries in the planned catalog.
+
+## Planned driving-style catalog
+
+`Status: Planned`
+
+The catalog defines **80 proposed driving-style parameters** in ten categories.
+They are policy and learning inputs for a future autonomy layer; they are not
+options of the base player physics and no current-base module consumes them.
+All 80 rows are `implemented: false` in the target data model until a real
+consumer, estimator, evidence path and validation exist.
+
+### Conventions
+
+- Internal units are SI. HUD speed may be displayed in km/h or mph; the display
+  choice does not change stored values.
+- Acquisition offsets are positive **before** the line.
+- Braking values are positive magnitudes.
+- Probabilities are sampled **once per identified opportunity**, with
+  hysteresis. Resampling every frame or tick is not allowed.
+- “Aggressiveness” is a derived, explainable indicator computed from speed,
+  distances, acceleration and gap acceptance. It is not an independent hidden
+  parameter that overrides those values.
+- Learning stages: **M** = initial learning target (24 keys); **R** = reserved
+  extension (56 keys). The key may exist in a future profile schema, but the UI
+  must report whether it is implemented, fixed or not yet learnable. A key never
+  becomes learnable merely because it is present in a profile.
+- A preset changes an explicit set of keys and creates an explicit profile
+  version; it is not a separate hidden parameter layer.
+
+### 1. Speed and pacing
+
+Stable free-traffic speed, separated by road type; known-radius curves;
+intersection approaches. Obstacles and mechanically limited commands are not
+preferred speed.
+
+| Key | Initial | Range | Unit | Role | Stage |
+| --- | ---: | --- | --- | --- | :---: |
+| `speed_delta_urban` | 0 | -8–15 | m/s | Desired difference from the urban speed limit | M |
+| `speed_delta_residential` | 0 | -8–12 | m/s | Desired difference on residential streets | M |
+| `speed_delta_arterial` | 0 | -10–20 | m/s | Desired difference on arterial roads | R |
+| `curve_lateral_accel` | 2.5 | 0.5–8 | m/s² | Preferred lateral acceleration in curves | M |
+| `intersection_approach_speed` | 6 | 1–20 | m/s | Approach speed when no stop is imposed | M |
+| `cruise_speed_variability` | 0.3 | 0–3 | m/s | Variability of the cruise target | R |
+| `overtake_speed_bonus` | 2 | 0–10 | m/s | Additional speed sought during overtaking | R |
+| `cruise_accel_deadband` | 0.3 | 0.05–2 | m/s | Tolerance band around the cruise target | R |
+
+### 2. Acceleration and braking
+
+Longitudinal accelerations on suitable road, effective commands and the moment
+a braking stimulus appears. Collision shocks and road-surface variation are
+labelled separately.
+
+| Key | Initial | Range | Unit | Role | Stage |
+| --- | ---: | --- | --- | --- | :---: |
+| `desired_acceleration` | 1.5 | 0.2–6 | m/s² | Preferred acceleration while moving | M |
+| `comfort_deceleration` | 2 | 0.3–8 | m/s² | Usual deceleration magnitude | M |
+| `acceleration_jerk` | 2 | 0.2–15 | m/s³ | Rate of acceleration increase | M |
+| `braking_jerk` | 3 | 0.2–20 | m/s³ | Rate of braking increase | R |
+| `throttle_release_delay` | 0.2 | 0–3 | s | Delay before lifting acceleration | R |
+| `brake_reaction_delay` | 0.5 | 0–3 | s | Reaction delay to an observable stimulus | M |
+| `launch_intensity` | 0.6 | 0–1 | ratio | Preference for strong launches | R |
+| `coasting_bias` | 0.4 | 0–1 | ratio | Preference for coasting without acceleration | R |
+
+### 3. Following and distances
+
+Leader–follower pairs in a shared lane, with sufficient speed and without a
+leader change; stopped queues and controlled leader-speed variation.
+
+| Key | Initial | Range | Unit | Role | Stage |
+| --- | ---: | --- | --- | --- | :---: |
+| `following_time_headway` | 1.8 | 0.2–5 | s | Target time headway to the leader | M |
+| `following_min_gap` | 3 | 0.2–15 | m | Fixed gap added to the time headway | M |
+| `queue_standstill_gap` | 2 | 0.2–10 | m | Desired gap in a stopped queue | M |
+| `cutin_brake_response` | 0.7 | 0–1 | ratio | Reaction intensity when another vehicle cuts in | R |
+| `following_speed_gain` | 0.7 | 0.1–2 | 1/s | Response to speed difference from the leader | M |
+| `closing_ttc_threshold` | 3 | 0.3–8 | s | Time-to-contact reaction threshold | R |
+| `leader_change_delay` | 0.2 | 0–2 | s | Delay before adopting a new leader | R |
+| `following_hysteresis` | 1 | 0–5 | m | Tolerance that prevents command oscillation | R |
+
+### 4. Traffic signals
+
+Opportunities defined by the applicable signal and approach to the line. Green
+launch delay is measured only when the vehicle is first in the queue and able
+to move.
+
+| Key | Initial | Range | Unit | Role | Stage |
+| --- | ---: | --- | --- | --- | :---: |
+| `red_stop_probability` | 1 | 0–1 | probability | Probability of stopping at a red opportunity | M |
+| `yellow_stop_probability` | 0.8 | 0–1 | probability | Probability of stopping at yellow when stopping is feasible | R |
+| `green_start_delay` | 0.7 | 0–4 | s | Delay before moving after green | M |
+| `red_stop_line_offset` | 1 | 0–5 | m | Stop distance before the line | M |
+| `red_run_gap_acceptance` | 2.5 | 0.1–8 | s | Accepted time gap when policy crosses on red | R |
+| `yellow_commit_time` | 2 | 0.2–6 | s | Commitment horizon on yellow | R |
+| `green_launch_acceleration` | 1.5 | 0.2–6 | m/s² | Acceleration used for a green launch | R |
+| `late_red_brake_threshold` | 2 | 0.2–6 | s | Braking-initiation horizon at red | M |
+
+### 5. STOP and priority
+
+Complete traversals of a STOP zone, duration under a speed threshold, and yield
+opportunities with vehicles that have priority. Braking requested by traffic is
+not automatically attributed to STOP compliance.
+
+| Key | Initial | Range | Unit | Role | Stage |
+| --- | ---: | --- | --- | --- | :---: |
+| `stop_full_probability` | 1 | 0–1 | probability | Probability of a complete stop at STOP | M |
+| `stop_dwell_time` | 1 | 0–4 | s | Duration of a complete stop | M |
+| `stop_line_offset` | 1 | 0–5 | m | Stop distance before the STOP line | M |
+| `yield_time_gap` | 3 | 0.2–8 | s | Accepted time gap for yielding priority | M |
+| `rolling_stop_speed` | 1 | 0.2–5 | m/s | Crossing speed when a complete stop is omitted | R |
+| `priority_assertiveness` | 0.3 | 0–1 | ratio | Preference for claiming a crossing opportunity | R |
+| `allway_stop_patience` | 2 | 0–10 | s | Additional wait at an all-way stop | R |
+| `blocked_intersection_entry_probability` | 0 | 0–1 | probability | Probability of entering without exit space | R |
+
+### 6. Lane change and overtaking
+
+Complete lane changes with nearby vehicles tracked before initiation. An
+accepted gap provides an observed bound; refused gaps require controlled
+scenarios to identify a threshold.
+
+| Key | Initial | Range | Unit | Role | Stage |
+| --- | ---: | --- | --- | --- | :---: |
+| `lane_change_front_gap` | 12 | 0.5–40 | m | Minimum accepted front gap at initiation | M |
+| `lane_change_back_gap` | 10 | 0.5–40 | m | Minimum accepted rear gap at initiation | M |
+| `lane_change_speed_gain` | 2 | 0–10 | m/s | Speed advantage required for an optional change | M |
+| `lane_change_cooldown` | 6 | 0.5–30 | s | Minimum time between optional lane changes | M |
+| `lane_change_duration` | 2 | 0.5–5 | s | Preferred maneuver duration | R |
+| `signal_lead_time` | 1 | 0–5 | s | Indicator lead time before the maneuver | R |
+| `signal_use_probability` | 1 | 0–1 | probability | Probability of using the indicator | R |
+| `pass_on_right_probability` | 0 | 0–1 | probability | Preference for overtaking on the right where the map permits it | R |
+
+### 7. Lateral control and turns
+
+Trajectories normalized to lane center and curve geometry, with known vehicle
+and adhesion. These parameters require a validated lateral controller.
+
+| Key | Initial | Range | Unit | Role | Stage |
+| --- | ---: | --- | --- | --- | :---: |
+| `lane_center_offset` | 0 | -1–1 | m | Preferred displacement from lane center | R |
+| `steering_response_time` | 0.3 | 0.05–1.5 | s | Response time of commanded steering | R |
+| `steering_rate_limit` | 1 | 0.1–4 | rad/s | Preferred steering-rate limit | R |
+| `turn_entry_speed` | 5 | 1–18 | m/s | Preferred corner entry speed | R |
+| `turn_exit_acceleration` | 1.5 | 0.2–6 | m/s² | Preferred corner exit acceleration | R |
+| `corner_cutting_bias` | 0 | 0–1 | ratio | Preference for shortening the corner line | R |
+| `lateral_clearance` | 0.8 | 0.1–3 | m | Desired lateral clearance from obstacles | R |
+| `lateral_correction_deadband` | 0.1 | 0–0.6 | m | Tolerance for lateral deviation | R |
+
+### 8. Routes and recovery
+
+Repeated choices between comparable alternatives and blocked situations. A
+single deviation from a suggested route does not identify a stable preference.
+
+| Key | Initial | Range | Unit | Role | Stage |
+| --- | ---: | --- | --- | --- | :---: |
+| `route_time_weight` | 0.6 | 0–1 | weight | Preference for short duration | R |
+| `route_distance_weight` | 0.3 | 0–1 | weight | Preference for short distance | R |
+| `route_turn_penalty` | 2 | 0–20 | s/turn | Perceived cost of a turn | R |
+| `route_signal_penalty` | 5 | 0–60 | s/signal | Perceived cost of a traffic signal | R |
+| `route_congestion_penalty` | 0.5 | 0–2 | ratio | Sensitivity to congestion | R |
+| `reroute_patience` | 20 | 2–120 | s | Wait before rerouting | R |
+| `u_turn_willingness` | 0 | 0–1 | probability | Willingness to make a U-turn in modeled contexts | R |
+| `reverse_recovery_duration` | 2 | 0–8 | s | Preferred reversing duration during recovery | R |
+
+### 9. Pedestrians and hazards
+
+Opportunities with pedestrians and obstacles, a visible stimulus and a known
+conflict zone. Activation requires autonomous pedestrians and representable
+hazard scenarios.
+
+| Key | Initial | Range | Unit | Role | Stage |
+| --- | ---: | --- | --- | --- | :---: |
+| `pedestrian_yield_probability` | 1 | 0–1 | probability | Probability of yielding at a relevant opportunity | R |
+| `pedestrian_clearance` | 2 | 0.1–6 | m | Desired clearance from a pedestrian | R |
+| `hazard_reaction_delay` | 0.5 | 0–3 | s | Delay to a hazard stimulus | R |
+| `obstacle_clearance` | 1 | 0.1–4 | m | Desired clearance from an obstacle | R |
+| `emergency_brake_intensity` | 1 | 0–1 | ratio | Fraction of emergency braking capability | R |
+| `evasive_steer_willingness` | 0.3 | 0–1 | probability | Willingness to make an evasive steer | R |
+| `crosswalk_approach_speed` | 5 | 0.5–15 | m/s | Approach speed to a crosswalk | R |
+| `horn_use_probability` | 0.1 | 0–1 | probability | Probability of using the horn at a defined opportunity | R |
+
+### 10. Pickup and passenger comfort
+
+Intentional stops in service zones and segments with a passenger. These
+preferences remain distinct from mission-objective thresholds.
+
+| Key | Initial | Range | Unit | Role | Stage |
+| --- | ---: | --- | --- | --- | :---: |
+| `pickup_approach_speed` | 3 | 0.5–8 | m/s | Approach speed to pickup | R |
+| `pickup_curb_distance` | 0.5 | 0.1–2 | m | Preferred distance from the curb at pickup | R |
+| `pickup_stop_precision` | 1 | 0.2–5 | m | Stopping-position tolerance | R |
+| `pickup_dwell_time` | 3 | 1–10 | s | Preferred dwell at pickup | R |
+| `dropoff_approach_speed` | 3 | 0.5–8 | m/s | Approach speed to dropoff | R |
+| `dropoff_curb_distance` | 0.5 | 0.1–2 | m | Preferred distance from the curb at dropoff | R |
+| `occupied_acceleration_scale` | 0.85 | 0.3–1.5 | ratio | Acceleration modifier with a passenger | R |
+| `occupied_lateral_accel_scale` | 0.85 | 0.3–1.5 | ratio | Lateral-acceleration modifier with a passenger | R |
+
+Coverage summary: **80 keys** total — **24 M** (initial learning targets) and
+**56 R** (reserved extension keys). The 24 M keys are the only keys that a
+planned candidate validator accepts for learned deltas until the extension
+stage is explicitly opened. No M or R key is implemented or learnable in the
+current base.
+
+## Planned safety ceilings
+
+`Status: Planned`
+
+The legacy policy design attached safety ceilings to several R keys. These are
+**target policy constraints**, not current-base implementations. They exist so
+that a learned style may change rhythm and comfort without overriding physical
+or traffic safety limits.
+
+| Category / key | Planned effective constraint |
+| --- | --- |
+| `lane_center_offset`, `corner_cutting_bias` | Clamped to the lane corridor `lane_width / 2 - track / 2 - 0.2 m` |
+| `steering_rate_limit` | Capped at `1.5 rad/s` (`0.025 rad` per tick at 120 Hz) |
+| `turn_entry_speed` | Capped by adhesion `min(sqrt(curve_lateral_accel × radius), controller projection)` |
+| `lateral_clearance` | Minimum floor `track + 0.2 m`; declared space below the floor refuses the maneuver |
+| `priority_assertiveness` | Effective yield gap floor `3 s`; a lower `yield_time_gap` makes the key inert |
+| `blocked_intersection_entry_probability` | Effective entry probability capped at `0.5`; occupied exit has absolute veto |
+| `rolling_stop_speed` | Policy maximum `2.5 m/s` even though the catalog range extends to 5 m/s |
+| `lane_change_duration` | Minimum effective maneuver duration `1 s` (`120 ticks` at 120 Hz) |
+| `reverse_recovery_duration` | Minimum effective duration `2.5 s` (`300 ticks` at 120 Hz) |
+| `pickup_stop_precision` | Minimum precision floor `0.05 m`; stop window must remain inside the bay |
+| `pedestrian_clearance` | Minimum floor `track + 0.5 m`; an obstacle/pedestrian already inside the margin commands `0 m/s` |
+| `occupied_acceleration_scale`, `occupied_lateral_accel_scale` | Capped by `comfort_deceleration`, `curve_lateral_accel`, and available class adhesion `grip × g` |
+| Passengers / pickup | Approach speed capped by stopping distance to the marked point; departure requires a valid stop, confirmed ride state, dwell and speed below `0.3 m/s` |
+| `red_run_gap_acceptance` | Effective gap requirement `max(key, 3 s)`; an unknown gap refuses the crossing |
+
+The target rule is fail-closed: an unavailable projection, unknown world
+permission or missing safety fact refuses the key rather than improvising a
+value. These ceilings must be implemented and tested in the future policy layer;
+they do not alter the catalog ranges or initial values.
+
+## Parameter lifecycle and implementation map
+
+`Status: Planned`
+
+Proposed modules (none of these files exist in the base yet):
+
+| Proposed module | Responsibility |
+| --- | --- |
+| `proposed: src/sim/parameters.js` | Canonical 80-key definitions, units, ranges, initial values, stage (M/R), support status and lookup helpers |
+| `proposed: src/sim/learning.js` | Evidence thresholds, estimator selection, candidate validation against the catalog |
+| `proposed: src/sim/profiles.js` | Immutable profile versions and validation that every stored key exists in the catalog |
+| `proposed: src/sim/telemetry.js` | Capture of the facts from which future estimators derive values |
+
+Integration rules:
+
+1. The base player physics in `src/sim/driver.js` remains the implemented
+   vehicle model and does not read the catalog.
+2. A future parameter must have all of: a catalog definition, a real consumer
+   in autonomy policy, an estimator/evidence path, and independent validation.
+   Until then its UI status is unsupported, fixed or reserved — never “learned”.
+3. `implemented` and `estimable` are derived from a real capability registry,
+   never by editing a data file. Stage R keys remain rejected by candidate
+   validation until an explicit schema/catalog migration opens them.
+4. Profile versions store canonical SI values with units and provenance; every
+   value is checked against this catalog's inclusive `[min, max]` range.
+5. Derived indicators such as aggressiveness are versioned formulas over
+   parameters, not additional catalog keys.
+6. All timing-sensitive policy code uses simulation ticks at 120 Hz
+   (`seconds = ticks / 120`, `ticks = ceil(seconds × 120)`) and never wall-clock
+   time or frame counts.
+
+## Open questions / ambiguities
+
+- The legacy catalog's initial values and ranges are calibration conventions,
+  not legal limits or driving recommendations; they require prototype and
+  scenario validation before any key becomes supported.
+- The future catalog's exact schema version and extension-opening process are
+  not fixed in the base. The design requires explicit schema/catalog version
+  checks and refusal of newer or unknown versions; it does not require a
+  specific file name or storage format.
+- Base physics constants are not mapped one-to-one to catalog keys. A future
+  consumer layer must define how normalized requests relate to the two base car
+  classes without copying mechanical ceilings into driver-style profiles.

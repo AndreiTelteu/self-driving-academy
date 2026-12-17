@@ -64,7 +64,7 @@ src/world/               city, streets, architecture, nature, cars, traffic
 src/fx/                  audio, rain, spray, skid trails
 src/ui/                  HUD, map, photo studio
 tools/                   dev server, manifest, code map, verify
-Docs/                    architecture, data formats, asset inventory + legacy docs
+Docs/                    architecture, data formats, assets + target design docs
 AGENTS.md                the agent operating manual — start there
 ```
 
@@ -82,6 +82,15 @@ npm run test:smoke   # headless Chrome: first frame + race/pause/map/photo
 ```
 
 The smoke test writes `artifacts/smoke.png`.
+
+## Documentation
+
+The full index is in [Docs/README.md](Docs/README.md). Current base docs cover
+architecture, data formats, assets, conventions and the generated module map.
+Target design docs (product, roadmap, missions, persistence, learning,
+parameters, profiles, telemetry, autopilot, traffic, taxi, fleet, economy)
+describe the desired final state with `Implemented in base`, `Partial` and
+`Planned` status markers; `proposed:` paths do not exist yet.
 
 ## Credits
 

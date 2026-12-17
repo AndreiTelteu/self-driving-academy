@@ -1,0 +1,513 @@
+# ROADMAP.md — Delivery roadmap
+
+Status: source of truth for engineering order and acceptance. It describes a
+target sequence, not a dated schedule. No calendar estimate, headcount or
+guaranteed duration is implied. `Implemented`, `Partial` and `Planned` refer
+to the current repository; proposed files are marked
+`proposed: src/...` and do not exist yet.
+
+Product scope is in [PRODUCT.md](PRODUCT.md), mission rules in
+[MISSIONS.md](MISSIONS.md), persistence in [PERSISTENCE.md](PERSISTENCE.md),
+and current module ownership in [ARCHITECTURE.md](ARCHITECTURE.md) and
+[CODE_MAP.md](CODE_MAP.md).
+
+## 1. Implemented baseline
+
+The base is a modular Three.js street-racing scene. It runs with no bundler
+and no dependencies, loads `vendor/three.min.js` through `src/core/three.js`,
+and boots from `src/main.js`.
+
+| Baseline capability | Status | Real modules | Qualification |
+| --- | --- | --- | --- |
+| Composition root, frame pipeline, input, cameras, `sim` debug bridge | Implemented | `src/main.js`, `src/core/runtime.js` | Fixed 120 Hz simulation; `window.sim` exists only under `?test` |
+| WebGL2 renderer, optional WebGPU post, wet surface, sun, weather, quality | Implemented | `src/render/surface.js`, `optics.js`, `sun.js`, `src/main.js` | Quality presets and weather are base presentation options |
+| Procedural city and landmarks | Implemented | `src/world/city.js`, `streets.js`, `arcology.js`, `tidal.js`, `biome.js`, `train.js`, `props.js`, `population.js`, `wyrm.js` | 120 m grid, ±600 m playable area, ±635 m wall |
+| Packed geometry decode | Implemented | `src/core/geometry.js`, `packs.js`; `src/world/fleet.js` (pack decoder), `car.js` | 10 packs, 192 meshes; immutable binary packs |
+| Player vehicle physics and two cars | Implemented | `src/sim/driver.js`, `src/world/car.js` | `createDriver(0)` Akari R, `createDriver(1)` Kai GT; inputs gas/brake/turn/handbrake |
+| Sprint races, four routes, three rivals, drift combo | Implemented | `src/sim/race.js` | Separate arcade race mode (`free→countdown→racing→finish→free`); `R`/`B` recovery snaps to nearest junction lane |
+| Demo/race autopilot | Implemented (narrow scope) | `src/sim/autopilot.js` | Pure-pursuit `pursue(model, race, car, wet)`; not the target lane/signal/STOP/taxi policy |
+| Ambient instanced traffic | Implemented (presentation traffic) | `src/world/traffic.js` | 15 instanced batches × 112 cars; not the authoritative taxi/civilian fleet |
+| HUD, atlas, photo studio, audio, effects | Implemented | `src/ui/hud.js`, `atlas.js`, `photo.js`; `src/fx/sound.js`, `effects.js` | HUD, fast-travel atlas, 48 s tour `J`, photo mode `I`; procedural audio |
+| Sprint best-lap persistence | Implemented (narrow scope) | `src/sim/race.js` | `localStorage` key `shuto.sprint.v1.<routeIndex>` only |
+| Verification and tooling | Implemented | `tools/`; `package.json` scripts | `npm run dev`, `verify`, `docs:map`, `test:smoke` |
+
+### Baseline invariants that no phase may break
+
+1. `src/main.js` remains the only composition root; modules export factories
+   and never construct on import.
+2. Cross-domain mutable state lives only in `src/core/runtime.js`; no
+   reintroduced `window.*` globals except the documented `?test` bridge.
+3. Three.js is imported only through `src/core/three.js`; no second copy and
+   no new build step or bundler.
+4. World construction order remains renderer/optics → surface → city →
+   arcology → tidal → biome → streets → train → props → population → wyrm →
+   traffic → race, with proposed systems appended after their dependencies.
+5. Physics runs at fixed 120 Hz and renders by interpolation. New tick
+   constants are expressed at 120 Hz; real-time values are explicitly seconds
+   or milliseconds.
+6. Asset packs are immutable; meshes are referenced by manifest name through
+   `Eden`/`getPack`. No manual `.bin` edits.
+7. Rendering, camera visibility and HUD text never decide gameplay facts.
+8. Deterministic logic has no wall clock, DOM, renderer or `Math.random`
+   dependency.
+
+## 2. Capability status
+
+| Capability | Status | Current baseline / gap |
+| --- | --- | --- |
+| Driving physics and cameras | Implemented | Two player cars, race rivals, chase/low chase/bonnet/cockpit/wide/driver camera options |
+| Sprint race mode | Implemented | Four routes, best laps; kept as an arcade mode, not used as the target mission/taxi loop |
+| Target behaviour policy | Partial → Planned | Base has road-following pure pursuit; target lane graph, signals, STOP, priority, yield, lane change, pickup/dropoff and profile-driven policy are planned |
+| Fleet registry and shared style | Planned | No taxi/civilian registry, applied profile version, `AUTO`/`MANUAL`/`LEARNING` ownership or propagation |
+| Telemetry, opportunities, segments | Planned | No event bus, opportunity identities, control segments or learning eligibility |
+| Learning pipeline and profiles | Planned | No parameter registry, estimator, profile versions, `learningEpoch`, activation barrier or history |
+| Taxi dispatch, rides, ETA, passenger, health | Planned | Base ambient traffic and race rivals are unrelated to ride lifecycle |
+| Economy, reviews, KPI, company | Planned | No tariff, settlement, simulated reviews, buckets or company ledger |
+| Campaign, tutorial, daily, XP, challenges | Planned | No tracker, missions, calendar, XP ledger or challenge director |
+| Durable persistence and transfer | Partial → Planned | Only best laps in `localStorage`; no IndexedDB, checkpoints, autosave, `.sdasave` or profile export |
+| Free play / Chaos, destruction, sliders | Planned | No session kinds, destructible decor, play zones or style sliders |
+| V2 extended catalog | Planned | No 80-key registry, pedestrian/hazard contexts or 15 extended challenges |
+| V3 walking | Deferred | Explicitly outside V1/V2 delivery |
+
+## 3. Proposed module map
+
+Proposed paths are ownership targets only; names may be refined when code is
+added, but domain boundaries must remain:
+
+| Domain | Proposed module(s) | Responsibility |
+| --- | --- | --- |
+| Events and telemetry | `proposed: src/sim/events.js`, `src/sim/telemetry.js`, `src/sim/opportunities.js` | Validated event bus, 20 Hz analysis sampling, unique opportunity identities and outcomes |
+| Segments and learning | `proposed: src/sim/segments.js`, `src/sim/learning.js`, `src/sim/profiles.js` | Control segments, eligibility, serial learning jobs, immutable versioned profiles, activation barrier |
+| Policy | `proposed: src/sim/policy.js` | Shared taxi/civilian behaviour policy reading the applied profile; keeps `src/sim/autopilot.js` as base race/demo helper |
+| Fleet and service | `proposed: src/sim/fleet.js`, `src/sim/dispatch.js`, `src/sim/rides.js` | 24 taxi + 40 civilian registry/actors, ride demand, dispatch, ETA, pickup/dropoff, passenger state, fleet health |
+| Economy and company | `proposed: src/sim/economy.js`, `src/sim/company.js` | Tariffs, settlements, reviews, KPI buckets; optional separate company ledger |
+| Progression | `proposed: src/sim/missions.js`, `src/sim/daily.js`, `src/sim/progress.js`, `src/sim/challenges.js` | Campaign/tracker/rewards, daily calendar, XP ledger, challenge catalog/director/records |
+| Sessions and world play | `proposed: src/core/sessions.js`, `src/world/destructible.js` | Academy/Chaos isolation, recovery/reset, play zones, destructible state |
+| Persistence | `proposed: src/core/persistence.js`, `src/core/savefile.js`, `src/core/profile-transfer.js` | IndexedDB repository, autosave/checkpoints/retention, `.sdasave`, profile export/import |
+| UI | `proposed: src/ui/fleet-panel.js`, `kpi-panel.js`, `company-panel.js`, `mission-panel.js`, `daily-panel.js`, `progress-panel.js`, `challenge-panel.js`, `save-panel.js`, `settings-panel.js` | Native, read-only projections and host intent ports; never owners of game state |
+
+All proposed factories are wired by `src/main.js`. Cross-domain state
+(`sim`, `city`, `skywellSources`, and future session/profile/fleet identity
+handles needed across domains) belongs in `src/core/runtime.js` or is passed
+explicitly to factories.
+
+## 4. Phases, priorities and dependencies
+
+| Phase | Priority | Depends on | Can start when |
+| --- | --- | --- | --- |
+| A — Simulation foundation and learning loop | P1 | Base loop/driver | Immediately |
+| B — Fleet, service and shared behaviour | P1 | Phase A contracts; base world/driver | A event/segment/profile contracts are stable |
+| C - Economy, KPIs, reviews and company | P2 | Phase B ride lifecycle/fleet | B produces terminal rides and fleet health |
+| D — Missions, tutorial, daily, XP, challenges | P2 | A, B; C for reviews/comfort aggregates | Ride/service evaluators and profile activation exist |
+| E — Durable persistence and transfer | P2 | A–D schemas; can prototype repository earlier | Domain snapshots stabilize |
+| F — Free play/Chaos, destruction, sliders | P2 | A, B, E for isolation/checkpoints; base physics/world | Destructible simulation hooks and checkpoint contract exist |
+| G — V2 extended behaviour and challenges | P3 | V1 phases complete and stable | V1 catalogs and migration path are frozen |
+
+Priority P0 is preserving baseline invariants and `npm run verify` at every
+step. P1 establishes the loop that makes the product unique; P2 completes the
+game and its save path; P3 extends the behaviour catalog. Phases may overlap
+only where their file ownership and contracts are disjoint.
+
+### Phase A — Simulation foundation and learning loop
+
+**Goal:** turn raw fixed-step driving into trustworthy, observable style
+evidence and versioned shared profiles.
+
+**Work:**
+
+- Extend the fixed-step loop with a validated, identity-carrying event bus
+  (`eventId`, tick, session, epoch, entities, typed payload). No consumer
+  trusts unvalidated text or renderer data.
+- Capture telemetry at 20 Hz (every 6 ticks at 120 Hz) for analysis while
+  stamping discrete events at their exact authoritative tick. Retain raw
+  telemetry only in the bounded recent window; store aggregate evidence
+  separately.
+- Implement opportunities with stable IDs and one outcome per episode:
+  signals, STOP approach/line/full stop, leader acquisition, lane-change
+  completion, collision, pickup/dropoff and manual interval boundaries.
+- Implement control segments (`AUTO`/`MANUAL`/`LEARNING`), eligibility,
+  profile identity, `learningEpoch`, close reasons, deduplication by segment
+  ID and a serial job queue.
+- Implement the versioned parameter registry (24 core parameters in the V1
+  catalog; schema prepared for 80 keys), validated estimators, evidence per
+  parameter, confidence/uncertainty rules, and immutable `DrivingProfile`
+  versions with parent links and checksum.
+- Implement activation: a justified delta becomes a new version; a closed
+  segment without sufficient evidence yields no version. A profile change is
+  a single activation at the next common tick through the
+  `learningEpoch` barrier.
+- Implement `MANUAL_TUNING` slider versions with separate provenance and no
+  observations, confidence, job or mission progress. Slider validation binds
+  a draft to `baseVersionId`, closes the open segment and invalidates the
+  epoch; cancel or no-difference creates no version.
+- Make stale-base learning results explicitly recomposed or refused; late
+  results from an invalidated epoch are ignored and explained in UI.
+
+**Acceptance:**
+
+- Replaying the same seed, inputs and ticks yields byte-identical events,
+  segments and profile versions; no wall clock, DOM or renderer enters the
+  pipeline.
+- A closed eligible `LEARNING` segment changes only data-supported keys and
+  creates at most one version. Missing evidence creates no version and no
+  fabricated values; `MANUAL` never changes learned parameters.
+- Reloading or re-delivering the same segment/job result is a duplicate; a
+  stale playhead, stale base or invalidated epoch cannot publish.
+- In a deterministic 24-taxi + 40-civilian fixture, one activation reaches
+  every taxi and civilian (including off-screen and future vehicles) at the
+  same common tick. It does not teleport, reset speed or re-evaluate an
+  already-decided traffic opportunity; in-progress lane changes finish by
+  controller continuity.
+- Profile history is capped at 128 versions per profile, versions are
+  immutable, checksums verify on read, and history gaps are reported rather
+  than filled.
+- A/B style comparison in authored contexts separates time headway and
+  minimum gap with the documented tolerances; insufficient contexts report
+  `UNIDENTIFIED`, never a guessed coefficient.
+
+### Phase B — Fleet, taxi service and shared behaviour
+
+**Goal:** run the compact city as a real taxi/civilian service with one
+shared, profile-driven behaviour policy.
+
+**Work:**
+
+- Build the authoritative fleet registry: 24 taxis (configuration range
+  20–30) and 40 civilians (range 20–40), two vehicle classes, stable IDs,
+  explicit driver kind, health and applied profile version. Keep base ambient
+  instancing as optional visual traffic/performance fallback; authoritative
+  fleet counts remain explicit and camera-independent.
+- Replace pure-pursuit reliance with a lane-graph behaviour policy: route
+  planning, lane following, leader following, lane change, signal/STOP rules,
+  priority/yield, obstacles, pickup/dropoff approach and recovery. Taxis and
+  civilians use the same compiled policy and active profile.
+- Seed probabilistic choices per vehicle/opportunity so identical profiles
+  produce reproducible behaviour without hidden fixed personalities. Civilians
+  are presented as human-like drivers imitating the city style.
+- Implement `AUTO`/`MANUAL`/`LEARNING` authority with at most one
+  player-driven vehicle, selectable from any existing car or taxi from the
+  start. Taking a vehicle suspends its route safely; leaving returns it to
+  `AUTO` without teleporting.
+- Implement ride demand, deterministic request schedule, dispatch (smallest
+  real cost to pickup, stable ID tie-break), full ride lifecycle, pickup and
+  dropoff zone/speed/dwell rules, passenger marker/state, ETA with interval
+  and progress, and fleet health (`AVAILABLE`, `BLOCKED`, `DAMAGED`,
+  `OFFLINE`) with explicit terminal reasons.
+- Preserve ride ID, request/assignment, zones, route intent and passenger
+  across mode changes and taxi selection. Handle blocked/damaged taxis,
+  recovery with passenger and scenario reset idempotently.
+- Expose a compact fleet/ride read model for HUD and panels: ID, mode, ride
+  stage, pickup/dropoff, ETA, speed, applied profile, block reason.
+
+**Acceptance:**
+
+- Fleet capacity, duplicates, class compatibility and deterministic ordering
+  are validated. Every actor's authoritative state is independent of camera,
+  selection and renderer.
+- A complete ride can be served in `AUTO`, `MANUAL` and `LEARNING` with the
+  same physical pickup/dropoff rules. Mode switches preserve one ride and one
+  passenger; visual arrival without slowing and dwelling cannot complete it.
+- Dispatch never assigns a blocked/damaged/offline taxi or two taxis to one
+  request. A takeover keeps the existing ride; another taxi selection does not
+  steal it.
+- Profile activation changes the next relevant decisions of all taxis and
+  civilians. A missed red light or short following gap is reproduced when the
+  learned parameter allows it; technical limits never silently sanitize it.
+- Recovery (`R`) restores mobility at a validated safe point without XP or
+  profile changes. With a passenger, the ride terminates once as
+  `RECOVERED_WITH_PASSENGER`, revenue zero; repeating `R` does nothing more.
+- ETA and health expose unavailable reasons explicitly; no `0 s` placeholder
+  is shown when a route/estimate is missing.
+
+### Phase C — Economy, reviews, KPIs and company
+
+**Goal:** make service outcomes measurable without turning them into a
+single hidden “good driver” score.
+
+**Work:**
+
+- Implement the simulated economy clock (proposal: 1,200 simulated seconds
+  per day, 30 days per month), paused by pause/focus loss and never advanced
+  offline.
+- Version tariffs. Quote and freeze the fare on ride acceptance from planned
+  distance and reference duration. Settle each terminal ride once by ride ID;
+  store accepted price, collection, refunds/adjustments, currency, tick and
+  pricing version.
+- Implement simulated 0–5 reviews with closed reason codes, versioned model,
+  deterministic preference seed, one review per evaluable ride and explicit
+  historical reissue only when acknowledged. Comfort uses real passenger
+  telemetry and exclusion windows; incidents remain penalties even when
+  filtered from style acceleration.
+- Aggregate day/month KPI buckets: revenue, completed/failed/cancelled rides,
+  review count, `ratingSum`, histogram, exposure seconds, profile activation
+  markers. Read models never rescan full history.
+- Build the accessible KPI popup (charts, tables, tooltips, no-data vs real
+  zero, partial current month, projection thresholds, keyboard access).
+- Add a separate company ledger with per-ride costs and fixed monthly costs,
+  idempotent by ride ID, signed adjustments, `profit = revenue − netCost`,
+  non-negative cash with uncovered loss reported.
+- Add company level based on reinvested profit, acquisition offers and
+  upgrades. Acquisitions spend cash and add a real taxi to the same registry
+  (max 30 taxis, real actor/route). Upgrades apply versioned cost reductions
+  from the next simulated month only.
+- Build the company dashboard from the same read models with explicit
+  insufficient-cash/level/owned refusals. No mutation of XP, driving profile,
+  physics, tariffs or historical cost entries.
+
+**Acceptance:**
+
+- Duplicate terminal delivery cannot double-collect, double-review or double-
+  aggregate. Failed and passenger-less cancelled rides collect no full fare;
+  passenger cancellation follows versioned service-fee rules; refunds refer
+  to the original transaction/ride. Civilians are rejected before quoting.
+- Total averages equal `ratingSum / reviewCount`; no-review averages are
+  unavailable; empty months are no-data, while a month with fixed costs and no
+  rides is a real negative result.
+- KPI views, pause behavior, clock rollover and current-month partial markers
+  work with zero history rescans; closed panels do zero reads/renders.
+- Negative revenue/rating/incident outcomes leave XP and player level
+  unchanged. Company loss also leaves XP, profile and existing vehicle access
+  unchanged, and refused purchases leave cash, fleet and ledger byte-identical.
+
+### Phase D — Missions, tutorial, daily missions, XP and challenges
+
+**Goal:** provide structured teaching, loss-free progression and optional
+varied goals using only simulation facts.
+
+**Work:**
+
+- Implement the mission tracker schema/state machine, objective vocabulary,
+  bounded idempotency registries, windows in authoritative ticks, incident
+  budgets, replay policies and attempt identities.
+- Implement the 8-stage campaign and 5-step tutorial, including the
+  specialised comfort, following comparison, signal/STOP, city imitation,
+  habit-change and fleet-service evaluators described in
+  [MISSIONS.md](MISSIONS.md).
+- Implement reward settlement and additive unlocks. Base capabilities (drive
+  any existing vehicle, select any taxi, all real vehicle classes) are always
+  present; progression never blocks existing taxi access.
+- Implement `PlayerProgress`: micro-XP ledger, idempotent causes, no debits,
+  versioned level thresholds, active-time windows with pause/focus/visibility/
+  AFK/scope exclusions and offline gaps never credited.
+- Implement the daily generator/calendar: exactly 3 missions per real local
+  day, at least one `MANUAL` without learning, fixed IANA timezone, DST
+  23/24/25-hour days, rollback/forward jump rules, capability snapshot and
+  realizable fallbacks, immutable generated set.
+- Implement the V1 random challenge catalog (12 templates), pure evaluators,
+  validator, director, offer/instance lifecycle, preflight feasibility,
+  anti-repetition, record comparison, family/day reward idempotency, fast
+  retry on failure and deterministic reactions.
+- Build mission, tutorial, daily, progress and challenge panels as read-only
+  projections with native controls, focus handling and open-only refresh.
+
+**Acceptance:**
+
+- Campaign stages advance only on real facts; stage failure has a closed
+  reason and never erases learned profiles, XP or already granted rewards.
+  Replaying a completed mission is `NO_REWARD`; a new attempt after failure is
+  settled normally; a new definition version has its own reward identity.
+- Comfort, follow, signals, city-copy, habit and fleet evaluators satisfy
+  their dedicated acceptance criteria in [MISSIONS.md](MISSIONS.md) —
+  including no style/comfort mixing, complete-fleet coverage, no camera
+  omission, no incident compensation and no profile writes from evaluators.
+- Daily set generation is deterministic for `(playerId, date, versions)`,
+  never rerandomizes on reload/unlock/style change, expires incomplete tasks
+  at the day boundary, awards no offline/backlog XP, and ignores rollback for
+  rewards. Exactly one of the three missions is always playable in `MANUAL`
+  without learning.
+- XP balance equals the sum of entries in micro-XP with exact fractional
+  carry. Pause, lost focus, background, AFK, offline time, Chaos, replay and
+  experiments never credit academy XP. No operation can lower balance or
+  level; import/replace is a separate confirmed save action, not a penalty.
+- All 12 V1 challenge templates validate and have pure evaluators. Offers
+  require a free taxi at acceptance, never interrupt a passenger, expire
+  cleanly, never penalize decline, freeze in pause, retain identity across
+  reload and are capped at 8 attempts per template. Demolition is Chaos-only
+  and never grants academy XP. Personal records only improve on strictly
+  better results.
+
+### Phase E — Durable persistence and file transfer
+
+**Goal:** make progression, world state and profiles survive reload and move
+between browsers through explicit, verified files.
+
+**Work:**
+
+- Build the local IndexedDB repository (database `self-driving-academy`,
+  schema v2 with `meta`, `profiles`, `profileActivations`, `segments`,
+  `scenarios`, `progress`, `settings`, `checkpoints`), a single-writer Web
+  Locks role, record validation limits, immutable profile storage and
+  transactional multi-store commits.
+- Implement profile store/activation transactions and import activation barrier
+  persistence; profile writes and activation are one atomic commit.
+- Implement segment storage (manifest, event chunks, seal digest), bounded
+  write queue, full world checkpoints and coherent tick boundary capture.
+- Implement bounded autosave pipeline: 1,800 ticks (15 s at 120 Hz) anchored
+  to multiples, no save at tick 0, one preparing and one committing generation,
+  latest-pending coalescing, protected facts, progress-then-checkpoint order,
+  explicit close and retry.
+- Implement data retention with separate telemetry and recorder quotas,
+  export-before-delete, protected rows, partial-clip declaration and quota
+  errors.
+- Implement `.sdasave` export/import with canonical JSON, SHA-256 over the
+  envelope without its checksum field, explicit versioning, closed read order
+  and rejection codes, preview summary, staging, atomic replacement and launch
+  in `PAUSED_AUTO`.
+- Implement separate driving-profile export/import (aggregate evidence by
+  default, optional raw telemetry only when explicitly requested within the
+  hard cap), V1→V2 profile migration/rollback and explicit activation.
+- Add save/load/export/profile UI with progress, cancel, preview and
+  confirmation. Show pending/success/error only from real commit outcomes.
+
+**Acceptance:**
+
+- A second tab is read-only for writes (`WRITER_REQUIRED`); waiting for the
+  writer lock is an explicit transfer, with no unsafe fallback.
+- A crash before commit leaves the database byte-identical; a crash after
+  commit leaves both profile and activation present. Same-tick/same-generation
+  duplicate requests coalesce. Stale ticks/generations and concurrent commits
+  are rejected.
+- Autosave on a non-due tick performs one comparison and zero storage I/O.
+  Failed progress prevents a newer checkpoint from being published over old
+  rewards. UI never reports saved until durable commit with zero unsaved ticks.
+- Restart restores the newest valid coherent checkpoint (falling back past
+  invalid generations with reasons), launches paused/`AUTO`, releases input,
+  marks open segments `INCOMPLETE/reload`, relaunches jobs only when
+  `profileId` and `learningEpoch` match, invalidates others, never reapplies
+  accepted rewards, and never credits offline time/revenue/XP.
+- `.sdasave` read rejects tampering, duplicate keys, trailing content, invalid
+  numbers, unsupported versions/schemas, wrong decor/session pairing, size
+  mismatch and preview mismatch with the documented codes before any write.
+  Import replaces rather than adds; a second identical import changes XP by 0.
+- Profile export/import never touches progress/settings/economy and never
+  activates implicitly. Import activation happens at the next tick boundary
+  through the learning barrier; stale/foreign activation is refused.
+- Migration is explicit and versioned; a failed migration leaves source
+  rows/digests untouched and a pre-migration export is available for recovery.
+
+### Phase F — Free play/Chaos, destructible decor, sliders and polish
+
+**Goal:** deliver the sandbox, style-tuning controls and complete UI surface
+without contaminating academy progression.
+
+**Work:**
+
+- Implement `SessionKind` (`ACADEMY`/`CHAOS`) orthogonal to control mode.
+  Both expose the same capabilities: select any existing vehicle, free drive,
+  `AUTO`/`MANUAL`/`LEARNING`, destructible decor, world reset, checkpoint
+  restore and local session records.
+- On first Chaos entry, explicitly copy the chosen profile into an independent
+  Chaos profile (own IDs, regenerated checksum, base provenance, no source
+  segments). Chaos learning/sliders modify only the copy. Implement isolation
+  gates blocking daily/XP/campaign/economy operations from Chaos.
+- Implement recovery, “Fresh city, keep style” reset and “Restore style” as
+  separate operations: recovery moves one vehicle; world reset closes
+  segments/rides/challenges, increments world/learning/economy epochs,
+  preserves profile/XP/daily/rewards/missions and starts paused/`AUTO`; style
+  restore activates a profile through the epoch barrier without repairing the
+  world.
+- Implement destructible playground zones (skid parking, ramp, demolition
+  alley) and six decor archetypes with closed state transitions, impulse
+  accumulation, vehicle reaction, physical obstacle queries, structural
+  exclusions, deterministic `DESTRUCTIBLE_BROKEN`, material-based audio,
+  bounded fragments and replay of sealed recordings.
+- Implement explicit validation of profile/style copy back from Chaos to
+  Academy (new version with barrier, zero progress/records transfer) and
+  save-failure behavior that keeps the current world.
+- Implement style sliders and settings/HUD polish, first-person driver camera
+  refinement, fleet/ride list, mode indicator and accessible panels. All UI
+  panels use native buttons/dialogs, trap focus, close on Escape via the pause
+  focus port, add no global listeners and do no tick work while closed.
+- Mount the live destruction and recovery paths against real physics/incident
+  events; no camera-dependent destruction.
+
+**Acceptance:**
+
+- 20 academy↔Chaos transitions produce one live world at a time, ordered
+  checkpoint commits, no orphan jobs/checkpoints and identical Academy
+  progression fingerprints before/after Chaos. A failed save leaves the
+  current world, input and epochs unchanged.
+- Same impact on an object produces identical state/event/reaction regardless
+  of `MANUAL`/`LEARNING`/`AUTO`; repeated events deduplicate per object and
+  generation; chain depth, neighbour count, fragments, colliders, voices and
+  retained identities stay within caps. Structural buildings, roads,
+  intersections, STOP lines and signal heads are never destructible.
+- `R` with passenger terminates the ride once (`RECOVERED_WITH_PASSENGER`,
+  zero revenue, terminal). World reset produces no mission completion, no
+  reward grant and no XP change; repeated resets are idempotent. Style restore
+  changes only the active profile.
+- Low quality reduces fragment presentation only; it never removes gameplay
+  objects, events or obstacles. Replay reproduces only recorded destruction/
+  reset events with zero simulation, physics, policy, reward or learning
+  steps; absent recording means no reaction.
+- Closed panels do zero reads/renders, open panels refresh at most at 10 Hz,
+  and every HUD/panel text path never promises XP loss or penalty.
+
+### Phase G — V2 extended behaviour and challenges
+
+**Goal:** complete the 80-key behavior catalog and extended challenge content
+without breaking V1 progress or access.
+
+**Work:**
+
+- Complete the 80-key parameter registry: 24 core + 56 V2 keys, with explicit
+  units, ranges, defaults, evidence semantics and implementation status.
+  V1 profiles migrate explicitly to V2: preserve values, units, provenance and
+  evidence; fill missing keys with catalog defaults marked
+  `DEFAULT`/`CATALOG_DEFAULT`; reserved keys may remain `null`
+  `RESERVED_UNSET`; keep `migratedFrom` for exact V1 rollback. Refuse
+  post-migration edits not representable in V1.
+- Add extended behaviour contexts: pedestrians, hazards, advanced routing,
+  extended signal/yield contexts and service stops, all driven by the same
+  profile policy and fixed 120 Hz facts.
+- Add 15 extended challenge templates (three each for pedestrians, routing,
+  signals, hazards, service) with real V2 keys, authored values/ranges,
+  closed threshold derivations, pure evaluators, fail-closed prerequisites and
+  explanations linked to observation events. Publish a composed catalog of
+  12 + 15 = 27 templates without ID collisions.
+- Integrate extended challenges with the existing director/experience/panel
+  using the same attempt, reward and record policies.
+
+**Acceptance:**
+
+- V1 profiles, campaign progress, unlocks, vehicle access and XP are
+  byte-identical before/after running V2 catalogs; all existing taxis remain
+  selectable and all existing vehicles drivable (`blockedTaxis = 0`).
+- V2 evaluator thresholds derive from the real key/unit; a mismatched unit or
+  caller-supplied score/yield field is rejected. No template requires walking
+  or a V3 capability.
+- Only the 15 keys covered by the V2 challenge catalog are claimed as
+  challenge-covered; the remaining V2 keys are reported explicitly as not yet
+  covered by challenges, not hidden.
+- All V1 missions, dailies, challenges and saves continue to load through
+  explicit migrations; no silent schema guessing.
+
+### V3 — Deferred
+
+Walking, character control and vehicle enter/exit are not part of this
+roadmap. They require a separate scope decision and must preserve instant
+taxi access and all V1/V2 progression if ever added.
+
+## 5. Cross-phase acceptance gates
+
+Every phase must leave the repository in a runnable, verified state:
+
+1. `npm run verify` passes (syntax, imports/exports, banned globals, asset
+   references, no unresolved pack references).
+2. `npm run docs:map` is run when imports/exports/file headers change, and
+   `Docs/CODE_MAP.md` is not edited by hand.
+3. `npm run test:smoke` passes; `/?test` loads, the overlay disappears,
+   `sim.data().frames` increases and no shader/console errors appear.
+4. New deterministic domain tests use fixed ticks, explicit seeds and no real
+   clock. Any UI check verifies open/closed read budgets, focus trap, Escape
+   restoration, zero global listeners and no XP-loss wording.
+5. Cross-domain additions update `src/core/runtime.js` only where state is
+   genuinely shared; domain modules remain explicit factories.
+6. New assets update packs + manifest through the asset pipeline and
+   [ASSETS.md](ASSETS.md); new formats are documented in
+   [DATA_FORMATS.md](DATA_FORMATS.md).
+7. Every acceptance item in [MISSIONS.md](MISSIONS.md) and
+   [PERSISTENCE.md](PERSISTENCE.md) that belongs to the phase has a
+   deterministic check or a documented manual/browser probe when hardware
+   behavior is involved. Performance claims require measurement; until then
+   they remain labelled as proposals.
