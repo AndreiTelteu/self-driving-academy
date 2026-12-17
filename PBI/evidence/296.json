@@ -1,0 +1,11 @@
+{
+  "id": "296",
+  "criteriaSatisfied": true,
+  "result": "Pure deterministic profiles module in src/sim/profiles.js: immutable profile versions with canonical FNV-1a 64-bit checksum verification and frozen copies, bounded chained history/gap reporting and caps (256 total/128 per profile/512 interventions), memory store with segment/intervention idempotency and atomic rejections, blend formula with recency/contradiction/provenance and atomic catalog delta validation, common-tick activation controller with pending/validated plan/rollback/profileSource, continuity guard and bounded opportunity decision memo preventing teleport/speed reset/re-evaluation, two-call barrier and pure restore/import/new-profile/style-reset helpers preserving provenance and never fabricating LEARNED or touching XP/progress. 38-profile tests (40 selected by filter) and updated docs/CODE_MAP.",
+  "limitations": "Pure domain module over injected registry/segment/physical/jobs ports; not wired into main.js/runtime/live fleet actors/UI/persistence/profile export-import flows. Later PBIs (297, 298, 310, 338, 343, 355, etc.) own integrations. No browser smoke run because no runtime/UI wiring changed.",
+  "checks": [
+    ["node", "tools/test.mjs", "profiles"],
+    ["node", "tools/test.mjs"],
+    ["node", "tools/verify.mjs"]
+  ]
+}
