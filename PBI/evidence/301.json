@@ -1,0 +1,11 @@
+{
+  "id": "301",
+  "criteriaSatisfied": true,
+  "result": "Pure semantic spatial index (src/sim/autonomy/spatial-index.js) and authoritative per-tick road context (src/sim/autonomy/road-context.js): canonical frozen contexts from validated facts with deterministic sorting/idempotence, lane projection, semantic leader, left/right neighbors, closed-reason signals, explicit priority sidecar with UNKNOWN/LOCAL_ONLY gaps, bounded local obstacle/entity queries, 110-entry decision cache with max 6-tick age, immediate invalidation on map/epoch/blockage/identity/frame/stale changes, documented neighborhood/query/index caps and stats. 16 deterministic tests and updated docs/CODE_MAP.",
+  "limitations": "Pure CPU modules not yet wired into main.js/runtime/live traffic actors (later PBIs). Intersection coverage polygons derived as convex hull of authored TURN movement points because autonomy-map-v1 has no explicit polygon. Lane projection uses documented proposed 4 m lateral corridor and 1.5 m height envelope. Priority sidecar consumption is the minimal PBI 301 contract; full derivation remains PBI 306. No browser smoke run because no runtime/UI files changed.",
+  "checks": [
+    ["node", "tools/test.mjs", "road-context"],
+    ["node", "tools/test.mjs"],
+    ["node", "tools/verify.mjs"]
+  ]
+}
