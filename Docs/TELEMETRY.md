@@ -28,8 +28,11 @@ classification and pure read model in `src/sim/opportunities.js`
 and comfort accumulators with bounded fixed-tick windows, closed unavailable
 reasons (`NO_DATA`, `NO_EXPOSURE`, `NOT_CERTIFIED`, ...), shared
 `deriveComfortIntervals` derivation from catalog thresholds, structural
-`historyScans: 0` snapshots and pure KPI/mission adapters. The base still has
-**no live telemetry writer or metric-consumer wiring in `src/main.js`, no
+`historyScans: 0` snapshots and pure KPI/mission adapters. PBI 297 adds the
+pure serial learning worker/queue and materialized closed-segment live adapter
+in `src/sim/learning.js` (`tests/learning.test.mjs`), which consumes closed
+eligible LEARNING segments through the shared evidence ledger; the base still
+has **no live telemetry writer or metric-consumer wiring in `src/main.js`, no
 segment compaction/storage and no live service/comfort producer**. Sprint best
 times in `src/sim/race.js` (`localStorage` key `shuto.sprint.v1.<index>` for
 four routes) are the only persistent data in the base and are not driving
@@ -45,8 +48,11 @@ GT (`index 1`) — plus fleet traffic in `src/world/fleet.js` and
 
 ## Proposed module map
 
-`src/sim/telemetry.js` and `src/sim/segments.js` exist (PBI 291 pure
-foundation); the remaining paths are proposed.
+`src/sim/telemetry.js`, `src/sim/segments.js` (PBI 291), `src/sim/opportunities.js`
+(PBI 292), `src/sim/metrics.js` (PBI 299), `src/sim/learning.js` (PBI 297) and
+`src/sim/profiles.js` (PBI 296) exist as pure foundations; live telemetry
+writer/metric producers, segment compaction/storage and UI wiring remain
+planned.
 
 | Module | Responsibility |
 | --- | --- |
@@ -54,7 +60,7 @@ foundation); the remaining paths are proposed.
 | `src/sim/segments.js` (implemented, PBI 291) | Frozen segment headers, `OPEN`/`CLOSED`/`INCOMPLETE` lifecycle, closed close reasons, identity-change classification and bounded segment-ID deduplication |
 | `src/sim/opportunities.js` (implemented foundation, PBI 292) | Closed five-kind opportunity registry with deterministic stable IDs, one outcome per episode, truncation exclusion and cumulative denominators; monotone eligibility labels, closed observability/camera-cone checks, reaction windows with closed refusal reasons and pure bounded read model; live producer/consumer wiring remains planned |
 | `src/sim/metrics.js` (implemented foundation, PBI 299) | Service, behavior and comfort metric accumulators with bounded window/tick aggregates, shared comfort derivation and additive KPI/mission adapters; live producer and consumer wiring remains planned |
-| `proposed: src/sim/learning.js` | Consumes closed segments through the learning pipeline; telemetry itself never creates jobs or profiles |
+| `src/sim/learning.js` (implemented foundation, PBI 297) | Pure bounded serial job queue/worker and live adapter consuming materialized closed segments through the learning pipeline, activation coordination, explanations and bounded notifications; live `src/main.js`/telemetry-writer wiring remains planned; telemetry itself never creates jobs or profiles |
 | `src/sim/profiles.js` (implemented foundation, PBI 296) | Pure immutable profiles/history, common-tick activation controller/continuity and learning-epoch barrier consuming profile/epoch identity; live telemetry/segment wiring remains planned |
 
 The modules are factories created by `src/main.js`. They own no renderer, DOM,

@@ -345,11 +345,13 @@ policy layer and do not alter the catalog ranges or initial values.
 validation and safety-cap metadata), `src/sim/evidence.js` exists (PBI 294
 evidence ledger, threshold exposure and confidence layer),
 `src/sim/estimators.js` exists (PBI 295 pure V1 per-key estimators and catalog
-candidate-validation helpers) and `src/sim/profiles.js` exists (PBI 296 pure
+candidate-validation helpers), `src/sim/profiles.js` exists (PBI 296 pure
 immutable profile store/history, blend, atomic profile-delta validation,
-common-tick activation/continuity and learning-epoch barrier); worker/live
-pipeline, UI, persistence and policy consumer remain proposed and do not exist
-in the base yet:
+common-tick activation/continuity and learning-epoch barrier) and
+`src/sim/learning.js` exists (PBI 297 pure bounded serial worker/queue, live
+loop adapter, persistent explanations and bounded notifications); live
+`src/main.js` composition, fleet actors, UI, persistence and policy consumer
+remain proposed and do not exist in the base yet:
 
 | Module | Responsibility |
 | --- | --- |
@@ -357,7 +359,7 @@ in the base yet:
 | `src/sim/evidence.js` (existing foundation, PBI 294) | Per-key evidence ledger and qualification, effective observation count, confidence/uncertainty/contradictions and read-only sufficiency thresholds for estimators; never publishes or creates profiles/jobs/versions |
 | `src/sim/estimators.js` (existing foundation, PBI 295) | Pure deterministic V1 estimator families for all 24 M keys, documented robust formulas, PBI 294 evidence/confidence consumption, closed refusal statuses/reasons, unpublished frozen candidates and atomic catalog candidate validation; blend/profile primitives live in `src/sim/profiles.js` (PBI 296) while live publication remains planned |
 | `src/sim/profiles.js` (existing foundation, PBI 296) | Immutable checksum-verified profile versions and bounded history, blend/composition, atomic profile-delta validation against the catalog, common-tick activation controller, continuity guard/memo and learning-epoch barrier; live pipeline/publication wiring remains planned |
-| `proposed: src/sim/learning.js` | Serial estimator/job worker pipeline and live loop adapter/publication over the existing estimator and profile primitives |
+| `src/sim/learning.js` (existing foundation, PBI 297) | Pure serial bounded job queue/worker, epoch-ledger recomposition, materialized closed-segment live loop adapter, activation publication coordination, persistent explanations and bounded notification feed; live `src/main.js`/UI/persistence wiring remains planned |
 | `src/sim/telemetry.js` (existing foundation, PBI 291) | Capture of the facts from which future estimators derive values (live wiring remains planned) |
 
 Integration rules:

@@ -1,16 +1,20 @@
 # Learning
 
-This document is the source of truth for the planned **style-learning system**:
+This document is the source of truth for the target **style-learning system**:
 the three driving modes, eligible evidence, per-key estimators, confidence and
 blending, candidate validation, the serial worker/queue, the live learning
 loop, explanations/notifications, edge cases and integration points. The pure
 parameter registry, evidence ledger, sufficiency thresholds and confidence
 layer exist in `src/sim/parameters.js` and `src/sim/evidence.js`, PBI 295
 adds the pure V1 per-key estimators and catalog candidate-validation helpers in
-`src/sim/estimators.js`, and PBI 296 adds the pure blend, atomic profile-delta
+`src/sim/estimators.js`, PBI 296 adds the pure blend, atomic profile-delta
 gate, immutable profile store, common-tick activation/continuity and
-learning-epoch barrier in `src/sim/profiles.js`; the serial worker/queue, live
-loop wiring, UI explanations/notifications and persistence remain planned.
+learning-epoch barrier in `src/sim/profiles.js`, and PBI 297 adds the pure
+serial job queue/worker, epoch-ledger recomposition, materialized closed-segment
+live adapter, activation publication coordination, persistent explanation
+snapshots and bounded transient notification feed in `src/sim/learning.js`;
+live main/telemetry/fleet actor wiring, UI explanations/notifications (PBI 346)
+and persistence remain planned.
 
 Related documents: [Architecture](ARCHITECTURE.md) for the composition root and
 120 Hz loop, [Data formats](DATA_FORMATS.md) for pack/manifest conventions,
@@ -39,11 +43,22 @@ catalog candidate-validation helpers (`validateEstimatorCandidate`,
 blend/composition (`blendProfileUpdate`, `composeLearningDelta`), atomic
 profile-delta gate (`validateProfileDelta`), immutable profile store/activation
 and learning-epoch barrier in `src/sim/profiles.js` (`tests/profiles.test.mjs`).
-Live telemetry/pipeline wiring, serial worker queue, live publication,
-explanations and notifications remain absent. The only other
-mode-like activity in the base is the sprint race state
-(`free → countdown → racing → finish → free`) and the `?test` demo autopilot;
-neither is a learning mode.
+PBI 297 adds the pure serial learning worker/queue and live loop adapter in
+`src/sim/learning.js` (`tests/learning.test.mjs`): bounded queue admission
+(default 8 pending, 16 MiB, 256 proposals per epoch, 4096 episodes / 1 MiB per
+request), coalesced microtask/explicit stepping, optional shared governor
+handoff, closed pipeline statuses and job states, same-generation epoch-ledger
+serial recomposition, stale epoch/profile/base refusal with explanations,
+pause/resume and session-reset cleanup, deterministic cost/tick-timing
+counters, persistent explanation snapshots, bounded transient notification feed
+with the `candidate validat, nu publicat` RESULT label and real
+APPLIED-activation-only PUBLISHED events. Live `src/main.js`/telemetry-writer/
+fleet-actor wiring, `src/ui/learning.js` (PBI 346), the browser notification
+probe and persistence remain absent; the live loop currently consumes
+materialized segment reads and exposes a host `onActivationApplied` hook rather
+than mutating the PBI 296 barrier. The only other mode-like activity in the
+base is the sprint race state (`free → countdown → racing → finish → free`) and
+the `?test` demo autopilot; neither is a learning mode.
 
 `Status: Implemented in base` — the base already provides the fixed **120 Hz**
 authoritative step, the deterministic two-axle driver model with two playable
@@ -61,7 +76,7 @@ All proposed paths are new; existing files are marked.
 | Module | Responsibility |
 | --- | --- |
 | `src/sim/estimators.js` (implemented foundation, PBI 295) | V1 per-key estimators for all 24 M keys, robust documented formulas, PBI 294 evidence/confidence use, closed refusal statuses/reasons, unpublished frozen candidates and catalog candidate-validation helpers (no blend, profile, queue or live wiring) |
-| `proposed: src/sim/learning.js` | Serial estimator queue/worker, learning pipeline and live loop adapter (the evidence ledger/confidence layer lives in `src/sim/evidence.js`, PBI 294; per-key estimators live in `src/sim/estimators.js`, PBI 295; pure blend/composition and profile-delta validation live in `src/sim/profiles.js`, PBI 296) |
+| `src/sim/learning.js` (implemented foundation, PBI 297) | Pure bounded serial job queue/worker, epoch-ledger recomposition, materialized closed-segment live adapter (deterministic key priority, evidence ledger/estimator projection), activation publication coordination, persistent explanations and bounded notification feed; `src/main.js`/live telemetry/UI wiring remain planned |
 | `src/sim/telemetry.js` (implemented foundation, PBI 291) | Pure 20 Hz tick sample recorder, artifact filter, class normalization and bounded snapshot/restore; live mode/segment lifecycle hooks and closed-segment world composition remain planned |
 | `src/sim/segments.js` (implemented, PBI 291) | Frozen segment headers, `OPEN`/`CLOSED`/`INCOMPLETE` lifecycle, close reasons and segment-ID deduplication |
 | `src/sim/opportunities.js` (implemented foundation, PBI 292) | Pure bounded five-kind opportunity registry with stable IDs, one outcome per episode, truncation exclusion and cumulative denominators; monotone eligibility/reaction windows with closed refusal reasons, conservative observability checks and frozen read model; live producer/learning wiring remains planned |
@@ -81,8 +96,10 @@ store or a second profile ledger.
 implemented in `src/sim/modes.js` (PBI 290, tests `tests/modes.test.mjs`),
 including the single `PLAYER` seat, same-tick segment records, `learningEligible`
 frozen at segment open and host input gates; `src/main.js` steps the passive
-controller on the fixed tick. Telemetry capture, the learning pipeline, worker
-queue, profiles and the visible HUD indicator remain planned.
+controller on the fixed tick. The pure learning pipeline/queue/live loop exists
+in `src/sim/learning.js` (PBI 297) over materialized segment reads; live
+telemetry capture/writer wiring in `src/main.js`, fleet actors and the visible
+HUD indicator remain planned.
 
 The three modes describe who supplies the driving command and whether the
 segment may produce learning evidence:
@@ -154,8 +171,10 @@ thresholds via `EVIDENCE_THRESHOLDS` / `getSufficiencyThresholds` /
 learning-eligible opportunities and matching free-traffic windows with usable
 prefixes and key requirements, dedup by `(opportunityId, occurrence)`, closed
 `NO_EVIDENCE`/`INSUFFICIENT`/`READY`/`EXCLUDED` read-model states, bounded
-`maxEpisodes` memory accounting and explicit refusal codes. Live telemetry
-producers and estimator integration remain planned.
+`maxEpisodes` memory accounting and explicit refusal codes. PBI 297's
+`createLiveLearningLoop` records materialized segment evidence entries into
+this shared ledger and projects `getKeyEvidence` into estimators; live telemetry
+writers/producers remain planned.
 
 Learning evidence is accumulated per eligible parameter key. Every evidence
 entry requires:
@@ -242,8 +261,9 @@ until an explicit extension stage opens them.
 24 M keys, robust formulas below, closed statuses (`CANDIDATE`, `UNIDENTIFIED`,
 `INSUFFICIENT_EVIDENCE`, `UNOBSERVED`, `REFUSED`) and closed reasons, optional
 PBI 294 evidence read-model gating and confidence assessment, catalog candidate
-validation and atomic refusal helpers. Blend, profile publication and live
-pipeline wiring remain planned.
+validation and atomic refusal helpers. PBI 297 adds the serial worker slice
+(`runLearningWorkerTask`) and live segment projection over these candidates;
+blend/profile publication wiring into the live game and UI remains planned.
 
 All estimators are pure, deterministic, candidate-only functions: they never
 mutate the evidence ledger, write a profile, publish or set `implemented` /
@@ -526,8 +546,10 @@ evidence exists. Confirmed `UNOBSERVED` and `WEAK` never produce a new value.
 `Status: Partial` — PBI 296 implements the pure blend formula, provenance
 history and effective/recency/contradiction weighting in `src/sim/profiles.js`
 (`computeRecencyDecay`, `computeExposureRecency`, `computeLearningWeight`,
-`blendProfileUpdate`, `composeLearningDelta`, `tests/profiles.test.mjs`); the
-live pipeline and serial worker remain planned.
+`blendProfileUpdate`, `composeLearningDelta`, `tests/profiles.test.mjs`); PBI
+297 adds the pure serial worker/queue and live loop adapter in
+`src/sim/learning.js`, while wiring into `src/main.js`, fleet actors, UI and
+persistence remains planned.
 
 ### Blend formula
 
@@ -625,7 +647,47 @@ future controller compatibility and scenario validation before publication.
 
 ## Serial worker architecture and pipeline
 
-`Status: Planned`
+`Status: Partial` — PBI 297 implements the pure serial queue/worker contract,
+epoch-ledger serial recomposition, closed pipeline/job states, stale
+epoch/profile/base refusal, pause/resume/session-reset cleanup, bounded
+history, governance handoff and deterministic cost/tick-timing counters in
+`src/sim/learning.js` (`createLearningWorker`, `runLearningWorkerTask`,
+`validateLearningJobRequest`, `tests/learning.test.mjs`). The module is not
+wired into `src/main.js` or a browser worker entry yet.
+
+Implemented surface (PBI 297):
+- `validateLearningJobRequest(request, options?)` validates one job pre-queue
+  with closed admission codes, at most 4096 episodes / 1 MiB payload (rejected,
+  never truncated), and returns `{ request, payloadBytes, episodeCount, jobKey,
+  generationKey }`. Job keys are `job:<segment>:<order>` and generation keys
+  are `gen:<profile>:<epoch>:<base>`.
+- `runLearningWorkerTask(request, options?)` is one bounded synchronous slice:
+  re-validates the estimator candidate, runs the PBI 296 blend and returns an
+  unpublished frozen proposal with cost counters. It never mutates physics,
+  evidence, catalog or the store.
+- `createLearningWorker({ store, engineVersion?, governor?, getContext?,
+  context?, autoDispatch?, scheduleMicrotask?, limits?, initialTick?,
+  notificationFeed?, onVersionComposed? })` owns the bounded serial queue and
+  `submit`/`step`/`drain`/`pause`/`resume`/`resetSession`/`cancelGeneration`/
+  `dispose` lifecycle, coalesced microtask dispatch sorted by `order`, optional
+  shared governor `{ run(task), cancel?(jobKey, reason) }` handoff, per-epoch
+  proposal ledger, serial recomposition in intervention order, immutable
+  store version creation and bounded outcomes/explanations/notifications.
+  `dispose()` never disposes the shared governor.
+- Defaults: `maxPending = 8`, `maxQueueBytes = 16 MiB`, `maxProposalsPerEpoch =
+  256`, `maxPayloadEpisodes = 4096`, `maxPayloadBytes = 1 MiB`, bounded
+  history/explanations (128) and notification memory. Queue overflow returns
+  explicit `BACKPRESSURE` (`QUEUE_FULL`, `QUEUE_BYTES`, `PROPOSAL_LIMIT`);
+  admission conflicts return `REJECTED` (`ORDER_CONFLICT`, `SEGMENT_DUPLICATE`,
+  `BASE_VALUE_MISMATCH`, …). Cancellation and errors are terminal and release
+  the order; stale/cancelled jobs cannot publish.
+- Cost/timing snapshots expose counters (`submitted`, `queued`, `completed`,
+  `cancelled`, `stale`, `failed`, `versionsCreated`, `recompositions`,
+  `workerSlices`, `workerErrors`, dropped outcomes/explanations) and
+  deterministic simulated tick spans (`queueWaitTicks`, `governorServiceTicks`,
+  `endToEndTicks`) plus payload/episode/blend/store operation counts. No wall
+  clock is used; browser wall-clock profiling remains a future measurement, not
+  an FPS/gameplay proof.
 
 ### Worker and queue
 
@@ -711,11 +773,31 @@ step-skipped segment creates no job, version or activation command.
 
 ## Live learning loop and integration
 
-`Status: Planned`
+`Status: Partial` — PBI 297 implements the pure live loop adapter
+`createLiveLearningLoop({ store, ledger?, ledgerOptions?, activation?, context,
+tick?, activeVersionId?, limits?, governor?, autoDispatch?, ... })` in
+`src/sim/learning.js` (`tests/learning.test.mjs`) over materialized closed
+segment reads (`{ key?, evidenceEntries?, factsByKey?, denominators?,
+referenceClass?, order? }`). It records evidence entries into the shared
+ledger, selects one deterministic V1 key per segment (`LIVE_KEY_PRIORITY`:
+STOP facts first, then signals/following/longitudinal, urban speed, residential
+speed; explicit `reads.key` overrides), estimates a candidate, submits the job,
+publishes accepted versions through the injected PBI 296 activation controller
+for the next common tick (deferring later heads when a command is pending),
+emits PUBLISHED only from a real APPLIED activation payload, and adopts the
+newly active version as its learning base without changing the epoch or
+creating a version. It exposes `submitClosedSegment`/`offerClosedSegment`,
+`step`, `drain`, `advanceTick`, `pause`, `resume`, `handleProfileChange`,
+`cancelGeneration`, `resetSession`, job/outcome/explanation/notification
+getters, `getContext`, `getActiveVersionId`, `getState`, `stats` and a
+fail-closed `dispose`. Wiring from `src/main.js`/the live telemetry writer,
+fleet actor refresh and a durable barrier base-adoption path (the PBI 296
+barrier currently has no adopt setter; hosts can use `onActivationApplied`)
+remain planned, so the browser notification probe is deferred to PBI 346.
 
-The live composition (`proposed: src/sim/learning.js`, wired from
-`src/main.js` at the fixed-tick boundary) connects live telemetry to the
-pipeline without duplicating any module:
+The target live composition (wired from `src/main.js` at the fixed-tick
+boundary) connects live telemetry to the pipeline without duplicating any
+module:
 
 1. Every fixed tick advances world physics, traffic and mode/segment lifecycle.
    Telemetry writer stores samples, opportunities, eligibility windows and
@@ -769,7 +851,12 @@ Simulation determinism requires:
 
 ## Explanations and notifications
 
-`Status: Planned`
+`Status: Partial` — PBI 297 implements the persistent explanation snapshot
+builder (`createLearningExplanation`) and the bounded transient notification
+model/feed (`createNotificationEvent`, `validateNotificationEvent`,
+`createNotificationFeed`, `buildMissingEvidenceItems`, `tests/learning.test.mjs`)
+consumed by the live loop; the UI panel/notification DOM
+(`proposed: src/ui/learning.js`, PBI 346) and its browser probe remain planned.
 
 ### Persistent explanation
 
@@ -843,8 +930,8 @@ text and `data-*` attributes; color only reinforces state.
 Only a real explicit publication payload from the activation controller (with
 `published: true` and a real publication version id) may produce `PUBLISHED`.
 `RESULT` is the only way a composed worker result appears, always labeled
-“candidate validated, not published”. Error/rejected/cancelled/invalidated are
-never success.
+exactly `candidate validat, nu publicat` (English: “candidate validated, not
+published”). Error/rejected/cancelled/invalidated are never success.
 
 Identity and binding: each event carries event id, session/world epoch, segment
 id, job key, generation key, profile id, learning epoch, tick, mode, key and
@@ -875,7 +962,10 @@ Anti-spam/accessibility limits:
 
 ## Edge cases and failure rules
 
-`Status: Planned`
+`Status: Partial` — PBI 297's pure learning worker/live loop enforces these
+closed statuses/reasons, stale epoch/profile/base refusal, duplicate/order/base
+conflicts, backpressure and notification truthfulness in `src/sim/learning.js`;
+live telemetry producers, main composition and UI integration remain planned.
 
 The learning/telemetry system must handle the following closed cases without
 inventing values:
@@ -915,11 +1005,13 @@ upgrade a failure into success or fabricate a version id.
 `Status: Partial`
 
 Suggested implementation order (`src/sim/parameters.js`,
-`src/sim/evidence.js`, `src/sim/estimators.js` and `src/sim/profiles.js` now
-exist with the V1 24-key catalog, 80-key schema, sufficiency thresholds,
-evidence ledger, confidence layer, pure V1 per-key estimators/candidate
-validation, and pure blend/profile store/activation/barrier primitives; worker
-queue, live pipeline wiring and UI files remain proposed):
+`src/sim/evidence.js`, `src/sim/estimators.js`, `src/sim/profiles.js` and
+`src/sim/learning.js` now exist with the V1 24-key catalog, 80-key schema,
+sufficiency thresholds, evidence ledger, confidence layer, pure V1 per-key
+estimators/candidate validation, pure blend/profile store/activation/barrier
+primitives, and the pure serial worker/queue/live loop/explanation/notification
+contracts; live `src/main.js` wiring, `src/ui/learning.js` and persistence
+remain planned):
 
 1. **Catalog + base adapters** (`src/sim/parameters.js`, existing): exposes the
    80-key schema from [Parameters](PARAMETERS.md) with 24 V1 M definitions, 56
@@ -935,20 +1027,23 @@ queue, live pipeline wiring and UI files remain proposed):
    295 for the six estimator families — speed/pacing, longitudinal, following,
    signals, stop/yield, lane — unpublished candidates and catalog candidate
    validation; `src/sim/profiles.js` implemented foundation PBI 296 for pure
-   blend/composition and profile-delta validation; `proposed: src/sim/learning.js`
-   for pipeline/worker wiring).
-4. **Worker queue + pipeline** (`proposed: src/sim/learning.js` + a worker entry
-   module): bounded serial queue/governor, same-generation recomposition,
-   closed pipeline statuses, live closed-segment adapter and cost/determinism
-   checks.
+   blend/composition and profile-delta validation; `src/sim/learning.js`
+   implemented foundation PBI 297 for the serial worker/queue and live loop
+   adapter).
+4. **Worker queue + pipeline** (`src/sim/learning.js` implemented foundation
+   PBI 297: bounded serial queue/governor, same-generation recomposition,
+   closed pipeline statuses, materialized closed-segment live adapter, cost/
+   determinism checks; live `src/main.js`/telemetry writer/worker entry wiring
+   remains planned).
 5. **Profile store + activation + barrier** (`src/sim/profiles.js` implemented
    pure foundation PBI 296; live fleet/UI/persistence extension planned):
    immutable versions, common-tick activation, continuity memo,
    restore/import/new/reset with two-call epoch barrier
    ([Profiles](PROFILES.md)).
-6. **UI feedback** (`proposed: src/ui/learning.js`): persistent explanation
-   panel and transient notifications fed only by real pipeline/publication
-   results.
+6. **UI feedback** (`proposed: src/ui/learning.js`, PBI 346): persistent
+   explanation panel and transient notifications fed only by real
+   pipeline/publication results; PBI 297 supplies the explanation snapshots and
+   bounded notification model/feed.
 7. **Composition root**: construct all factories in `src/main.js` after the
    base world/vehicles/race pieces, run fixed-tick hooks in the existing
    120 Hz loop, expose debug handles through the documented `sim` API (under

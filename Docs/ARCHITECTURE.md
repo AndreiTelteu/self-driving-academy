@@ -43,10 +43,10 @@ capability marked `Status: Implemented in base`, `Status: Partial` or
 
 Most of the planned systems in those files do not exist in `src/` yet;
 `src/sim/fleet-registry.js` (PBI 308), `src/sim/fleet-health.js` (PBI 309),
-`src/sim/service-zones.js` (PBI 313) and `src/sim/ride-demand.js` (PBI 314) are
-the implemented pure fleet/taxi contracts listed under sim below. Do not cite
-planned module paths as implemented. [README.md](README.md) indexes all
-documents.
+`src/sim/service-zones.js` (PBI 313), `src/sim/ride-demand.js` (PBI 314) and
+`src/sim/learning.js` (PBI 297) are the implemented pure fleet/taxi and
+learning contracts listed under sim below. Do not cite planned module paths as
+implemented. [README.md](README.md) indexes all documents.
 
 ## Repository layout
 
@@ -153,7 +153,17 @@ reads the same overlay state.
   common-tick activation controller over a registry port, continuity guard and
   bounded opportunity decision memo, and two-call learning-epoch barrier for
   restore/import/new-profile/reset without progression calls; no live
-  main/runtime/fleet actor, UI or persistence wiring yet), `fleet-registry` (pure 24/40
+  main/runtime/fleet actor, UI or persistence wiring yet), `learning` (PBI 297:
+  pure bounded serial job queue/worker, coalesced microtask/explicit stepping,
+  optional shared governor handoff, epoch-ledger serial recomposition, closed
+  pipeline statuses and job states, stale epoch/profile/base refusal with
+  explanations, pause/resume/session-reset cleanup, deterministic cost/tick
+  timing counters, persistent explanation snapshots and bounded transient
+  notification feed whose RESULT label is `candidate validat, nu publicat` and
+  whose PUBLISHED state requires a real APPLIED activation payload; live
+  closed-segment adapter over materialized reads and activation publication
+  coordination; not yet wired into `src/main.js`, live telemetry writers, fleet
+  actors or UI), `fleet-registry` (pure 24/40
   taxi/civilian registry: validated configuration, stable IDs, seeded
   `sedan`/`compact` classes, frozen per-vehicle state and profile reference,
   counts/report/dispose; not wired into live traffic yet), `fleet-health` (pure

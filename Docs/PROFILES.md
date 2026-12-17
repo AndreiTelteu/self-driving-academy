@@ -18,9 +18,15 @@ profile version.
 versions and chained bounded history, the profile store, blend and atomic
 profile-delta validation, the pure common-tick activation controller over an
 injected registry port, the continuity guard/decision memo, and the two-call
-learning-epoch barrier with restore/import/new-profile/reset paths. The module
-is not wired into `src/main.js`, the live fleet actors, UI, persistence or
-export/import flows yet. The only persistent game data in the base is still
+learning-epoch barrier with restore/import/new-profile/reset paths. PBI 297
+adds the pure serial worker/queue/live learning loop in `src/sim/learning.js`
+(`tests/learning.test.mjs`) that consumes the store and activation controller
+for learned versions while refusing stale epoch/profile/base results and
+emitting PUBLISHED notifications only from real APPLIED activation payloads.
+The modules are not wired into `src/main.js`, the live fleet actors, UI,
+persistence or export/import flows yet; the PBI 296 barrier has no base-adoption
+setter, so the PBI 297 loop adopts its own base and exposes a host
+`onActivationApplied` hook. The only persistent game data in the base is still
 sprint best times stored under `localStorage` key
 `shuto.sprint.v1.<routeIndex>` for the four sprint routes in `src/sim/race.js`;
 that data is unrelated to driving profiles.
@@ -40,7 +46,7 @@ pure implemented foundation (PBI 296) and is not yet wired live.
 | Proposed module | Contract |
 | --- | --- |
 | `src/sim/profiles.js` (implemented foundation, PBI 296) | Immutable profile versions, checksum, history, delta application, blend/candidate gate, common-tick activation controller, continuity guard/memo and restore/import/new-profile barrier (pure over injected ports; live wiring remains planned) |
-| `proposed: src/sim/learning.js` | Evidence, validation, estimator queue, delta composition and profile pipeline |
+| `src/sim/learning.js` (implemented foundation, PBI 297) | Bounded serial job queue/worker, epoch-ledger recomposition, materialized closed-segment live adapter, activation publication coordination, persistent explanations and bounded notification feed; live main/fleet/UI wiring remains planned |
 | `proposed: src/sim/telemetry.js` | Mode/segment lifecycle and telemetry facts referenced by profile provenance |
 | `proposed: src/world/fleet.js` (existing file, planned extension) | Fleet registry profile reference and atomic activation at a common tick |
 | `proposed: src/ui/profiles.js` | Profile panel, version history and active-target read view |
@@ -166,8 +172,11 @@ Limits and behavior:
 
 `Status: Partial` — pure blend/composition (`computeLearningWeight`,
 `blendProfileUpdate`, `composeLearningDelta`), atomic profile-delta validation
-and immutable version creation exist in `src/sim/profiles.js` (PBI 296); the
-live segment adapter, serial worker/queue and publication wiring remain planned.
+and immutable version creation exist in `src/sim/profiles.js` (PBI 296); PBI
+297 adds the pure materialized closed-segment live adapter, bounded serial
+worker/queue, epoch-ledger recomposition and activation publication coordination
+in `src/sim/learning.js`. Wiring into `src/main.js`, live telemetry writers,
+fleet actors, UI, persistence and export/import remains planned.
 
 Only a closed, eligible **LEARNING** segment enters the pipeline. MANUAL and
 AUTO segments are skipped before queue admission; MANUAL still records
