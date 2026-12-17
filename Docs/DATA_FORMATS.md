@@ -392,3 +392,175 @@ planner LRU. If graph/cost versions or blocked/traffic signatures changed after
 creation, the task returns `{ done: true, rejected: true,
 reason: 'STALE_PLANNER_STATE', result: null }` instead of replanning. After
 `dispose()` (idempotent), `step` reports `DISPOSED`.
+
+## 8. Semantic spatial index and road context contracts
+
+### 8.1 Semantic spatial index (`src/sim/autonomy/spatial-index.js`)
+
+`createSpatialIndex({ cellSizeM? })` returns a mutable index separate from the
+lane graph index (default cell size `16 m`, floor indexing including negative
+coordinates). Entities are deep-copied and frozen before atomic upsert:
+
+- vehicle/obstacle sphere: `{ kind: 'vehicle'|'obstacle', id, incarnation?, centerM: [x,y,z], radiusM }`;
+- zone vertical prism: `{ kind: 'zone', id, incarnation?, polygon: [[x,z], ...], minHeightM, maxHeightM }`
+  with a simple convex or concave non-self-intersecting polygon, 3..128
+  vertices (a repeated closing vertex is normalized away), `maxHeightM >= minHeightM`.
+
+API: `upsert(entity)`, `remove(id, incarnation)`, `get(id)`,
+`query({ centerM, radiusM, kinds?, exclude? })`, `reset()`, `dispose()` and
+`stats()` plus `generation`/`disposed` getters. `incarnation` defaults to `0`;
+a live entity rejects a lower `incarnation` on upsert and remove, remove of a
+higher incarnation is a no-op, and no tombstone remains after removal. `reset`
+increments `generation` and clears state; `dispose` is idempotent and later
+operations throw. `query` exact-tests 3D sphere/sphere and sphere/prism
+intersection (including tangency, concave edges and height separation for
+overpasses), filters `kinds` (`vehicle`, `obstacle`, `zone`), accepts exclude
+IDs or `{ id, incarnation? }`, and returns frozen entities sorted
+lexicographically by ID. Limits: 110 vehicles, 96 obstacles, 512 zones, max
+718 entities, 128 vertices per zone, 65536 total zone vertices, ID at most 128
+characters, coordinates within `+/-1,000,000 m`, query radius `0..1,000,000 m`.
+Objects spanning more than 256 cells or beyond the 16384-reference cap are
+included by fallback scan; queries spanning more than 256 cells are exhaustive;
+candidates are never truncated. `stats()` exposes entity/kind/vertex/cell/
+reference counts, fallback IDs and query counters.
+
+### 8.2 Road context (`src/sim/autonomy/road-context.js`)
+
+`createRoadContext(mapOrGraph, { priorityPolicy?, decisionPeriodTicks?,
+queryRadiusM?, sessionId? })` validates a semantic map (or reuses a lane graph)
+and returns a frozen pure-CPU API. Defaults are `decisionPeriodTicks = 12`
+(10 Hz at 120 Hz) and `queryRadiusM = 60`; effective context cache age is
+`min(6, decisionPeriodTicks)` fixed ticks inclusive. Map heading zero is `+X`
+with positive toward `+Z`; `baseYawToMapHeading(yaw) = normalize(yaw - PI/2)`
+and `mapHeadingToBaseYaw(heading) = normalize(heading + PI/2)` (base yaw `0`
+faces `-Z`).
+
+`publish(input)` (aliases `buildFrame`, `update`) accepts:
+
+```json
+{
+  "sessionId": "session-1",
+  "worldEpoch": 1,
+  "tick": 10,
+  "vehicles": [
+    { "id": "a", "incarnation": 2, "pos": [10, 0, 0], "heading": 0,
+      "access": "CIVIL", "speed": 10, "radius": 2 }
+  ],
+  "intent": [
+    { "vehicleId": "a", "incarnation": 2, "key": "intersectionId", "value": "I1" },
+    { "vehicleId": "a", "incarnation": 2, "key": "movementId", "value": "m-1" }
+  ],
+  "distances": [
+    { "vehicleId": "a", "incarnation": 2, "key": "conflictEntryDistanceM", "valueM": 12.5 }
+  ],
+  "obstacles": [ { "id": "o1", "incarnation": 1, "pos": [20, 0, 0], "radius": 1 } ],
+  "zones": [
+    { "id": "z1", "incarnation": 1, "polygon": [[0, 0], [5, 0], [5, 5], [0, 5]],
+      "minHeightM": 0, "maxHeightM": 4 }
+  ],
+  "signals": [
+    { "intersectionId": "I1", "movementId": "m-1", "state": "RED", "phaseStartedTick": 4 }
+  ],
+  "completeness": {
+    "vehicles": true, "intent": true, "distances": true, "obstacles": true,
+    "zones": true, "signals": true, "priority": false
+  }
+}
+```
+
+All domain arrays are optional (empty by default). Every completeness flag
+defaults to `false`; absence of observations never proves that a domain is
+complete, and only explicit `true` flags allow proving absence (for example
+`NO_LEADER`, `UNSIGNALIZED`, `OK` obstacle queries). Intent values are bounded
+scalars; distance values are finite metres; datums are keyed per vehicle
+(combined limit 128 per vehicle and 4096 per frame). Signal snapshots must name
+authored `TURN` movements and a non-future `phaseStartedTick`. Entity IDs are
+unique across vehicles/obstacles/zones within a frame. The canonical frame
+contains exactly `sessionId, worldEpoch, tick, vehicles, intent, distances,
+obstacles, zones, signals, completeness`, sorted lexicographically where
+orderable, deeply frozen and deterministic. A stable canonical fingerprint is
+capped at 16,777,216 UTF-16 code units. Publishing the same canonical frame at
+the same tick is idempotent (returns the same frozen frame); a differing frame
+for a built tick, an older tick, a foreign session, a stale epoch/identity or
+malformed input throws before any mutation. A newer epoch resets identity
+history and may restart the tick timeline; within an epoch ticks are strictly
+increasing and incarnations never decrease (1024 identities per epoch across
+all kinds).
+
+`getContext(actorId, { force?, tick? })` returns the cached frozen per-actor
+context snapshot or `null`. It includes the canonical frame fields plus
+`mapId`, `graphVersion`, `actor`, `lane`, `neighbors`, `leader`, `signal`,
+`conflicts`, `local`, `actorIntent`, `actorDistances`, `reasons` and
+`blockedLaneIds`. At most 110 contexts are cached (LRU by last use, then
+lexicographic ID); a cached context may be reused only while
+`tick - context.tick` is within the age limit, the frame tick is not in the
+future relative to the query tick, and no invalidation occurred. `force`
+rebuilds and replaces the cache entry. `setTick(tick)` advances the
+authoritative tick without a frame and immediately invalidates cached contexts
+once the latest frame is older than the age limit; `advanceToTick` aliases it.
+
+Derived fields and closed reasons (`CONTEXT_REASON`):
+
+- `lane`: `{ status: 'ON_LANE'|'UNKNOWN', reason, laneId, segment, fraction,
+  longitudeM, distanceToEndM, lateralOffsetM, heightOffsetM, headingErrorRad,
+  speedLimitMps, category, blocked }`. Projection uses the real lane graph with
+  access, height tolerance `1.5 m` and a documented `4 m` lateral corridor;
+  off-graph poses are never clamped (`UNKNOWN` / `MISSING_LANE`).
+- `neighbors`: `{ status, reason, coverage, left, right }`; each side is
+  `{ status: 'PRESENT'|'MISSING'|'UNKNOWN', reason, laneId, blocked }`.
+  Authored lanes without a neighbor yield `MISSING` / `NO_ADJACENT_LANE`;
+  access-filtered or unresolved neighbors yield `UNKNOWN` / `MISSING_NEIGHBOR`;
+  no projection yields `UNKNOWN` / `MISSING_LANE`. Missing adjacency is a
+  closed reason (`INCOMPLETE_LANE_COVERAGE`), never free space.
+- `leader`: nearest same-directed-lane vehicle whose center is strictly ahead
+  (minimal longitude delta, ties lexicographic ID), with
+  `gapM = max(0, distanceM - own.radius - leader.radius)`. Lateral/opposite/
+  unprojected vehicles stay spatial-only. Incomplete `completeness.vehicles`
+  yields `UNKNOWN` / `MISSING_OBSERVATION`; a complete empty lane yields `NONE`
+  / `NO_LEADER`.
+- `signal` / `getSignal(actorId, { intersectionId?, movementId? }?)` /
+  `getMovementSignal(intersectionId, movementId)`: statuses preserve distinct
+  closed reasons `MISSING_ROUTE`, `UNKNOWN_ROUTE`, `MISSING_OBSERVATION`,
+  `UNSIGNALIZED` and `OK`; state is `RED`, `YELLOW`, `GREEN` or `UNKNOWN`
+  (never inferred GREEN). Actor signals apply only on the movement's incoming
+  lane or inside the intersection region polygon (convex hull of authored
+  movement geometry) within `+/-1.5 m` of the intersection center height.
+- `conflicts` / `getPriorityRelation(intersectionId, movementA, movementB,
+  { subjectDistanceM?, otherDistanceM?, coverage? }?)` (alias `priorityFor`):
+  consumes an explicit sidecar `{ schemaVersion?: 1|version?: 1, units?: 'SI',
+  mapId, versionId, rules: [{ intersectionId, movementIds: [a,b],
+  priorityMovementId }] }` (or a resolver function `(intersection, a, b)`);
+  missing policy/rule is `UNKNOWN` and priority is never inferred. Gap values
+  are `UNKNOWN` with coverage `LOCAL_ONLY` unless explicit `COMPLETE` coverage
+  is supplied (for context conflicts, both `completeness.priority` and
+  `completeness.distances` plus `conflictEntryDistanceM` datums). `EQUAL` uses
+  `priorityMovementId: null`.
+- `local`: spatial neighborhood query around the actor at `queryRadiusM`
+  excluding self, with `{ status, reason, coverage: 'LOCAL_ONLY', radiusM,
+  centerM, vehicles, obstacles, zones, counts, completeness }`. A query radius
+  is local evidence, not a sweep or proof of globally free space.
+- `queryEntities(query)` / `query(query)` return frozen observed entities
+  sorted by ID for `{ centerM, radiusM, kinds?, exclude? }` (empty when no
+  fresh frame). `queryObstacles(actorIdOrQuery, { radiusM?, kinds?, exclude? }?)`
+  defaults to `kinds: ['obstacle']` and returns `{ status, reason,
+  coverage: 'LOCAL_ONLY', centerM, radiusM, kinds, entities, count,
+  completeness }`; missing/stale/missing-identity/incomplete domain results are
+  `UNKNOWN` with closed reasons, even when observed entities are listed.
+
+Immediate invalidation and lifecycle: `setMap(nextMapOrGraph)` is a no-op for
+an identical map and otherwise clears cached contexts and lane projections
+immediately; `setWorldEpoch(next)` / `advanceWorldEpoch(next)` requires a
+strictly increasing epoch and clears frame, identities, index and cache;
+`setBlockedLanes(laneIds)` clears cached contexts when the canonical blocked
+set changes (unknown lanes throw atomically) and marks affected lane/neighbor
+results `blocked` with reason `LANE_BLOCKED`; `invalidate(vehicleId,
+incarnation)` removes/forbids only the exact live identity (lower incarnation
+throws, higher/absent returns `false`), clears cached contexts, filters that
+identity from derived contexts and spatial queries, and rejects its reappearance
+at the same/lower incarnation while a higher incarnation is accepted;
+`setPriorityPolicy(policy)` validates and replaces the sidecar; `stats()` is
+frozen and reports cache/projection counts, identity/tombstone counts,
+invalidation counters by cause and spatial index stats; `dispose()` is
+idempotent. Limits: 110 vehicles, 96 obstacles, 512 zones, 128 zone vertices,
+128 datums per vehicle, 4096 datums/frame, 4096 signal snapshots, 110 cached
+contexts, 110 lane projections/frame, 1024 identities/epoch.
