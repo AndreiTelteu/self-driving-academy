@@ -113,6 +113,11 @@ Pure policy-profile compilation for autonomy policy consumers (PBI 303).
 - Exports: `compilePolicyProfile()`, `readRequiredProfileParameters()`, `POLICY_PROFILE_VERSION`, `POLICY_PROFILE_LIMITS`, `POLICY_PROFILE_REASONS`
 - Imports: `../parameters.js`, `../profiles.js`
 
+### `src/sim/autonomy/priority-sidecar.js`
+Explicit map-derived priority sidecar and intersection priority/yield observation evaluator (PBI 306, AUTOPILOT.md §7.6, TRAFFIC.md §3.3).
+- Exports: `derivePriorityRelationId()`, `derivePriorityConflicts()`, `derivePrioritySidecar()`, `validatePrioritySidecar()`, `predictOccupationInterval()`, `createPrioritySidecar()`, `PRIORITY_SIDECAR_VERSION`, `PRIORITY_SIDECAR_SCHEMA_VERSION`, `PRIORITY_SIDECAR_DEFAULTS`, `PRIORITY_SIDECAR_LIMITS`, `PRIORITY_SIDECAR_STATUS`, `PRIORITY_SIDECAR_REASON`, `PRIORITY_RESOLUTION_STATUS`, `PRIORITY_SIDECAR_RELATION`, `PRIORITY_OCCUPATION_STATUS`, `PRIORITY_OCCUPATION_REASON`, `PRIORITY_GAP_STATUS`, `PRIORITY_GAP_REASON`, `PRIORITY_MASK_REASON`, `PRIORITY_EVENT_TYPES`, `PRIORITY_EXPOSURE_STATUS`, `PRIORITY_EXPOSURE_REASON`
+- Imports: `../events.js`, `./semantic-map.js`
+
 ### `src/sim/autonomy/road-context.js`
 Authoritative tick-tagged road context built from validated snapshots.
 - Exports: `normalizeHeading()`, `baseYawToMapHeading()`, `mapHeadingToBaseYaw()`, `createRoadContext()`, `ROAD_CONTEXT_DEFAULTS`, `ROAD_CONTEXT_LIMITS`, `CONTEXT_REASON`, `CONTEXT_LANE_STATUS`, `CONTEXT_NEIGHBOR_STATUS`, `CONTEXT_LEADER_STATUS`, `CONTEXT_SIGNAL_STATE`, `CONTEXT_PRIORITY_RELATION`, `CONTEXT_COVERAGE`
@@ -150,6 +155,11 @@ Pure deterministic STOP-line policy and behavior-fact helper (PBI 305, AUTOPILOT
 Authored STOP lines, approach/opportunity selection and stop-proof producer (PBI 305, AUTOPILOT.md §7.3 and TRAFFIC.md §3.2).
 - Exports: `deriveStopOpportunityId()`, `createStopRules()`, `STOP_RULES_VERSION`, `STOP_RULES_DEFAULTS`, `STOP_RULES_LIMITS`, `STOP_LINE_KINDS`, `STOP_RULE_EVENT_TYPES`, `STOP_RULES_STATUS`, `STOP_RULES_REASON`
 - Imports: `../events.js`, `./semantic-map.js`, `./lane-graph.js`
+
+### `src/sim/autonomy/yield-policy.js`
+Pure deterministic yield accept/refuse policy, all-way queue rules and deadlock/stagnation detection for recovery (PBI 306, AUTOPILOT.md §7.5, TRAFFIC.md §3.3–§3.7).
+- Exports: `readYieldPolicyParameters()`, `evaluateYieldPolicy()`, `yieldBehaviorFacts()`, `evaluateAllWayQueue()`, `evaluateYieldStagnation()`, `YIELD_POLICY_VERSION`, `YIELD_POLICY_PARAMETER_KEYS`, `YIELD_POLICY_DEFAULTS`, `YIELD_POLICY_LIMITS`, `YIELD_POLICY_STATUS`, `YIELD_POLICY_REASON`, `YIELD_POLICY_DIAGNOSTIC`, `YIELD_ACTOR_STATUS`, `YIELD_PRIORITY_RELATION`, `YIELD_COVERAGE_KIND`, `YIELD_QUEUE_STATUS`, `YIELD_QUEUE_ACTION`, `YIELD_QUEUE_REASON`, `YIELD_RECOVERY_STATE`, `YIELD_RECOVERY_ACTION`, `YIELD_RECOVERY_REASON`, `YIELD_HOLD_KIND`
+- Imports: `../events.js`, `./behavior-fsm.js`, `./semantic-map.js`, `./policy-profile.js`
 
 ### `src/sim/autopilot.js`
 Demo autopilot: converts a race/car pair into player-style inputs.
