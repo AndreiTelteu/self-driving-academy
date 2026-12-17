@@ -1,18 +1,18 @@
 <!-- loop-pbi:progress:start -->
 | Module | Remaining phases | To Do | In Progress | Done / Total | Progress |
 |---|---|---:|---:|---:|---|
-| Autonomie și trafic | B | 3 | 0 | 6 / 9 | `██████░░░░` 67% |
+| Autonomie și trafic | B | 2 | 1 | 6 / 9 | `██████░░░░` 67% |
 | Economie și companie | C | 6 | 0 | 0 / 6 | `░░░░░░░░░░` 0% |
 | Extensii V2 | G | 3 | 0 | 0 / 3 | `░░░░░░░░░░` 0% |
 | Flotă și taxi | B | 9 | 0 | 4 / 13 | `███░░░░░░░` 31% |
 | Fundație | Completed | 0 | 0 | 2 / 2 | `██████████` 100% |
 | Haos și conținut | F | 4 | 0 | 0 / 4 | `░░░░░░░░░░` 0% |
 | Interfață | A, B, C, D, E | 6 | 0 | 2 / 8 | `██░░░░░░░░` 25% |
-| Misiuni și progres | D | 6 | 1 | 1 / 8 | `█░░░░░░░░░` 13% |
-| Moduri și learning | A | 0 | 1 | 9 / 10 | `█████████░` 90% |
+| Misiuni și progres | D | 5 | 2 | 1 / 8 | `█░░░░░░░░░` 13% |
+| Moduri și learning | Completed | 0 | 0 | 10 / 10 | `██████████` 100% |
 | Persistență | E | 4 | 0 | 3 / 7 | `████░░░░░░` 43% |
 | Release | F, G | 2 | 0 | 0 / 2 | `░░░░░░░░░░` 0% |
-| Total | - | 43 | 2 | 27 / 72 | `███░░░░░░░` 38% |
+| Total | - | 41 | 3 | 28 / 72 | `███░░░░░░░` 39% |
 <!-- loop-pbi:progress:end -->
 
 # Backlog Kanban SHUTO / EDENFALL

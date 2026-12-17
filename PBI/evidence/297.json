@@ -1,0 +1,11 @@
+{
+  "id": "297",
+  "criteriaSatisfied": true,
+  "result": "Pure deterministic learning worker/queue and live-loop module in src/sim/learning.js: bounded serial queue admission, coalesced microtask/explicit stepping, optional shared governor handoff, closed job/pipeline states, bounded synchronous worker, epoch-ledger serial recomposition, stale epoch/profile/base/session/world refusal with explanations and late-result handling, pause/resume and session-reset orphan cleanup, deterministic cost/tick timing counters, live loop over evidence/estimators/profile store/activation controller with single-key per segment, store dedup, pending conflict refusal and activation publication coordination, persistent explanations and bounded notifications whose RESULT label is exactly 'candidate validat, nu publicat' and PUBLISHED requires a real APPLIED payload. 22 deterministic tests and updated docs/CODE_MAP.",
+  "limitations": "Pure domain module not wired into main.js, live telemetry writer, fleet actors or UI; UI explanation panel and browser notification probe deferred to PBI 346. PBI 296 barrier has no base-adoption setter so the loop adopts its own active base and exposes onActivationApplied host hook. Timings are deterministic simulated tick spans plus operation counters (no wall-clock profiling). Live adapter composes one deterministically selected key per segment; multi-key live composition and full telemetry compaction remain future integration.",
+  "checks": [
+    ["node", "tools/test.mjs", "learning"],
+    ["node", "tools/test.mjs"],
+    ["node", "tools/verify.mjs"]
+  ]
+}
