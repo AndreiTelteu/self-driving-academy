@@ -105,7 +105,11 @@ reads the same overlay state.
 
 - **core** — `three` (THREE boundary), `packs` (fetch + `getPack`, `packIndex`),
   `runtime` (the only cross-domain mutable state), `geometry` (`Eden`: quantised
-  binary mesh decoder + shared `finish` shader material), `crash`.
+  binary mesh decoder + shared `finish` shader material), `segment-storage`
+  (PBI 339: manifest/event-chunk/seal segment storage with FNV-1a 64 digest
+  verification, incremental 6-tick compaction, bounded FIFO write queue and
+  protected profile aggregate-evidence rows; not yet wired into the live frame
+  loop), `crash`.
 - **render** — `surface` (road shader, planar mirror, sky dome, puddle normals),
   `optics` (HDR render target + GLSL post stack with optional WebGPU chain),
   `sun` (single texel-snapped shadow frustum).
@@ -198,7 +202,10 @@ reads the same overlay state.
   defaults, remap validation/resolution via `src/sim/modes.js`, repository
   `settings` store service with explicit `DEFAULTS`/`REPOSITORY`/invalid/
   unavailable sources and applied-not-saved fallback), `persistence` (PBI 337
-  local IndexedDB repository foundation).
+  local IndexedDB repository foundation), `segment-storage` (PBI 339: segment
+  manifest/event-chunk/seal writes, digest-verified reads, bounded FIFO write
+  queue, incremental compactor and profile aggregate-evidence rows isolated
+  from telemetry deletion/eviction).
 
 ## Coordinate and unit conventions
 
