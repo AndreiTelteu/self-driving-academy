@@ -141,7 +141,14 @@ reads the same overlay state.
   free-traffic windows, sufficiency thresholds, effective episode count with
   frame/correlation folding, confidence states/quality/uncertainty and
   explicit moderate/severe contradictions; no job/profile/version creation
-  and not yet wired to the live frame loop), `fleet-registry` (pure 24/40
+  and not yet wired to the live frame loop), `estimators` (PBI 295: pure
+  deterministic V1 estimator families and registry for all 24 M keys —
+  speed/pacing, longitudinal, following/headway OLS, signals, STOP/yield and
+  lane change — consuming optional PBI 294 evidence/confidence read models,
+  closed candidate/refusal statuses and reasons, robust documented formulas,
+  unpublished frozen candidates, catalog candidate-validation helpers and
+  atomic `estimateAll`; no blend, profile/publication, queue or live frame-loop
+  wiring), `fleet-registry` (pure 24/40
   taxi/civilian registry: validated configuration, stable IDs, seeded
   `sedan`/`compact` classes, frozen per-vehicle state and profile reference,
   counts/report/dispose; not wired into live traffic yet), `fleet-health` (pure

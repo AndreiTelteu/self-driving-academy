@@ -95,6 +95,11 @@ Demo autopilot: converts a race/car pair into player-style inputs.
 Player car physics: a fixed-step dynamic bicycle model with a dual-clutch gearbox, saturating tyre forces, three-disc hull collision against streets and traffic, and a damped sprung mass for heave/pitch/roll.
 - Exports: `createDriver()`, `BASE_VEHICLE_PHYSICS`
 
+### `src/sim/estimators.js`
+V1 per-key style estimators for the 24 initial learning target (M) keys: speed/pacing, acceleration/braking, following, signals, STOP/yield and lane change families (PBI 295).
+- Exports: `listEstimators()`, `getEstimator()`, `validateEstimatorCandidate()`, `validateEstimatorCandidates()`, `toConfidenceCandidate()`, `estimateKey()`, `estimateSpeedPacing()`, `estimateLongitudinal()`, `estimateFollowing()`, `estimateSignals()`, `estimateStopYield()`, `estimateLaneChange()`, `estimateAll()`, `ESTIMATORS_VERSION`, `ESTIMATORS_SCHEMA_VERSION`, `ESTIMATORS_UNITS`, `ESTIMATORS_TICK_HZ`, `ESTIMATORS_FIXED_DT`, `ESTIMATOR_FAMILIES`, `ESTIMATOR_STATUS`, `ESTIMATOR_BOUNDS`, `STOP_CAUSES`, `ESTIMATOR_LIMITS`, `SEDAN_REFERENCE_CLASS`, `ESTIMATOR_REASONS`, `ESTIMATORS`, `estimateStopAndYield`
+- Imports: `./events.js`, `./opportunities.js`, `./parameters.js`, `./evidence.js`, `./telemetry.js`
+
 ### `src/sim/events.js`
 Validated event bus and deterministic fixed-120-Hz scheduler.
 - Exports: `parseEventJSON()`, `defineEventType()`, `validateEvent()`, `createEventBus()`, `entityPhase()`, `ticksForFrequency()`, `frequencyForTicks()`, `phaseOffsetTicks()`, `isTickDue()`, `createScheduler()`, `EVENT_VERSION`, `TICK_HZ`, `FIXED_DT`, `DECISION_CADENCE_TICKS`, `ANALYSIS_CADENCE_TICKS`, `CONTEXT_CACHE_TICKS`, `ENTITY_PHASE_COUNT`, `EVENT_LIMITS`, `EVENT_REASON`

@@ -5,8 +5,9 @@ the three driving modes, eligible evidence, per-key estimators, confidence and
 blending, candidate validation, the serial worker/queue, the live learning
 loop, explanations/notifications, edge cases and integration points. The pure
 parameter registry, evidence ledger, sufficiency thresholds and confidence
-layer exist in `src/sim/parameters.js` and `src/sim/evidence.js`; estimators,
-blend, candidate validation, worker/queue, profile store and live loop remain
+layer exist in `src/sim/parameters.js` and `src/sim/evidence.js`, and PBI 295
+adds the pure V1 per-key estimators and catalog candidate-validation helpers in
+`src/sim/estimators.js`; blend, profile store, worker/queue and live loop remain
 planned.
 
 Related documents: [Architecture](ARCHITECTURE.md) for the composition root and
@@ -26,9 +27,15 @@ windows, observability classification and read model in
 `src/sim/opportunities.js`, PBI 293 adds the V1 parameter catalog/registry in
 `src/sim/parameters.js`, and PBI 294 adds the pure bounded evidence ledger,
 sufficiency thresholds, effective episode count and confidence/contradiction
-layer in `src/sim/evidence.js`. Live telemetry wiring, per-key estimators,
-blend, candidate validation, worker queue, profile publication, explanations
-and notifications remain absent. The only other
+layer in `src/sim/evidence.js`. PBI 295 adds the pure deterministic V1 estimators for all
+24 M keys in `src/sim/estimators.js` (`tests/estimators.test.mjs`): six
+estimator families, robust documented formulas, closed
+`CANDIDATE`/`UNIDENTIFIED`/`INSUFFICIENT_EVIDENCE`/`UNOBSERVED`/`REFUSED`
+statuses, PBI 294 evidence/confidence integration, unpublished candidates and
+catalog candidate-validation helpers (`validateEstimatorCandidate`,
+`validateEstimatorCandidates`, atomic `estimateAll`). Live telemetry wiring,
+blend, profile publication, worker queue, explanations and notifications remain
+absent. The only other
 mode-like activity in the base is the sprint race state
 (`free → countdown → racing → finish → free`) and the `?test` demo autopilot;
 neither is a learning mode.
@@ -48,11 +55,12 @@ All proposed paths are new; existing files are marked.
 
 | Module | Responsibility |
 | --- | --- |
-| `proposed: src/sim/learning.js` | Per-key estimators, blend, candidate validation, serial estimator queue/worker, learning pipeline and live loop adapter (the evidence ledger and confidence layer live in `src/sim/evidence.js`, PBI 294) |
+| `src/sim/estimators.js` (implemented foundation, PBI 295) | V1 per-key estimators for all 24 M keys, robust documented formulas, PBI 294 evidence/confidence use, closed refusal statuses/reasons, unpublished frozen candidates and catalog candidate-validation helpers (no blend, profile, queue or live wiring) |
+| `proposed: src/sim/learning.js` | Blend, atomic profile-delta candidate validation, serial estimator queue/worker, learning pipeline and live loop adapter (the evidence ledger/confidence layer lives in `src/sim/evidence.js`, PBI 294; per-key estimators live in `src/sim/estimators.js`, PBI 295) |
 | `src/sim/telemetry.js` (implemented foundation, PBI 291) | Pure 20 Hz tick sample recorder, artifact filter, class normalization and bounded snapshot/restore; live mode/segment lifecycle hooks and closed-segment world composition remain planned |
 | `src/sim/segments.js` (implemented, PBI 291) | Frozen segment headers, `OPEN`/`CLOSED`/`INCOMPLETE` lifecycle, close reasons and segment-ID deduplication |
 | `src/sim/opportunities.js` (implemented foundation, PBI 292) | Pure bounded five-kind opportunity registry with stable IDs, one outcome per episode, truncation exclusion and cumulative denominators; monotone eligibility/reaction windows with closed refusal reasons, conservative observability checks and frozen read model; live producer/learning wiring remains planned |
-| `src/sim/evidence.js` (implemented foundation, PBI 294) | Bounded deterministic per-key evidence ledger from opportunities/windows/prefixes/episodes, sufficiency thresholds for estimators, effective observation count with frame/correlation folding, confidence states, quality, uncertainty and explicit contradictions; never publishes or creates jobs/profiles/versions; live wiring/estimators remain planned |
+| `src/sim/evidence.js` (implemented foundation, PBI 294) | Bounded deterministic per-key evidence ledger from opportunities/windows/prefixes/episodes, sufficiency thresholds for estimators, effective observation count with frame/correlation folding, confidence states, quality, uncertainty and explicit contradictions; never publishes or creates jobs/profiles/versions; live wiring and full estimator/pipeline integration remain planned |
 | `proposed: src/sim/profiles.js` | Immutable profile store, fleet activation, continuity and learning-epoch barrier |
 | `proposed: src/ui/learning.js` | Persistent explanation panel and transient learning notifications |
 | `src/main.js` (existing) | Only composition root: constructs modules, wires fixed tick, mode input and UI; exposes debug handles through the documented `sim` API |
@@ -224,14 +232,93 @@ until an explicit extension stage opens them.
 
 ## Per-key estimators
 
-`Status: Planned`
+`Status: Partial` — PBI 295 implements the pure V1 estimator module in
+`src/sim/estimators.js` (`tests/estimators.test.mjs`): all six families and all
+24 M keys, robust formulas below, closed statuses (`CANDIDATE`, `UNIDENTIFIED`,
+`INSUFFICIENT_EVIDENCE`, `UNOBSERVED`, `REFUSED`) and closed reasons, optional
+PBI 294 evidence read-model gating and confidence assessment, catalog candidate
+validation and atomic refusal helpers. Blend, profile publication and live
+pipeline wiring remain planned.
 
 All estimators are pure, deterministic, candidate-only functions: they never
 mutate the evidence ledger, write a profile, publish or set `implemented` /
 `estimable`. They return frozen candidates with key, status, value or interval,
-uncertainty, contexts and reasons. Missing samples stay `UNOBSERVED`/`null`,
-never zero. Values are clamped only to the catalog inclusive range after
-computation; risky-but-valid values are not coerced toward a safe default.
+unit, evidence summary, reason/reasons, confidence state/level, quality,
+uncertainty, contradiction, contexts and diagnostics. Missing samples stay
+`UNOBSERVED`/`null`, never zero. Values (and interval endpoints) are clamped
+only to the catalog inclusive range after computation (`clampedToBounds` and
+`rawValue` reported); risky-but-valid values are not coerced toward a safe
+default.
+
+Implemented API and input contract:
+
+- `estimateKey(key, input)` estimates one V1 M key; `estimateAll(inputsByKey)`
+  estimates all 24 in catalog order and validates them atomically. Family
+  wrappers are `estimateSpeedPacing`, `estimateLongitudinal`,
+  `estimateFollowing`, `estimateSignals`, `estimateStopYield` (alias
+  `estimateStopAndYield`) and `estimateLaneChange`. `listEstimators()` /
+  `getEstimator(key)` expose a frozen registry descriptor per key; unknown and
+  R keys return `REFUSED` with `KEY_UNKNOWN` / `KEY_EXTENSION_STAGE`.
+- Input is `{ key?, evidence?, facts?, denominators?, referenceClass? }`.
+  Facts are caller-qualified per-key observation rows (bounded to 4096) with
+  120 Hz exposure ticks (`observedTicks`); malformed fields/types are refused
+  with closed codes rather than guessed. `evidence` is a PBI 294 key evidence
+  read model (`ledger.getKeyEvidence(key)`); when supplied it is authoritative
+  for sufficiency (non-`READY` states refuse with the evidence reason) and for
+  confidence via `evaluateEvidenceConfidence`. Facts-only estimation enforces
+  the same thresholds (`minEpisodes`, 30-tick or 1200-tick speed exposure floor,
+  varied speed bands, at least two observations — a single observation is
+  `SINGLE_OBSERVATION`, never a stable candidate). `denominators` optionally
+  accepts PBI 292 cumulative denominators (`byKind` registry shape or direct
+  kind map) for cross-identity coverage checks. Rejected/incomplete windows,
+  artifacts, non-LEARNING segments, excluded labels and capability-limited/
+  non-intentional samples are counted in `evidence.excludedByReason` and never
+  contribute.
+- Deterministic aggregation choices for keys where the bullets below do not
+  name an aggregate: median for speed/curve/approach, queue gap, brake reaction
+  delay, stop dwell/offset, following speed gain and cooldown; arithmetic mean
+  for green departure delay and the RED offset/horizon signal keys (the
+  documented calibration limitation); trimmed nearest-rank p50 for acceleration,
+  deceleration and jerk; OLS for headway/minimum gap. Reference projection for
+  `desired_acceleration`/`comfort_deceleration` uses the provisional frozen
+  `SEDAN_REFERENCE_CLASS` (`classMaxAcceleration = 4`, `classMaxBraking = 8`,
+  `classMaxLateralAcceleration = 10 m/s²`; starting fixtures until the planned
+  vehicle-class catalog exists) or an explicit validated `referenceClass`
+  input; these are never profile values.
+- Candidate validation helpers: `validateEstimatorCandidate(candidate)` checks
+  the catalog key/stage, closed status, canonical unit, finite and in-range
+  value/interval endpoints, candidate value-or-interval presence, bounded
+  finite `accepted`/`refused` observations, evidence object and closed reasons.
+  `validateEstimatorCandidates(list)` is atomic (any failure returns
+  `accepted: []` and all errors, duplicate keys `DUPLICATE_KEY`).
+  `toConfidenceCandidate(candidate)` projects a candidate to the exact field set
+  accepted by PBI 294's `evaluateEvidenceConfidence`/`ledger.evaluateConfidence`.
+  Candidates always carry `published: false` and `mutatesProfile: false`.
+  `candidate.value`/`interval` are the estimator's unpublished output;
+  `confidence`, `confidenceLevel`, `quality`, `uncertainty` and `contradiction`
+  come from the PBI 294 assessment when an evidence read model is supplied
+  (severe contradiction yields `confidence: 'WEAK'`, `quality: 0` and the
+  preserved contradiction interval; blend must gate on that confidence/quality,
+  never on raw value alone).
+
+Tracked implementations and diagnostics: `speed_delta_*` rejects leader-bound/
+blocked facts (`LEADER_BOUND_EXCLUDED`) and road-kind mismatches; curve
+reconstruction accepts only intentional, non-capability-limited normalized
+`lateralFraction` times the observation's class lateral ceiling with a known
+positive radius; intersection approach requires explicit `stopRequired: false`;
+longitudinal windows require complete free-traffic intentional features and
+exclude mechanical saturation for jerk; headway OLS deduplicates by
+opportunity/occurrence/leader id and reports `leaderChangeSplits`,
+`residualRmsM`, slope and intercept together, refusing negative coefficients;
+red probability reports `truncatedRedFacts`/`incompleteRedFacts` separately and
+refuses zero certain denominator; STOP probability reports
+`nonComplianceCauses`, `rollingStopCount` and `complianceDenominator` separately
+and refuses missing coverage (`MISSING_STOP_COVERAGE`); YIELD and optional
+LANE_CHANGE bounds report `OBSERVED_LOWER_BOUND` or `BOUNDED_INTERVAL` with
+inverted intervals `UNIDENTIFIED`/`INVERTED_ESTIMATOR_INTERVAL`; lane-change
+`routeRequired: true` facts increment `routeRequiredExcluded` before
+measurement; lane cooldown uses only explicit `cooldownTicks / 120` (missing
+tick gaps are refused with `MISSING_TICK_GAP`, never inferred from frames).
 
 ### Speed and pacing (4 keys)
 
@@ -357,8 +444,10 @@ with frame/correlation folding, exposure floors, `UNOBSERVED`/`WEAK`/`ZERO`/
 episode-detail coverage checks (`MISSING_EPISODE_EXPOSURE`,
 `EPISODE_DETAIL_MISMATCH`), and moderate/severe contradiction handling
 (`DISPERSED_EPISODE_VALUES`, `CONTRADICTORY_EPISODE_VALUES`,
-`ACCEPTED_AND_REFUSED_OVERLAP`, `INVERTED_ESTIMATOR_INTERVAL`). Blend,
-estimators and pipeline integration remain planned.
+`ACCEPTED_AND_REFUSED_OVERLAP`, `INVERTED_ESTIMATOR_INTERVAL`). PBI 295's
+estimators consume this layer through an optional evidence read model and
+`toConfidenceCandidate` projection; blend and full pipeline integration remain
+planned.
 
 The confidence layer turns a candidate plus evidence read model into explicit
 quality, threshold, contradiction and uncertainty indicators. It never
@@ -502,6 +591,14 @@ Checks per value:
 5. Inclusive catalog range `[min, max]`, else `VALUE_OUT_OF_RANGE`; exact
    bounds accepted;
 6. Unique keys (`DUPLICATE_KEY`) and non-empty value list (`DELTA_EMPTY`).
+
+PBI 295 implements the estimator-candidate side of this numeric gate in
+`src/sim/estimators.js` (`validateEstimatorCandidate`,
+`validateEstimatorCandidates`, atomic `estimateAll`): catalog key/stage, closed
+status, canonical unit, finite/in-range value and interval endpoints,
+value-or-interval presence and bounded finite accepted/refused arrays are
+checked atomically (no partial acceptance). The profile-delta compatibility
+gate and blend applied to a base version remain planned for PBI 296.
 
 Compatibility checks (before applying anything): non-empty
 `profileVersionId`; profile schema/catalog version and SI units; self-parent
@@ -806,10 +903,11 @@ upgrade a failure into success or fabricate a version id.
 
 `Status: Partial`
 
-Suggested implementation order (`src/sim/parameters.js` and `src/sim/evidence.js`
-now exist with the V1 24-key catalog, 80-key schema, sufficiency thresholds,
-evidence ledger and confidence layer; the remaining listed files do not exist
-in base yet):
+Suggested implementation order (`src/sim/parameters.js`,
+`src/sim/evidence.js` and `src/sim/estimators.js` now exist with the V1 24-key
+catalog, 80-key schema, sufficiency thresholds, evidence ledger, confidence
+layer and pure V1 per-key estimators/candidate validation; blend, profile store,
+worker queue and live pipeline files remain proposed):
 
 1. **Catalog + base adapters** (`src/sim/parameters.js`, existing): exposes the
    80-key schema from [Parameters](PARAMETERS.md) with 24 V1 M definitions, 56
@@ -821,9 +919,11 @@ in base yet):
    open/close from accepted mode transitions in `src/main.js`.
 3. **Evidence + estimators** (`src/sim/evidence.js` implemented foundation for
    the evidence ledger, sufficiency thresholds, effective count/confidence and
-   contradictions, PBI 294; `proposed: src/sim/learning.js` for six estimator
-   families — speed/pacing, longitudinal, following, signals, stop/yield, lane —
-   blend and atomic candidate validation).
+   contradictions, PBI 294; `src/sim/estimators.js` implemented foundation PBI
+   295 for the six estimator families — speed/pacing, longitudinal, following,
+   signals, stop/yield, lane — unpublished candidates and catalog candidate
+   validation; `proposed: src/sim/learning.js` for blend, profile-delta
+   compatibility validation and pipeline wiring).
 4. **Worker queue + pipeline** (`proposed: src/sim/learning.js` + a worker entry
    module): bounded serial queue/governor, same-generation recomposition,
    closed pipeline statuses, live closed-segment adapter and cost/determinism
