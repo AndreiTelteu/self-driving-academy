@@ -1,0 +1,11 @@
+{
+  "id": "311",
+  "criteriaSatisfied": true,
+  "result": "Pure live traffic rules adapter in src/sim/autonomy/live-rules.js (createLiveRules/createLiveRulesAdapter): single signal controller + single STOP opportunity producer + strict priority sidecar validation, real-context yield/queue evaluation, real-planner lane-change route update preserving destination without teleport, fixed-120-Hz blocked recovery, player red/STOP violation observation from real pose/heading/speed facts once per opportunity independent of HUD/camera without physics mutation, 45 s/8 s releases protected from signal holds with blocked.stalledRecoveries reporting, bounded 600-sample deterministic work-unit cost window (budgets 3600 at 40 actors / 4880 at 56), fleet-actors rules-port compatibility with taxi/civilian symmetry and takeover route/incarnation preservation. 17 deterministic tests incl. 5/10-minute 40/56-actor runs without deadlocks; updated docs/CODE_MAP.",
+  "limitations": "src/main.js not modified; pure adapter verified through fleet-actors rules port, live frame-loop composition remains PBI 312/321. Cost reported as deterministic work units in bounded window (legacy ms/tick targets are reference benchmarks only). REQUEST_REROUTE forwarded as BLOCKED/recovery command with planner context; physical reroute application remains host/civil adapter (PBI 312/320/321). Player observation requires host-supplied real pose/speed each tick (not wired in main.js yet). No browser smoke run because main.js/HTML/CSS/renderer untouched.",
+  "checks": [
+    ["node", "tools/test.mjs", "traffic-rules"],
+    ["node", "tools/test.mjs"],
+    ["node", "tools/verify.mjs"]
+  ]
+}
