@@ -1,0 +1,13 @@
+{
+  "id": "336",
+  "criteriaSatisfied": true,
+  "result": "Shared read-only panel foundation in src/ui/panels.js: native button/dialog primitives, aria-modal with labelledby/describedby, focus entry and Tab/Shift+Tab trap, Escape via host pause port with focus and pause-state restoration, open-only refresh capped at 10 Hz (12 ticks at 120 Hz), zero reads/renders when closed, projection signatures and intent ports with real error/reason codes. src/main.js composes one panel host with pauseFocusPort and preserves pause/photo/atlas behavior; styles and docs updated. 11 fake-DOM tests and headless Chrome accessibility/focus probe pass with zero global window/document listeners.",
+  "limitations": "No player-facing product panel is mounted yet by design; later PBIs (344-350, 357) create panels on the single sim.panels host with their own read models/intent ports and hotkeys in main.js.",
+  "checks": [
+    ["node", "tools/test.mjs", "panel-foundation"],
+    ["node", "tools/test.mjs"],
+    ["node", "tools/verify.mjs"],
+    ["node", "tools/probe-panel-foundation.mjs"],
+    ["node", "tools/smoke.mjs"]
+  ]
+}
