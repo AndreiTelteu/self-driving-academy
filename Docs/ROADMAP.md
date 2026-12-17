@@ -59,7 +59,7 @@ and boots from `src/main.js`.
 | --- | --- | --- |
 | Driving physics and cameras | Implemented | Two player cars, race rivals, chase/low chase/bonnet/cockpit/wide/driver camera options |
 | Sprint race mode | Implemented | Four routes, best laps; kept as an arcade mode, not used as the target mission/taxi loop |
-| Target behaviour policy | Partial → Planned | Base has road-following pure pursuit; target lane graph, signals, STOP, priority, yield, lane change, pickup/dropoff and profile-driven policy are planned |
+| Target behaviour policy | Partial | Pure autonomy foundations exist (`src/sim/autonomy/`: semantic map, lane graph, route planner, road context, behavior FSM and blocked recovery); signal/stop/yield/lane-change policy controllers, live actors and pickup/dropoff remain planned |
 | Fleet registry and shared style | Partial | Pure fleet registry in `src/sim/fleet-registry.js` (PBI 308): validated 24+40 defaults, 20–30/20–40 bounds, cap 70, stable semantic IDs, seeded `sedan`/`compact` classes, frozen per-vehicle state and applied profile reference. Live actors, authority propagation and shared style activation remain planned |
 | Telemetry, opportunities, segments | Partial | Validated event bus and fixed-tick scheduler exist (`src/sim/events.js`); no telemetry recorder, opportunity identities, control segments or learning eligibility yet |
 | Learning pipeline and profiles | Planned | No parameter registry, estimator, profile versions, `learningEpoch`, activation barrier or history |

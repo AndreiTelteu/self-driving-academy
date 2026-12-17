@@ -49,6 +49,16 @@ Road surface + atmosphere: planar mirror, procedural asphalt, rain and sky dome.
 
 ## Simulation
 
+### `src/sim/autonomy/behavior-fsm.js`
+Deterministic behavior FSM over canonical road context and versioned policy facts.
+- Exports: `createBehaviorFsm()`, `BEHAVIOR_FSM_VERSION`, `BEHAVIOR_FSM_DEFAULTS`, `BEHAVIOR_FSM_LIMITS`, `BEHAVIOR_STATE`, `BEHAVIOR_STATES`, `BEHAVIOR_REASON`, `BEHAVIOR_REASONS`, `BEHAVIOR_ALLOWED_REASONS`, `BEHAVIOR_TRANSITIONS`, `BEHAVIOR_FACTS_STATUS`, `BEHAVIOR_AUTHORITY`
+- Imports: `./semantic-map.js`
+
+### `src/sim/autonomy/blocked-recovery.js`
+Pure blocked-recovery and authority-reentry decision policy.
+- Exports: `createBlockedRecoveryLatch()`, `blockedSetSignature()`, `blockedRerouteCostVersion()`, `evaluateBlockedRecovery()`, `evaluateAuthorityReentry()`, `BLOCKED_RECOVERY_VERSION`, `BLOCKED_RECOVERY_DEFAULTS`, `BLOCKED_RECOVERY_LIMITS`, `BLOCKED_RECOVERY_CAUSE`, `BLOCKED_RECOVERY_ACTION`, `BLOCKED_RECOVERY_REASON`, `BLOCKED_RECOVERY_ESCALATION`, `BLOCKED_RECOVERY_LATCH_KEYS`, `AUTHORITY_REENTRY_ACTION`, `AUTHORITY_REENTRY_REASON`
+- Imports: `./semantic-map.js`, `./route-planner.js`
+
 ### `src/sim/autonomy/lane-graph.js`
 Directed lane graph over validated semantic map data.
 - Exports: `createLaneGraph()`, `LANE_INDEX_LIMITS`, `LANE_QUERY_DEFAULTS`
