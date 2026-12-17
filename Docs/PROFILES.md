@@ -25,7 +25,11 @@ adds the pure manual-tuning foundation in `src/sim/manual-tuning.js`
 creation through the shared store with no evidence/observations, explicit
 cancel/zero-difference/stale-base refusals, and epoch invalidation through the
 existing two-call barrier; it grants no XP, completes no mission and writes no
-learning evidence. **Implemented persistence foundation (PBI 338):**
+learning evidence. PBI 297 adds the pure serial worker/queue/live learning loop
+in `src/sim/learning.js` (`tests/learning.test.mjs`) that consumes the store and
+activation controller for learned versions while refusing stale epoch/profile/
+base results and emitting PUBLISHED notifications only from real APPLIED
+activation payloads. **Implemented persistence foundation (PBI 338):**
 `src/core/profile-store.js` persists immutable profile versions and their
 activations with checksums, monotonic sequence/learning epoch, atomic
 version+activation transactions and fail-closed restore over the repository
@@ -46,16 +50,16 @@ introduce global variables such as `window.GARAGE`, `window.FLEET`,
 
 ## Proposed module map
 
-All paths below are proposals except `src/sim/profiles.js` (PBI 296) and
-`src/sim/manual-tuning.js` (PBI 298), which exist as pure implemented
-foundations and are not yet wired live.
+All paths below are proposals except `src/sim/profiles.js` (PBI 296),
+`src/sim/manual-tuning.js` (PBI 298) and `src/sim/learning.js` (PBI 297), which
+exist as pure implemented foundations and are not yet wired live.
 
 | Proposed module | Contract |
 | --- | --- |
 | `src/sim/profiles.js` (implemented foundation, PBI 296) | Immutable profile versions, checksum, history, delta application, blend/candidate gate, common-tick activation controller, continuity guard/memo and restore/import/new-profile barrier (pure over injected ports; live wiring remains planned) |
 | `src/sim/manual-tuning.js` (implemented foundation, PBI 298) | Immutable slider drafts bound to `baseVersionId`, atomic `MANUAL_TUNING` delta validation/version creation without observations/evidence, cancel/zero-difference/stale-base refusals and two-call epoch invalidation through the shared barrier (no XP/missions/evidence; UI wiring remains planned) |
 | `src/core/profile-store.js` (implemented foundation, PBI 338) | Durable profile version and activation rows over the repository `profiles`/`profileActivations` stores: atomic version+activation transaction, checksum/chain verification on read, gap reporting, monotonic sequence/learning epoch, non-destructive import, explicit replace and fail-closed restore (not yet wired live) |
-| `proposed: src/sim/learning.js` | Evidence, validation, estimator queue, delta composition and profile pipeline |
+| `src/sim/learning.js` (implemented foundation, PBI 297) | Bounded serial job queue/worker, epoch-ledger recomposition, materialized closed-segment live adapter, activation publication coordination, persistent explanations and bounded notification feed (`candidate validat, nu publicat` RESULT, real-activation-only PUBLISHED); live main/telemetry/fleet/UI wiring remains planned |
 | `proposed: src/sim/telemetry.js` | Mode/segment lifecycle and telemetry facts referenced by profile provenance |
 | `proposed: src/world/fleet.js` (existing file, planned extension) | Fleet registry profile reference and atomic activation at a common tick |
 | `proposed: src/ui/profiles.js` | Profile panel, version history and active-target read view |
@@ -181,8 +185,11 @@ Limits and behavior:
 
 `Status: Partial` — pure blend/composition (`computeLearningWeight`,
 `blendProfileUpdate`, `composeLearningDelta`), atomic profile-delta validation
-and immutable version creation exist in `src/sim/profiles.js` (PBI 296); the
-live segment adapter, serial worker/queue and publication wiring remain planned.
+and immutable version creation exist in `src/sim/profiles.js` (PBI 296); PBI
+297 adds the pure materialized closed-segment live adapter, bounded serial
+worker/queue, epoch-ledger recomposition and activation publication coordination
+in `src/sim/learning.js`; wiring the live segment adapter, main loop, fleet,
+UI and persistence remains planned.
 
 Only a closed, eligible **LEARNING** segment enters the pipeline. MANUAL and
 AUTO segments are skipped before queue admission; MANUAL still records

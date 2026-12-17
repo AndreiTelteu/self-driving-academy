@@ -22,14 +22,17 @@ for evidence capture, and [Learning](LEARNING.md) for estimation and validation.
 The current base has the **V1 driving-style parameter registry** in
 `src/sim/parameters.js`, the PBI 294 evidence/confidence ledger in
 `src/sim/evidence.js`, the PBI 295 pure V1 per-key estimators plus catalog
-candidate-validation helpers in `src/sim/estimators.js`, and the PBI 296 pure profiles/learning-composition foundation in
+candidate-validation helpers in `src/sim/estimators.js`, the PBI 296 pure profiles/learning-composition foundation in
 `src/sim/profiles.js` (immutable profile store, blend, atomic profile-delta
-validation, activation controller, continuity and learning-epoch barrier), and
+validation, activation controller, continuity and learning-epoch barrier), PBI
+297 pure serial queue/worker and materialized closed-segment live adapter in
+`src/sim/learning.js` (activation publication coordination, explanations and
+bounded notifications; live wiring remains planned), and
 the PBI 303 pure policy consumers for the 4 cruise, 4 longitudinal and 4
 following keys in `src/sim/autonomy/cruise-targets.js`,
 `src/sim/autonomy/longitudinal.js`, `src/sim/autonomy/following.js` and shared
-`src/sim/autonomy/policy-profile.js` (see below), but **no live learning
-pipeline, no UI/persistence integration and no live policy consumer wiring** of
+`src/sim/autonomy/policy-profile.js` (see below), but **no live wiring in
+`src/main.js`, no UI/persistence integration and no live policy consumer wiring** of
 the catalog. The vehicle values used by
 the fixed-step dynamic bicycle model remain hard-coded constants in
 `src/sim/driver.js` for the two playable cars:
@@ -354,9 +357,12 @@ candidate-validation helpers) and `src/sim/profiles.js` exists (PBI 296 pure
 immutable profile store/history, blend, atomic profile-delta validation,
 common-tick activation/continuity and learning-epoch barrier); PBI 303 adds
 pure policy consumers in `src/sim/autonomy/policy-profile.js`,
-`cruise-targets.js`, `following.js` and `longitudinal.js`; worker/live
-pipeline, UI, persistence and live policy wiring remain proposed and do not
-exist in the base yet:
+`cruise-targets.js`, `following.js` and `longitudinal.js`; PBI 297 adds the pure
+bounded serial worker/queue, epoch-ledger recomposition, materialized
+closed-segment live adapter, activation publication coordination, persistent
+explanations and bounded notifications in `src/sim/learning.js`; live
+main/telemetry/fleet/UI/persistence integration and live policy wiring remain
+proposed and do not exist in the base yet:
 
 | Module | Responsibility |
 | --- | --- |
@@ -366,7 +372,7 @@ exist in the base yet:
 | `src/sim/profiles.js` (existing foundation, PBI 296) | Immutable checksum-verified profile versions and bounded history, blend/composition, atomic profile-delta validation against the catalog, common-tick activation controller, continuity guard/memo and learning-epoch barrier; live pipeline/publication wiring remains planned |
 | `src/sim/autonomy/policy-profile.js` (existing, PBI 303) | Shared fail-closed profile compilation/reading for policy consumers: bounded catalog keys/values, schema/catalog/unit/version/checksum validation, required-key enforcement and no hardcoded defaults |
 | `src/sim/autonomy/cruise-targets.js`, `following.js`, `longitudinal.js` (existing pure consumers, PBI 303) | Pure cruise target reference (4 cruise keys), following/queue target (4 following keys) and 120 Hz longitudinal controller (4 longitudinal + 4 cruise keys) with deterministic fail-closed diagnostics; live wiring remains planned |
-| `proposed: src/sim/learning.js` | Serial estimator/job worker pipeline and live loop adapter/publication over the existing estimator and profile primitives |
+| `src/sim/learning.js` (existing foundation, PBI 297) | Pure bounded serial job queue/worker, epoch-ledger recomposition, materialized closed-segment live loop adapter, activation publication coordination, persistent explanations and bounded notification feed; live `src/main.js`/UI/persistence wiring remains planned |
 | `src/sim/telemetry.js` (existing foundation, PBI 291) | Capture of the facts from which future estimators derive values (live wiring remains planned) |
 
 Integration rules:
