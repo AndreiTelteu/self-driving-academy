@@ -70,10 +70,19 @@ become on top of the current Three.js base in
   fast travel only when `race.mode === 'free'`. There is no fleet list, fleet
   marker layer, health HUD or fleet panel.
 
-`Status: Planned` — none of the following exists in the base:
+- `src/sim/fleet-registry.js` (`Status: Implemented in base`, PBI 308): pure
+  fleet registry contract. `createFleetRegistry` validates and freezes the
+  configuration for 24 taxis + 40 civilians by default (20–30 / 20–40, hard cap
+  70), stable semantic IDs, seeded deterministic `sedan`/`compact` classes,
+  frozen per-vehicle state (`tick`, `controlMode`, `appliedProfileVersion`),
+  profile-source binding, counts/report and idempotent `dispose()`. It is not
+  yet wired into live actors, traffic rendering, health, dispatch or UI.
 
-- stable taxi/civilian registry identities, vehicle classes, per-vehicle state
-  or profile references;
+`Status: Planned` — the following target pieces remain planned:
+
+- live traffic actors consuming the registry identities/classes and their
+  route/authority integration (the pure registry contract exists in
+  `src/sim/fleet-registry.js`);
 - actor-based traffic simulation with persistent identity, route/context and
   complete civil autonomy;
 - fleet health states/facts, scenario reset, taxi claims release through health;
@@ -118,7 +127,7 @@ follow it.
 | Proposed path | Responsibility |
 | --- | --- |
 | `proposed: src/sim/vehicle-classes.js` | authored mechanical class catalog (`sedan`, `compact`): mass, dimensions, grip, acceleration/braking/top-speed envelopes and compatibility matrix |
-| `proposed: src/sim/fleet-registry.js` | pure registry: configuration validation, stable IDs, seeded deterministic class assignment, per-vehicle state, profile reference, report |
+| `src/sim/fleet-registry.js` | pure registry (implemented, PBI 308): configuration validation, stable IDs, seeded deterministic class assignment, per-vehicle state, profile reference, report |
 | `proposed: src/sim/fleet-actors.js` | authoritative live actors: pose, lane/route, control authority, spawn/remove, selection read model, takeover/release pose reconciliation |
 | `proposed: src/sim/fleet-health.js` | closed health facts/state, idempotent fact journal, claim/ride release coordination, scenario reset |
 | `proposed: src/world/actor-traffic.js` | render adapter mapping live actors to the existing 15 instanced batches and view-cone culling; does not own simulation state |
@@ -126,10 +135,11 @@ follow it.
 | `proposed: src/world/taxi-markers.js` | world markers and passenger indicator (see [TAXI.md](TAXI.md)) |
 | `proposed: src/sim/lane-graph.js` | directed grid lane graph and route search needed by actor routes and taxi dispatch (see [TAXI.md](TAXI.md) §3.2) |
 
-`src/world/traffic.js` is `Status: Implemented in base` and remains the
-current traffic implementation until the actor migration phases in §6 replace
-its simulation ownership. `src/world/fleet.js` remains the immutable asset
-decoder throughout.
+`src/sim/fleet-registry.js` is implemented in base (PBI 308); the other rows in
+this table remain proposed. `src/world/traffic.js` is
+`Status: Implemented in base` and remains the current traffic implementation
+until the actor migration phases in §6 replace its simulation ownership.
+`src/world/fleet.js` remains the immutable asset decoder throughout.
 
 ### 2.3 Ownership table
 
@@ -147,11 +157,14 @@ decoder throughout.
 
 ## 3. Fleet registry
 
-`Status: Planned` — `proposed: src/sim/fleet-registry.js`
+`Status: Implemented in base` — `src/sim/fleet-registry.js` (PBI 308).
 
 The registry is the single source of identity, class and per-vehicle simulation
 state for taxis and civilians. It owns no physics, meshes, routes, listeners,
-timers or UI state. World composition creates actors from registry entries.
+timers or UI state. World composition creates actors from registry entries. The
+mechanical class catalog (`proposed: src/sim/vehicle-classes.js`) remains
+planned; the registry defines only the documented class ids and the explicit
+compatibility table, not class masses or calibration values.
 
 ### 3.1 Configuration and limits
 
@@ -264,7 +277,9 @@ fleet.
 
 ### 3.5 Common city profile binding
 
-`Status: Planned`
+`Status: Partial` — read/binding implemented in `src/sim/fleet-registry.js`
+(PBI 308); atomic activation and reset propagation remain planned composition
+work.
 
 - Configuration binds the fleet to `profileId` of the common city profile.
 - The version applied at vehicle creation is read from the injected
@@ -583,7 +598,8 @@ them in reverse order once.
 `Status: Planned` — additive phases; each phase keeps `npm run verify` clean and
 the first-frame boot rule intact.
 
-1. **Pure contracts.** Add `vehicle-classes`, `fleet-registry` and
+1. **Pure contracts.** `fleet-registry` is implemented in base as
+   `src/sim/fleet-registry.js` (PBI 308); add `vehicle-classes` and
    `fleet-health` as pure factories with deterministic CPU tests. No traffic
    change; existing `createLife` and race behavior remain untouched. Asset
    decoder stays as is.
