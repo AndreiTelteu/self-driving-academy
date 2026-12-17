@@ -172,7 +172,15 @@ reads the same overlay state.
   context and versioned policy facts, bounded current decisions and authority
   clearing), `blocked-recovery` (pure lack-of-progress detection, monotone
   reroute/recovery escalation with caller latch, road-proof recovery and
-  authority re-entry without teleporting), plus `service-zones` (PBI 313:
+  authority re-entry without teleporting), `policy-profile` (PBI 303: shared
+  catalog/version/checksum-validated profile compilation for policy
+  consumers), `cruise-targets` (PBI 303: pure cruise reference with urban/
+  residential deltas, curve/intersection minima, 30 m/s ceiling, infeasible-
+  curve diagnostic and behavior gating), `following` (PBI 303: pure headway/
+  minimum-gap and queue-standstill following target with current-snapshot
+  leader handling), `longitudinal` (PBI 303: pure 120 Hz longitudinal
+  controller with deadband, jerk, brake reaction delay, 12-tick target hold,
+  technical limits and neutral diagnostics), plus `service-zones` (PBI 313:
   deterministic grid-aligned taxi service zones with exclusions, lane anchors,
   pairwise/circulation routes, caller-owned `createPlanner()` and explicit
   closed no-access reports as frozen pure data; not yet wired into the frame

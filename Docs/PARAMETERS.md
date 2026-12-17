@@ -22,12 +22,15 @@ for evidence capture, and [Learning](LEARNING.md) for estimation and validation.
 The current base has the **V1 driving-style parameter registry** in
 `src/sim/parameters.js`, the PBI 294 evidence/confidence ledger in
 `src/sim/evidence.js`, the PBI 295 pure V1 per-key estimators plus catalog
-candidate-validation helpers in `src/sim/estimators.js`, and the PBI 296 pure
-profiles/learning-composition foundation in `src/sim/profiles.js` (immutable
-profile store, blend, atomic profile-delta validation, activation controller,
-continuity and learning-epoch barrier) (see below), but **no live learning
-pipeline, no UI/persistence integration and no policy consumer** of the
-catalog. The vehicle values used by
+candidate-validation helpers in `src/sim/estimators.js`, and the PBI 296 pure profiles/learning-composition foundation in
+`src/sim/profiles.js` (immutable profile store, blend, atomic profile-delta
+validation, activation controller, continuity and learning-epoch barrier), and
+the PBI 303 pure policy consumers for the 4 cruise, 4 longitudinal and 4
+following keys in `src/sim/autonomy/cruise-targets.js`,
+`src/sim/autonomy/longitudinal.js`, `src/sim/autonomy/following.js` and shared
+`src/sim/autonomy/policy-profile.js` (see below), but **no live learning
+pipeline, no UI/persistence integration and no live policy consumer wiring** of
+the catalog. The vehicle values used by
 the fixed-step dynamic bicycle model remain hard-coded constants in
 `src/sim/driver.js` for the two playable cars:
 
@@ -106,8 +109,10 @@ thresholds and confidence layer in `src/sim/evidence.js`, PBI 295 adds pure
 deterministic V1 per-key estimators (all 24 M keys) plus catalog
 candidate-validation helpers in `src/sim/estimators.js`, and PBI 296 adds pure
 blend/profile store/atomic delta validation/activation/barrier primitives in
-`src/sim/profiles.js`; the 56 R definitions, live learning pipeline, UI,
-persistence and policy consumer remain planned.
+`src/sim/profiles.js`; PBI 303 adds pure policy consumers for 12 M keys (4
+cruise, 4 longitudinal, 4 following) in `src/sim/autonomy/`; the 56 R
+definitions, live learning pipeline, UI, persistence and live policy wiring
+remain planned.
 
 The catalog defines **80 proposed driving-style parameters** in ten categories.
 They are policy and learning inputs for a future autonomy layer; they are not
@@ -347,9 +352,11 @@ evidence ledger, threshold exposure and confidence layer),
 `src/sim/estimators.js` exists (PBI 295 pure V1 per-key estimators and catalog
 candidate-validation helpers) and `src/sim/profiles.js` exists (PBI 296 pure
 immutable profile store/history, blend, atomic profile-delta validation,
-common-tick activation/continuity and learning-epoch barrier); worker/live
-pipeline, UI, persistence and policy consumer remain proposed and do not exist
-in the base yet:
+common-tick activation/continuity and learning-epoch barrier); PBI 303 adds
+pure policy consumers in `src/sim/autonomy/policy-profile.js`,
+`cruise-targets.js`, `following.js` and `longitudinal.js`; worker/live
+pipeline, UI, persistence and live policy wiring remain proposed and do not
+exist in the base yet:
 
 | Module | Responsibility |
 | --- | --- |
@@ -357,6 +364,8 @@ in the base yet:
 | `src/sim/evidence.js` (existing foundation, PBI 294) | Per-key evidence ledger and qualification, effective observation count, confidence/uncertainty/contradictions and read-only sufficiency thresholds for estimators; never publishes or creates profiles/jobs/versions |
 | `src/sim/estimators.js` (existing foundation, PBI 295) | Pure deterministic V1 estimator families for all 24 M keys, documented robust formulas, PBI 294 evidence/confidence consumption, closed refusal statuses/reasons, unpublished frozen candidates and atomic catalog candidate validation; blend/profile primitives live in `src/sim/profiles.js` (PBI 296) while live publication remains planned |
 | `src/sim/profiles.js` (existing foundation, PBI 296) | Immutable checksum-verified profile versions and bounded history, blend/composition, atomic profile-delta validation against the catalog, common-tick activation controller, continuity guard/memo and learning-epoch barrier; live pipeline/publication wiring remains planned |
+| `src/sim/autonomy/policy-profile.js` (existing, PBI 303) | Shared fail-closed profile compilation/reading for policy consumers: bounded catalog keys/values, schema/catalog/unit/version/checksum validation, required-key enforcement and no hardcoded defaults |
+| `src/sim/autonomy/cruise-targets.js`, `following.js`, `longitudinal.js` (existing pure consumers, PBI 303) | Pure cruise target reference (4 cruise keys), following/queue target (4 following keys) and 120 Hz longitudinal controller (4 longitudinal + 4 cruise keys) with deterministic fail-closed diagnostics; live wiring remains planned |
 | `proposed: src/sim/learning.js` | Serial estimator/job worker pipeline and live loop adapter/publication over the existing estimator and profile primitives |
 | `src/sim/telemetry.js` (existing foundation, PBI 291) | Capture of the facts from which future estimators derive values (live wiring remains planned) |
 

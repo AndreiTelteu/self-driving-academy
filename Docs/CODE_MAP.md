@@ -64,10 +64,30 @@ Pure blocked-recovery and authority-reentry decision policy.
 - Exports: `createBlockedRecoveryLatch()`, `blockedSetSignature()`, `blockedRerouteCostVersion()`, `evaluateBlockedRecovery()`, `evaluateAuthorityReentry()`, `BLOCKED_RECOVERY_VERSION`, `BLOCKED_RECOVERY_DEFAULTS`, `BLOCKED_RECOVERY_LIMITS`, `BLOCKED_RECOVERY_CAUSE`, `BLOCKED_RECOVERY_ACTION`, `BLOCKED_RECOVERY_REASON`, `BLOCKED_RECOVERY_ESCALATION`, `BLOCKED_RECOVERY_LATCH_KEYS`, `AUTHORITY_REENTRY_ACTION`, `AUTHORITY_REENTRY_REASON`
 - Imports: `./semantic-map.js`, `./route-planner.js`
 
+### `src/sim/autonomy/cruise-targets.js`
+Pure cruise-target reference computation (PBI 303, AUTOPILOT.md §4.1).
+- Exports: `readCruiseParameters()`, `evaluateCruiseTarget()`, `CRUISE_TARGETS_VERSION`, `CRUISE_TARGETS_DEFAULTS`, `CRUISE_TARGETS_LIMITS`, `CRUISE_PARAMETER_KEYS`, `CRUISE_CATEGORIES`, `CRUISE_TARGET_STATUS`, `CRUISE_TARGET_REASON`
+- Imports: `../events.js`, `./behavior-fsm.js`, `./policy-profile.js`
+
+### `src/sim/autonomy/following.js`
+Pure leader-following and queue target policy (PBI 303, AUTOPILOT.md §6.1).
+- Exports: `readFollowingParameters()`, `evaluateFollowing()`, `FOLLOWING_VERSION`, `FOLLOWING_DEFAULTS`, `FOLLOWING_LIMITS`, `FOLLOWING_PARAMETER_KEYS`, `FOLLOWING_STATUS`, `FOLLOWING_REASON`
+- Imports: `../events.js`, `./policy-profile.js`
+
 ### `src/sim/autonomy/lane-graph.js`
 Directed lane graph over validated semantic map data.
 - Exports: `createLaneGraph()`, `LANE_INDEX_LIMITS`, `LANE_QUERY_DEFAULTS`
 - Imports: `./semantic-map.js`
+
+### `src/sim/autonomy/longitudinal.js`
+Pure longitudinal controller at the fixed 120 Hz tick (PBI 303, AUTOPILOT.md §6.2).
+- Exports: `readLongitudinalParameters()`, `createLongitudinalController()`, `LONGITUDINAL_VERSION`, `LONGITUDINAL_DEFAULTS`, `LONGITUDINAL_LIMITS`, `LONGITUDINAL_CONTROL_PARAMETER_KEYS`, `LONGITUDINAL_PARAMETER_KEYS`, `LONGITUDINAL_VEHICLE_CLASSES`, `LONGITUDINAL_SERVICE_BRAKE_MPS2`, `LONGITUDINAL_REASON`, `LONGITUDINAL_DIAGNOSTIC`
+- Imports: `../events.js`, `./cruise-targets.js`, `./policy-profile.js`
+
+### `src/sim/autonomy/policy-profile.js`
+Pure policy-profile compilation for autonomy policy consumers (PBI 303).
+- Exports: `compilePolicyProfile()`, `readRequiredProfileParameters()`, `POLICY_PROFILE_VERSION`, `POLICY_PROFILE_LIMITS`, `POLICY_PROFILE_REASONS`
+- Imports: `../parameters.js`, `../profiles.js`
 
 ### `src/sim/autonomy/road-context.js`
 Authoritative tick-tagged road context built from validated snapshots.

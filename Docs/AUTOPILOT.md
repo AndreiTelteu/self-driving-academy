@@ -220,7 +220,17 @@ Rules:
 
 ### 4.1 Cruise target reference
 
-Status: Planned
+Status: Partial
+
+- Implemented in PBI 303 as pure CPU module `src/sim/autonomy/cruise-targets.js`
+  (`evaluateCruiseTarget`, `readCruiseParameters`): validated road-fact,
+  scope, actor, incarnation, lane and source-tick binding, straight urban/
+  residential, curve and intersection-approach formulas, 30 m/s coverage
+  ceiling, full-lock infeasible-curve diagnostic, validated behavior-state
+  zeroing, 6-tick context freshness and fail-closed diagnostics, covered by
+  `tests/following.test.mjs`. Shared profile compilation/checksum/version
+  validation lives in `src/sim/autonomy/policy-profile.js`. Live road-fact
+  producers and frame-loop consumption remain planned.
 
 The cruise target is the speed reference for `FOLLOW` and `CHANGE_LANE`. It is
 computed from explicit, versioned road facts; it is not a raw speed cap.
@@ -575,7 +585,15 @@ Zero actors/episodes/decisions retained by the module.
 
 ### 6.1 Following policy
 
-Status: Planned
+Status: Partial
+
+- Implemented in PBI 303 as pure CPU module `src/sim/autonomy/following.js`
+  (`evaluateFollowing`, `readFollowingParameters`): moving-leader headway
+  formula separated from minimum gap, stationary queue preference at
+  `u <= 0.1 m/s`, current-snapshot leader handling with no hysteresis or
+  retained state, cruise-target resume on explicit leader `NONE`, mandatory
+  context gaps and fail-closed diagnostics, covered by
+  `tests/following.test.mjs`. Live actor/frame-loop wiring remains planned.
 
 Consumed profile keys: `following_min_gap` (m), `following_time_headway` (s),
 `queue_standstill_gap` (m), `following_speed_gain` (1/s).
@@ -596,7 +614,18 @@ Consumed profile keys: `following_min_gap` (m), `following_time_headway` (s),
 
 ### 6.2 Longitudinal controller
 
-Status: Planned
+Status: Partial
+
+- Implemented in PBI 303 as pure CPU module `src/sim/autonomy/longitudinal.js`
+  (`createLongitudinalController`, `readLongitudinalParameters`): 120 Hz
+  control law with `0.1 m/s` deadband, jerk bounds for positive changes and
+  recovery from braking, ceiling-rounded `brake_reaction_delay` in ticks not
+  restarted by target refreshes, the adopted 12-tick (10 Hz) target hold
+  window `decisionTick .. decisionTick+11` inclusive, caller-supplied vehicle
+  technical limits (`forceCap`, `power / |v|`, sedan/compact 8/9 m/s² service
+  brake defaults), reverse inhibition and neutral fail-closed diagnostics,
+  covered by `tests/following.test.mjs`. Live vehicle plant and `src/main.js`
+  wiring remain planned.
 
 Consumed keys (all from the same published profile version):
 `desired_acceleration`, `comfort_deceleration`, `acceleration_jerk`,
