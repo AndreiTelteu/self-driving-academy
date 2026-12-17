@@ -1,12 +1,16 @@
 # PERSISTENCE.md — Saves, profiles, integrity and recovery
 
 Status: source of truth for the target persistence design. **Implemented
-baseline:** the only durable data in the current base is the sprint best lap
-stored in `localStorage` under `shuto.sprint.v1.<routeIndex>` in
-`src/sim/race.js`. There is no IndexedDB repository, autosave, checkpoint,
-`.sdasave` file, profile export/import, writer lock or migration system today.
-Everything else in this document is **Planned** and uses proposed modules
-marked `proposed: src/...`.
+foundation (PBI 337):** `src/core/persistence.js` provides the local IndexedDB
+repository `self-driving-academy` (local format
+`self-driving-academy-local`, schema v2 with explicit step 1/2 upgrades), the
+Web Locks single-writer role, JSON record validation and size limits, atomic
+multi-store transactions with deterministic crash injection, and migration
+export/recovery. The base sprint best-lap storage in `localStorage` under
+`shuto.sprint.v1.<routeIndex>` in `src/sim/race.js` remains. Profile/segment/
+checkpoint domain writes, bounded autosave, retention, `.sdasave`, profile
+export/import and their UI are **Planned** and use proposed modules marked
+`proposed: src/...`.
 
 Numeric sizes, quotas and budgets are calibration/target proposals unless
 explicitly stated as existing base facts. Related documents:
@@ -60,11 +64,11 @@ explicitly stated as existing base facts. Related documents:
 base sprint mode. The target game does not store missions, XP, profiles,
 economy or world state there; those use the repository and file formats below.
 
-## 3. Proposed persistence modules
+## 3. Persistence modules
 
-| Proposed module | Responsibility |
+| Module | Responsibility |
 | --- | --- |
-| `proposed: src/core/persistence.js` | IndexedDB repository/ports, single-writer lock, schema steps, record validation, transactions, segment/checkpoint stores, bounded autosave pipeline, retention. |
+| `src/core/persistence.js` | Implemented foundation (PBI 337): IndexedDB repository/ports, single-writer lock, schema steps, record validation, transactions and migration export/recovery. Planned here: segment/checkpoint helpers, bounded autosave pipeline, retention. |
 | `proposed: src/core/savefile.js` | Canonical JSON, SHA-256 envelope, `.sdasave` build/read/preview/staged atomic import. |
 | `proposed: src/core/profile-transfer.js` | Driving-profile export/import validation, V1→V2 profile document migration and explicit activation handoff. |
 | `proposed: src/ui/save-panel.js` | Save/load/export/profile dialogs, progress/cancel, preview summary and confirmation. |
