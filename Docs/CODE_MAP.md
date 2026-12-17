@@ -201,6 +201,26 @@ Pure mission definitions, tracker, FSM and bounded idempotency (PBI 328).
 - Exports: `missionInstanceId()`, `missionRewardId()`, `validateMissionDefinition()`, `createMissionDefinition()`, `validateMissionEvent()`, `createMissionTracker()`, `validateMissionSnapshot()`, `MISSIONS_VERSION`, `MISSIONS_SCHEMA_VERSION`, `MISSIONS_UNITS`, `MISSIONS_TICK_HZ`, `MISSIONS_FIXED_DT`, `MISSION_STATES`, `MISSION_FAILURE_REASONS`, `MISSION_OBJECTIVE_TYPES`, `REPLAY_PROFILE_SOURCES`, `MISSION_CONTROL_MODES`, `OBJECTIVE_MODE_FILTERS`, `MISSION_EVENT_TYPES`, `MISSION_EVENT_STATUS`, `MISSION_REASONS`, `MISSION_LIMITS`, `MISSION_FAILURE_REASON_VALUES`, `MISSION_EVENT_TYPE_VALUES`, `MISSION_CONTROL_MODE_VALUES`, `MISSION_OBJECTIVE_MODE_VALUES`
 - Imports: `./events.js`
 
+### `src/sim/missions/comfort-objective.js`
+Comfort mission evaluator — schema `comfort-objective-v1` (PBI 330, Docs/MISSIONS.md §4.1).
+- Exports: `evaluateComfortObjective()`, `comfortObjectiveGate()`, `COMFORT_OBJECTIVE_SCHEMA`, `COMFORT_OBJECTIVE_TOLERANCE_MPS2`, `COMFORT_OBJECTIVE_MIN_INTERVALS`, `COMFORT_OBJECTIVE_MAX_WINDOW_TICKS`, `COMFORT_OBJECTIVE_DEFAULT_TICK_HZ`, `COMFORT_ARTIFACT_KINDS`, `COMFORT_OBJECTIVE_STATES`, `COMFORT_OBJECTIVE_FAILURE_REASONS`, `COMFORT_OBJECTIVE_LIMITS`, `COMFORT_OBJECTIVE_REFUSAL_REASONS`, `COMFORT_OBJECTIVE_THRESHOLDS`
+- Imports: `../metrics.js`, `./common.js`
+
+### `src/sim/missions/common.js`
+Shared pure helpers for specialised mission evaluators (PBI 330).
+- Exports: `isPlainObject()`, `inspectPlainRecord()`, `validateInputRecord()`, `validateSubRecord()`, `rejectForbiddenScoreFields()`, `deepFreeze()`, `cleanZero()`, `hasOwn()`, `isFiniteNumber()`, `isNonNegativeSafeInteger()`, `isPositiveSafeInteger()`, `isIntegerWithin()`, `isBoundedId()`, `compareIds()`, `readOnlyFields()`, `makeObservationLink()`, `refusalResult()`, `MISSION_EVALUATORS_VERSION`, `MISSION_EVALUATORS_SCHEMA_VERSION`, `MISSION_EVALUATORS_TICK_HZ`, `MISSION_EVALUATORS_FIXED_DT`, `EVALUATOR_SIDE_EFFECTS`, `MISSION_OBSERVATION_EVENT_TYPES`, `EVALUATOR_FORBIDDEN_SCORE_FIELDS`, `EVALUATOR_DISPLAY_FIELDS`, `COMMON_EVALUATOR_REASONS`
+- Imports: `../events.js`
+
+### `src/sim/missions/follow-objective.js`
+Following-style comparison mission evaluator — schema `follow-objective-v1` (PBI 330, Docs/MISSIONS.md §4.2).
+- Exports: `evaluateFollowObjective()`, `followObjectiveGate()`, `FOLLOW_OBJECTIVE_SCHEMA`, `FOLLOW_DEFAULT_OBSERVED_TICKS`, `FOLLOW_AUTHORED_SCENARIOS`, `FOLLOW_OBJECTIVE_STATES`, `FOLLOW_OBJECTIVE_SEPARATIONS`, `FOLLOW_OBJECTIVE_REASONS`, `FOLLOW_OBJECTIVE_TOLERANCES`, `FOLLOW_OBJECTIVE_LIMITS`, `FOLLOW_OBJECTIVE_REFUSAL_REASONS`
+- Imports: `../estimators.js`, `../autonomy/following.js`, `./common.js`
+
+### `src/sim/missions/signals-objective.js`
+STOP and traffic-signal mission evaluator — schema `signals-objective-v1` (PBI 330, Docs/MISSIONS.md §4.3).
+- Exports: `evaluateSignalsObjective()`, `signalsObjectiveGate()`, `SIGNALS_OBJECTIVE_SCHEMA`, `SIGNALS_OBJECTIVE_DEFAULTS`, `SIGNALS_OBJECTIVE_LIMITS`, `SIGNALS_OBJECTIVE_STATES`, `SIGNALS_OBJECTIVE_VERDICTS`, `SIGNALS_OBJECTIVE_EXPLANATIONS`, `SIGNALS_OBJECTIVE_ESTIMATOR_LINKS`, `SIGNALS_OBJECTIVE_REFUSAL_REASONS`
+- Imports: `../opportunities.js`, `./common.js`
+
 ### `src/sim/modes.js`
 Control authority and driving modes (PBI 290): pure AUTO / MANUAL / LEARNING authority, one PLAYER seat, atomic tick-batched transitions, deterministic segment open/close records, remappable abstract actions and host inp
 - Exports: `resolveTransition()`, `canTransition()`, `seatKindForMode()`, `hudLabelForMode()`, `validateModeBindings()`, `resolveModeAction()`, `evaluateModeKey()`, `createControlAuthority()`, `MODES_VERSION`, `MODES_SCHEMA_VERSION`, `MODES_UNITS`, `MODES_TICK_HZ`, `MODES_FIXED_DT`, `MODE_LIMITS`, `CONTROL_MODES`, `CONTROL_MODE`, `SEAT_KINDS`, `MODE_ACTIONS`, `MODE_ACTION`, `VEHICLE_SWITCH_ACTION`, `MODE_TRANSITIONS`, `SEGMENT_STATES`, `SEGMENT_CLOSE_REASONS`, `MODE_HUD_LABELS`, `MODE_REASONS`, `MODE_DIAGNOSTICS`, `HOST_CONTEXT_FIELDS`, `INPUT_CLEAR_REASONS`, `BASE_COMMAND_BINDINGS`, `BASE_COMMAND_CODES`, `BASE_RESERVED_KEYS`, `PROPOSED_MODE_BINDINGS`, `MODE_EVENT_TYPE`

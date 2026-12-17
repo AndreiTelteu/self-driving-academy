@@ -12,9 +12,13 @@ PBI 329 adds the pure progression foundation in `src/sim/progress.js`
 active-time carry and no debit path, versioned levels, active-time window
 exclusions, mission reward settlement (`mission-rewards-v1`) with additive
 unlocks/base capabilities, bounded registries and verified snapshot/restore.
-The base still has no campaign/tutorial, daily set, challenge catalog/director,
-mission panels or live persistence wiring; those remain **Planned**. Proposed
-modules are marked `proposed: src/...`.
+PBI 330 adds the pure specialised evaluators for comfort, following-style
+comparison and STOP/signals in `src/sim/missions/` (`common.js`,
+`comfort-objective.js`, `follow-objective.js`, `signals-objective.js`;
+`tests/mission-evaluators-1.test.mjs`). The base still has no campaign/tutorial,
+daily set, challenge catalog/director, mission panels or live persistence
+wiring; the remaining specialised evaluators (4.4-4.6, PBI 331) also remain
+**Planned**. Proposed modules are marked `proposed: src/...`.
 
 Authoritative ticks are 120 Hz. All tick windows and cooldowns below are
 expressed at 120 Hz; real-time values are marked seconds/milliseconds.
@@ -213,6 +217,17 @@ aggregates read the shared KPI/comfort read models, not a second calculation.
 All evaluators below are structurally read-only: `profileWrites: 0`,
 `learningJobs: 0`; they do not create versions, load profiles or grant XP.
 
+`Status: Partial` — PBI 330 implements the pure evaluator contracts for
+§4.1–4.3 in `src/sim/missions/` (`common.js`, `comfort-objective.js`,
+`follow-objective.js`, `signals-objective.js`; `tests/mission-evaluators-1.test.mjs`).
+Every result is deeply frozen with `readOnly: true`, `profileWrites: 0`,
+`learningJobs: 0`, `xpWrites: 0`, `sideEffects` and a `gate`/`gateReason`;
+style/HUD/score and camera/renderer input fields are refused. Results carry
+`observationLinks` over the closed observation-event vocabulary (including
+`CHECKPOINT_REACHED`, `FULL_STOP` and `COMFORT_SAMPLE`) and link only to real
+consumed facts. Live mission wiring (PBI 332) and the remaining evaluators
+(PBI 331) remain planned.
+
 ### 4.1 Comfort objective — schema `comfort-objective-v1`
 
 - Thresholds are fixed mission constants sourced from the parameter registry
@@ -246,6 +261,21 @@ All evaluators below are structurally read-only: `profileWrites: 0`,
   `PASSED` completes a comfort mission gate.
 - Limits: 20,000 samples, 64 artifact windows, 16 segments, 64 excluded spans,
   identity length ≤ 256 UTF-16 code units.
+- **Implemented contract (PBI 330):**
+  `evaluateComfortObjective({ segments, artifactWindows?, exclusionWindows?,
+  thresholds?, thresholdSource? })` returns the frozen `comfort-objective-v1`
+  result with `state`, `reason`/`failureReason`, thresholds and tolerance,
+  acceleration/jerk peaks and mean `|a|`, sample/interval counts, overrun
+  counts, per-segment facts (`controlMode` and `learningEligible` recorded,
+  never used as filters), exclusion counters (`byKind` `TELEPORT`/`RECOVERY`/
+  `COLLISION`/`PAUSE`), `observationLinks` (`COMFORT_SAMPLE`),
+  `styleFidelity: 'NOT_USED'`, `styleScoreUsed: false` and `gate`.
+  `comfortObjectiveGate(result)` returns `PROGRESS` only for `PASSED`.
+  Segments require `segmentId`, `rideId`, `ridePhase`, `controlMode`,
+  `learningEligible`, `startTick`, `endTick` and strictly increasing
+  tick-stamped `samples`; thresholds may only repeat the catalog defaults and
+  `COMFORT_THRESHOLD_SOURCE`. Missing/partial/invalid inputs, overrides, style
+  scores and presentation fields return `ok: false` with a closed refusal code.
 
 ### 4.2 Following-style comparison — schema `follow-objective-v1`
 
@@ -269,6 +299,20 @@ All evaluators below are structurally read-only: `profileWrites: 0`,
   the mission.
 - Limits: 6 scenarios, 2 profiles, 8 observations per scenario, 32 per
   profile, identity ≤ 256 UTF-16 code units.
+- **Implemented contract (PBI 330):**
+  `evaluateFollowObjective({ profiles, scenarios? })` takes exactly two profile
+  entries `{ profileId, profileVersionId?, profile, observations }` (published
+  profile versions validated with `readFollowingParameters`) and optional
+  authored scenarios (default `FOLLOW_AUTHORED_SCENARIOS`: 4/8/12/20 m/s with
+  12/14/16/30 m gaps and distinct leaders). Observations reference a scenario
+  and may only repeat identical facts; every observation is evaluated through
+  `evaluateFollowing` and both `following_time_headway`/`following_min_gap`
+  estimators. The frozen result reports fitted profiles, deltas, `separation`,
+  `state`, `reason` (`PROFILE_VALUES_MATCH`, `SINGLE_SPEED_CANNOT_IDENTIFY` or
+  the preserved estimator reason), `observationLinks` (`LEADER_ACQUIRED`) and
+  `gate`; `followObjectiveGate(result)` returns `PROGRESS` only for
+  `SEPARATED`. Missing/partial data, non-distinct profiles, mismatched/foreign
+  contexts and limits return `ok: false` with a closed refusal code.
 
 ### 4.3 STOP and signals — schema `signals-objective-v1`
 
@@ -299,6 +343,21 @@ All evaluators below are structurally read-only: `profileWrites: 0`,
 - Contradictory, duplicate, foreign-window or foreign-opportunity inputs and
   accepted reactions on constrained windows are refused.
 - Limits: 32 episodes per run, identity ≤ 256 UTF-16 code units.
+- **Implemented contract (PBI 330):**
+  `evaluateSignalsObjective({ episodes, fullStops?, estimators? })` pairs each
+  certain `RESOLVED` `STOP`/`RED`/`GREEN` opportunity record with its matching
+  eligibility window (identity fields matched field-by-field; foreign,
+  duplicate and contradictory records refused). The frozen result reports
+  `state` (`PASSED`/`FAILED`/`INSUFFICIENT_FULL_STOPS`), `counts`, per-episode
+  verdicts/explanations, `violations` with `SignalConsequence` copying the
+  exact supplied estimator value (`recalculated: false`, no publication),
+  `fullStops` qualification (`durationS >= 1.5`), `estimatorCoverage`
+  (traffic stops excluded from the `stop_full_probability` denominator),
+  `greenReactions`, `observationLinks` (`FULL_STOP`) and
+  `validatedOpportunities`; `signalsObjectiveGate(result)` returns `PROGRESS`
+  only for `PASSED`. Any attributable violation fails the objective even when
+  full-stop totals are met. Missing estimator values, non-learning eligible
+  failures and accepted reactions on constrained windows fail closed.
 
 ### 4.4 City copies you — schema `city-objective-v1`
 
