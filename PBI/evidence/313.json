@@ -1,0 +1,11 @@
+{
+  "id": "313",
+  "criteriaSatisfied": true,
+  "result": "Pure service-zones-v1 module in src/sim/service-zones.js over semantic map/lane graph/route planner: deterministic grid-aligned rectangular zones (default 24, 14x3.2 m, 7.5 m lane offset, seeded selection, semantic IDs, PICKUP/DROPOFF/BOTH), authored zone support, world-bounds and BUILDING/WATER/FORBIDDEN exclusion checks, TAXI lane anchor/projection validation, real A* READY pairwise routes and closed circulation routes, closed no-access reports excluded from active data, frozen pure outputs, caller-owned createPlanner() and point/kind helpers. 10 deterministic tests and updated docs/CODE_MAP.",
+  "limitations": "Pure data module not wired into main.js/runtime/live ride/taxi loop or UI. Generation defaults (24 zones, 14x3.2 m, 7.5 m offset) are proposed calibration. Exclusions are explicit caller/map input without world mesh reading. Precomputed routes use route-cost-v1 without blocks/traffic; live replanning must use createPlanner(options). No browser smoke run because no runtime/UI files changed.",
+  "checks": [
+    ["node", "tools/test.mjs", "service-zones"],
+    ["node", "tools/test.mjs"],
+    ["node", "tools/verify.mjs"]
+  ]
+}
