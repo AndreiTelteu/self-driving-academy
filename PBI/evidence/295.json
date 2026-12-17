@@ -1,0 +1,11 @@
+{
+  "id": "295",
+  "criteriaSatisfied": true,
+  "result": "Pure deterministic V1 estimator module in src/sim/estimators.js: six estimator families covering all 24 V1 M keys with robust documented formulas (median, trimmed nearest-rank p50, OLS gap=min_gap+headway*speed with residual RMS and nonnegative gate, threshold bounds/intervals, 120 Hz conversions), optional PBI 294 ledger integration for sufficiency/confidence/contradictions, closed statuses/reasons (UNIDENTIFIED, INSUFFICIENT_EVIDENCE, etc.), frozen unpublished candidates with value/key/unit/evidence/reasons/confidence/uncertainty (published false, mutatesProfile false), catalog validation and atomic batch refusal helpers. 37 deterministic tests and updated docs/CODE_MAP.",
+  "limitations": "Pure domain module; blend, profile-delta compatibility validation, profile store/publication, worker queue and live loop wiring remain PBI 296/297. SEDAN_REFERENCE_CLASS values (4/8/10 m/s^2) are documented provisional fixtures until vehicle-class catalog exists, overridable via validated referenceClass. Signal offset/horizon and green-delay arithmetic mean remains documented calibration limitation. No browser smoke run because no runtime/UI changes.",
+  "checks": [
+    ["node", "tools/test.mjs", "estimators"],
+    ["node", "tools/test.mjs"],
+    ["node", "tools/verify.mjs"]
+  ]
+}
