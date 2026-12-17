@@ -1,0 +1,13 @@
+{
+  "id": "289",
+  "criteriaSatisfied": true,
+  "result": "Validated versioned event bus and deterministic fixed-120-Hz scheduler in src/sim/events.js: strict envelope/typed payload validation (closed fields, duplicate-key rejection, stale/future tick, session/epoch and entity foreign checks before any effect), bounded registries/logs/dedup/subscribers/urgent queues/decision cache, exact integer tick periods from declared frequencies, six deterministic entity phases, identity-fenced urgent invalidations with coalescing, 6-tick decision cache and terminal callback faults. Wired into main.js fixed step (unified single simTick increment with PBI 336 panel host) and exposed sim.data().tick plus ?test events/scheduler handles. 14 deterministic tests, docs/CODE_MAP updated.",
+  "limitations": "No domain consumers register event types/entities/tasks yet (later PBIs 290/291/301/322/328/353 will); no extra state added to src/core/runtime.js because no second consumer domain exists yet; route/policy queues from target docs not implemented here.",
+  "checks": [
+    ["node", "tools/test.mjs", "events"],
+    ["node", "tools/test.mjs"],
+    ["node", "tools/verify.mjs"],
+    ["node", "tools/smoke.mjs"],
+    ["node", "tools/probe-panel-foundation.mjs"]
+  ]
+}
