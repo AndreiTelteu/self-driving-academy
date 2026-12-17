@@ -1,0 +1,11 @@
+{
+  "id": "329",
+  "criteriaSatisfied": true,
+  "result": "Pure progression foundation in src/sim/progress.js: PlayerProgress exact fractional micro-XP ledger with idempotent xpEntryId identities, balance=sum entries invariants and no-debit refusal, versioned xp-levels-v1 thresholds; active-time accounting from real monotone input facts with exact fractional carry, closed PAUSED/NOT_FOCUSED/BACKGROUND/AFK/OUTSIDE_ACADEMY (incl. CHAOS/HAOS/REPLAY/EXPERIMENT) exclusions, cursor advancement and unobserved/offline gap accounting so lost time is never recovered; mission-rewards-v1 ledger with idempotent settlement, attempt failures, mission reset, additive base-first unlocks (revoked 0, blockedTaxis 0) and verified snapshot/restore for both. 20 new deterministic tests (24 selected by filter) and updated docs/CODE_MAP.",
+  "limitations": "Pure domain foundation only; not wired into main.js/runtime/input listeners/UI/persistence. Campaign/tutorial, daily generator, challenge director, panels and checkpoint/autosave wiring remain dependent PBIs. Mission reward settlement requires a real frozen PBI 328 tracker and branded createMissionRewards ledger; challenge credit path available for PBI 335; daily reward identity/amount ready for PBI 333. Reward/daily/challenge amounts are authored calibration inputs with no live calibration claim.",
+  "checks": [
+    ["node", "tools/test.mjs", "progress"],
+    ["node", "tools/test.mjs"],
+    ["node", "tools/verify.mjs"]
+  ]
+}
