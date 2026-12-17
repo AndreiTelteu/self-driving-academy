@@ -29,17 +29,28 @@ learning evidence. PBI 297 adds the pure serial worker/queue/live learning loop
 in `src/sim/learning.js` (`tests/learning.test.mjs`) that consumes the store and
 activation controller for learned versions while refusing stale epoch/profile/
 base results and emitting PUBLISHED notifications only from real APPLIED
-activation payloads. **Implemented persistence foundation (PBI 338):**
-`src/core/profile-store.js` persists immutable profile versions and their
-activations with checksums, monotonic sequence/learning epoch, atomic
+activation payloads. PBI 346 adds the learning/profile UI and host adapters in
+`src/ui/learning-panel.js` (`tests/learning-ui.test.mjs`,
+`tools/probe-learning-ui.mjs`): the accessible profile summary/history/key rows
+and explanations dialog on the shared `panels.js` host, restore/new-profile/
+style-reset controls with explicit confirmation and real refusal codes,
+confirmed `MANUAL_TUNING` sliders with no evidence/XP, pure read-model
+projections, an activation router that re-pins newly created profiles, and a
+barrier host that adopts applied learning activations without rotating the
+epoch. `src/main.js` composes an in-memory profile store, activation router,
+barrier host, live learning loop and manual-tuning controller over the two hero
+vehicles in the fixed 120 Hz loop (F2 command/pause row) for the UI flow;
+profile ids used with live learning notifications are colon-free because
+generation keys are colon-delimited. **Implemented persistence foundation (PBI
+338):** `src/core/profile-store.js` persists immutable profile versions and
+their activations with checksums, monotonic sequence/learning epoch, atomic
 version+activation transactions and fail-closed restore over the repository
 stores `profiles` and `profileActivations`; it is a factory over the repository
 port, not yet wired live, and profile export/import documents remain planned.
-None of the profile modules is wired into `src/main.js`, the live fleet actors,
-UI, live persistence composition or export/import flows yet. The only
-persistent game data in the base is still sprint best times stored under
-`localStorage` key `shuto.sprint.v1.<routeIndex>` for the four sprint routes in
-`src/sim/race.js`; that data is unrelated to driving profiles.
+Live fleet actors, live persistence composition and export/import UI/flows are
+not wired yet; the base still persists only sprint best times in
+`localStorage` under `shuto.sprint.v1.<routeIndex>` for the four sprint routes
+in `src/sim/race.js`, unrelated to driving profiles.
 
 `Status: Implemented in base` — `src/core/runtime.js` is the only sanctioned
 home for cross-domain mutable state (`sim`, `city`, `skywellSources`), and
@@ -51,19 +62,21 @@ introduce global variables such as `window.GARAGE`, `window.FLEET`,
 ## Proposed module map
 
 All paths below are proposals except `src/sim/profiles.js` (PBI 296),
-`src/sim/manual-tuning.js` (PBI 298) and `src/sim/learning.js` (PBI 297), which
-exist as pure implemented foundations and are not yet wired live.
+`src/sim/manual-tuning.js` (PBI 298), `src/sim/learning.js` (PBI 297) and
+`src/ui/learning-panel.js` (PBI 346), which exist as implemented foundations;
+the PBI 346 UI flow is composed in `src/main.js`, while live telemetry/fleet
+actors and persistence remain planned.
 
 | Proposed module | Contract |
 | --- | --- |
-| `src/sim/profiles.js` (implemented foundation, PBI 296) | Immutable profile versions, checksum, history, delta application, blend/candidate gate, common-tick activation controller, continuity guard/memo and restore/import/new-profile barrier (pure over injected ports; live wiring remains planned) |
-| `src/sim/manual-tuning.js` (implemented foundation, PBI 298) | Immutable slider drafts bound to `baseVersionId`, atomic `MANUAL_TUNING` delta validation/version creation without observations/evidence, cancel/zero-difference/stale-base refusals and two-call epoch invalidation through the shared barrier (no XP/missions/evidence; UI wiring remains planned) |
+| `src/sim/profiles.js` (implemented foundation, PBI 296) | Immutable profile versions, checksum, history, delta application, blend/candidate gate, common-tick activation controller, continuity guard/memo and restore/import/new-profile barrier (pure over injected ports; live fleet/persistence wiring remains planned) |
+| `src/sim/manual-tuning.js` (implemented foundation, PBI 298) | Immutable slider drafts bound to `baseVersionId`, atomic `MANUAL_TUNING` delta validation/version creation without observations/evidence, cancel/zero-difference/stale-base refusals and two-call epoch invalidation through the shared barrier (no XP/missions/evidence; confirmed slider UI implemented in PBI 346 `src/ui/learning-panel.js`) |
 | `src/core/profile-store.js` (implemented foundation, PBI 338) | Durable profile version and activation rows over the repository `profiles`/`profileActivations` stores: atomic version+activation transaction, checksum/chain verification on read, gap reporting, monotonic sequence/learning epoch, non-destructive import, explicit replace and fail-closed restore (not yet wired live) |
-| `src/sim/learning.js` (implemented foundation, PBI 297) | Bounded serial job queue/worker, epoch-ledger recomposition, materialized closed-segment live adapter, activation publication coordination, persistent explanations and bounded notification feed (`candidate validat, nu publicat` RESULT, real-activation-only PUBLISHED); live main/telemetry/fleet/UI wiring remains planned |
+| `src/sim/learning.js` (implemented foundation, PBI 297) | Bounded serial job queue/worker, epoch-ledger recomposition, materialized closed-segment live adapter, activation publication coordination, persistent explanations and bounded notification feed (`candidate validat, nu publicat` RESULT, real-activation-only PUBLISHED); live telemetry/fleet/persistence wiring remains planned, UI feedback implemented in PBI 346 |
 | `proposed: src/sim/telemetry.js` | Mode/segment lifecycle and telemetry facts referenced by profile provenance |
 | `proposed: src/world/fleet.js` (existing file, planned extension) | Fleet registry profile reference and atomic activation at a common tick |
-| `proposed: src/ui/profiles.js` | Profile panel, version history and active-target read view |
-| `proposed: src/ui/learning.js` | Explanation and notification views fed by real learning results |
+| `src/ui/learning-panel.js` (implemented, PBI 346) | Accessible learning/profile dialog on `panels.js`: profile summary/active-pending target, base-to-head immutable version history with barriered restore, active-version key rows (reserved/unobserved/NO_EVIDENCE_RECORD), new-profile/style-reset controls with confirmation and real refusal codes, confirmed `MANUAL_TUNING` sliders, explanation frame/timeline and bounded transient notifications fed by real learning results |
+| `proposed: src/ui/save-profile.js` | Save/load/export/import profile & savefile dialogs (PBI 344 follow-up) |
 
 The future implementation may split these into smaller factory modules, but
 ownership boundaries must remain: the store does not publish, activation does
@@ -222,8 +235,12 @@ updated only by an explicit publication/activation adoption path, not silently.
 ## Manual tuning versions
 
 `Status: Partial` — PBI 298 implements the pure `MANUAL_TUNING` foundation in
-`src/sim/manual-tuning.js` (`tests/manual-tuning.test.mjs`); slider UI, live
-composition and persistence remain planned.
+`src/sim/manual-tuning.js` (`tests/manual-tuning.test.mjs`), and PBI 346 adds
+the confirmed style-slider UI, staged-difference display and real
+`NO_DIFFERENCES`/`CANCEL_WITHOUT_DIFFERENCES`/`STALE_BASE` refusals in
+`src/ui/learning-panel.js` (`tests/learning-ui.test.mjs`,
+`tools/probe-learning-ui.mjs`); live fleet actors and persistence remain
+planned.
 
 Style sliders stage an immutable draft bound to one exact profile version:
 
@@ -506,7 +523,22 @@ and reserved keys remain `RESERVED`/`null` or explicitly unset.
 
 ## UI expectations
 
-`Status: Planned`
+`Status: Partial` — PBI 346 implements the core profile/learning view in
+`src/ui/learning-panel.js` on the shared `panels.js` host: real immutable
+store/activation read models (active/pending target, profile/version/base/
+engine/schema/catalog/checksum, `MISSING_VERSION` empty), base-to-head version
+history with changes/provenance/sources and barriered restore, 80 catalog key
+rows in order (`RESERVED`/`null`, `UNOBSERVED`, `NO_EVIDENCE_RECORD`), confirmed
+new-profile/style-reset controls with epoch/progression warnings and real
+refusal codes, confirmed `MANUAL_TUNING` sliders, explanation frames and
+transient notifications. The dialog is open-only (10 Hz via the host), traps
+focus, closes on Escape through the pause-focus port and adds no `window`/
+`document` listeners; F2 opens it and a Pit Lane row exposes the same action.
+Limitations: the base composition is an in-memory store over two hero vehicles
+(no live fleet actors/persistence), the import preview/confirmation UI belongs
+to PBI 344, switching to another existing profile requires a host-pinned barrier
+(`HOST_PINNED_BARRIER_REQUIRED`), and new profile ids used with live learning
+notifications must not contain `:` because generation keys are colon-delimited.
 
 The profile UI is a read view over real immutable versions and real activation
 state; it must never display illustrative data as if it were real.

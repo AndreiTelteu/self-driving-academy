@@ -455,3 +455,181 @@ button {
   justify-self: start;
   border-color: #8a5a4f;
 }
+
+/* ---- learning/profile panel + transient notifications (src/ui/learning-panel.js) ---- */
+
+.learning-notifications {
+  position: fixed;
+  top: 12px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 4;
+  display: grid;
+  gap: 6px;
+  width: min(470px, 86vw);
+  pointer-events: none;
+}
+
+.learning-notification {
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+  padding: 7px 11px;
+  color: #eff7ff;
+  background: #0a1624e8;
+  border: 1px solid #3b5a72;
+  border-radius: 8px;
+  box-shadow: 0 8px 26px #00000073;
+  font: 700 12px 'Segoe UI', Arial, sans-serif;
+  line-height: 1.4;
+}
+
+.learning-notification[data-published="true"] {
+  border-color: #65f5e6;
+}
+
+.learning-notification[data-stale="true"] {
+  opacity: .74;
+}
+
+.learning-notification-symbol {
+  flex: none;
+  width: 1.2em;
+  text-align: center;
+  color: #8ff1e2;
+}
+
+.learning-notification-text {
+  overflow-wrap: anywhere;
+}
+
+.learning-warning {
+  color: #ffd28c;
+}
+
+.learning-inline-controls,
+.learning-profile-controls {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  align-items: center;
+}
+
+.learning-profile-controls .learning-warning {
+  flex-basis: 100%;
+  margin: 0;
+}
+
+.learning-sliders,
+.learning-differences,
+.learning-history,
+.learning-explanations,
+.learning-key-list {
+  display: grid;
+  gap: 6px;
+}
+
+.learning-slider-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1.35fr) minmax(120px, 1fr) auto;
+  gap: 10px;
+  align-items: center;
+  padding: 6px 9px;
+  background: #101d2c;
+  border: 1px solid #2b4358;
+  border-radius: 6px;
+}
+
+.learning-slider-label {
+  color: #e6f1fb;
+  font-size: 12px;
+  line-height: 1.35;
+}
+
+.learning-slider-input {
+  width: 100%;
+  accent-color: #65f5e6;
+}
+
+.learning-slider-value {
+  color: #ffd28c;
+  font: 700 12px Consolas, 'Segoe UI', monospace;
+  white-space: nowrap;
+}
+
+.panel-body input[type="text"] {
+  min-height: 34px;
+  padding: 7px 10px;
+  color: #f1f7ff;
+  background: #101d2c;
+  border: 1px solid #3f5b73;
+  border-radius: 6px;
+  font: 600 13px 'Segoe UI', Arial, sans-serif;
+}
+
+.panel-body input:focus-visible {
+  outline: 2px solid #65f5e6;
+  outline-offset: 2px;
+}
+
+.learning-difference-row,
+.learning-history-change,
+.learning-explanation-change,
+.learning-explanation-missing,
+.learning-explanation-reason,
+.learning-history-provenance {
+  color: #b9cbd9;
+  font: 600 12px Consolas, 'Segoe UI', monospace;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
+.learning-history-row,
+.learning-explanation-row,
+.learning-key-row {
+  display: grid;
+  gap: 4px;
+  padding: 7px 9px;
+  background: #101d2c;
+  border: 1px solid #2b4358;
+  border-radius: 6px;
+  color: #e6f1fb;
+  font-size: 12px;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
+.learning-history-summary,
+.learning-explanation-summary,
+.learning-frame-summary {
+  color: #eff7ff;
+}
+
+.learning-history-row[data-active="true"] {
+  border-color: #65f5e6;
+}
+
+.learning-history-row[data-pending="true"] {
+  border-color: #ffd28c;
+}
+
+.learning-history-row .settings-button {
+  justify-self: start;
+}
+
+.learning-key-row {
+  padding: 4px 9px;
+  color: #b9cbd9;
+  font: 600 11.5px Consolas, 'Segoe UI', monospace;
+}
+
+.learning-key-row[data-stage="R"] {
+  opacity: .72;
+}
+
+.learning-empty {
+  margin: 0;
+  color: #b9cbd9;
+  font-size: 12px;
+  line-height: 1.5;
+}

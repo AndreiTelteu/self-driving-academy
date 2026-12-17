@@ -50,6 +50,7 @@ npm run assets:manifest # regenerează public/assets/packs/manifest.json
 npm run test:smoke      # Chrome headless: primul frame + race/pause/map/photo → artifacts/smoke.png
 npm test                # teste deterministe Node (domeniu + panouri)
 node tools/probe-settings.mjs  # Chrome headless: remapare setări + reload
+node tools/probe-learning-ui.mjs  # Chrome headless: explicații/notificări/slidere/restore learning
 ```
 
 Deschide `http://localhost:5173/?test` pentru build-ul automatizabil: expune
@@ -77,6 +78,7 @@ WebGL2, ocolind post-procesul WebGPU.
 | `Esc` / `P` | Pauză și meniul Pit Lane |
 | `Home` | Înapoi la poarta de start (reset zona inițială) |
 | `O` | Dialogul Settings (preferințe persistate și remapare acțiuni de mod) |
+| `F2` | Dialogul Learning & profile (explicații, istoric, restore/new/reset, slidere MANUAL_TUNING, notificări tranzitorii) |
 | `E` / `U` / `Z` | Preluare manuală / cerere learning / revenire la auto (remapabile în Settings; `LEAVE_LEARNING` pornește nedefinit) |
 
 Gamepad-ul și controalele touch (pe pointer coarse) sunt mapate pe același set
@@ -125,7 +127,13 @@ de taste/axe.
 - `src/ui/` — `hud.js` (instruments, meniu, rezultate), `atlas.js` (hartă),
   `photo.js` (studio), `panels.js` (fundația dialogurilor accesibile read-only,
   10 Hz open-only, zero listener-e globale), `settings-panel.js` (dialogul nativ
-  Settings pe hostul de panouri, intenții către serviciul de setări), `styles.css`.
+  Settings pe hostul de panouri, intenții către serviciul de setări),
+  `learning-panel.js` (PBI 346: dialogul accesibil Learning & profile cu
+  explicații/istoric/restore/new/reset și slidere `MANUAL_TUNING` confirmate,
+  vizualizarea notificărilor tranzitorii, proiecții pure și adaptoare router de
+  activare/host de barieră; fluxul UI compus în `src/main.js` peste
+  store/loop/controller în memorie, cu telemetria live/flota/persistența rămase
+  planificate), `styles.css`.
 
 Ordinea de construcție a lumii este critică:
 `renderer/optics → surface → city → arcology → tidal → biome → streets → train →
