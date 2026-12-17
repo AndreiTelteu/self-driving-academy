@@ -1,0 +1,11 @@
+{
+  "id": "331",
+  "criteriaSatisfied": true,
+  "result": "Pure specialist evaluators in src/sim/missions/ for city-copy, habit-change and fleet-challenge objectives: city-objective-v1 requires real applied activation of exact published profile/version covering all fleet actors plus real terminal ride gate (NO_RIDES), separated visible/invisible exposure, fidelity vs consequence, rejects foreign/hidden/incomplete facts; habit-objective-v1 verifies immutable version history with checksums, 3/2 contradiction-absorbing policy, REPLACED/BUILDING/NO_DEMONSTRATIONS/REJECTED and closed refusals; fleet-objective-v1 immutable BEFORE_START briefing digest, 120 Hz window/difficulty targets, service/comfort/fidelity/incident dimensions without compensation, eventId-deduplicated incident budget, ALL_DIMENSIONS_WITHIN_BUDGET and fleetMissionGate. All frozen deterministic read-only results with closed refusals for missing/foreign/stale/HUD/camera/random data and structural zero profile/XP/job/fleet writes. 16 deterministic tests and updated docs/CODE_MAP.",
+  "limitations": "No functional limitations within PBI 331 scope; pure evaluator modules not wired into main.js/UI/mission tracker yet (live campaign/tracker wiring remains PBI 332). City profile/version facts accept minimal facts or full immutable store records; checksum verified when present. No browser smoke run because no runtime/UI changes.",
+  "checks": [
+    ["node", "tools/test.mjs", "mission-evaluators-2"],
+    ["node", "tools/test.mjs"],
+    ["node", "tools/verify.mjs"]
+  ]
+}
