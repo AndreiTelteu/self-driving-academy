@@ -937,7 +937,25 @@ Observation fields: version/units, `tick`, `opportunityId`, `stopLineId`,
 
 ### 7.5 Yield policy
 
-Status: Planned
+Status: Partial
+
+- Implemented in PBI 306 as pure CPU module `src/sim/autonomy/yield-policy.js`
+  (`evaluateYieldPolicy`, `readYieldPolicyParameters`, `yieldBehaviorFacts`,
+  `evaluateAllWayQueue`, `evaluateYieldStagnation`): strict versioned schema-1
+  SI packet with explicit candidate/priority occupation intervals from gap and
+  speed facts, profile-key reading with fail-closed diagnostics, inclusive
+  `g >= yield_time_gap` accept/refuse and negative/zero overlap separation,
+  complete same-tick traffic-registry coverage and horizon checks (local query
+  and empty local query are `UNKNOWN`), `CLEARED` exclusion, indefinite/
+  `EQUAL`/missing-data fail-closed paths, profile-version-fenced FSM yield
+  facts, all-way queue arrival order with the explicit 8 s breaker protected
+  from signal holds, and 45 s blocked-network/deadlock/stagnation recovery
+  reporting, covered by `tests/priority-yield.test.mjs`. Live rules-adapter
+  wiring, application of releases and `blocked.stalledRecoveries` accounting
+  remain planned.
+- The packet interval facts can be derived from real signed distance,
+  clearance and speed through `predictOccupationInterval` in
+  `src/sim/autonomy/priority-sidecar.js`.
 
 Consumed key: `yield_time_gap` — validated seconds `0.2..8`, default `3`.
 `TAXI`/`CIVIL` kind does not alter the threshold.
@@ -970,7 +988,28 @@ Consumed key: `yield_time_gap` — validated seconds `0.2..8`, default `3`.
 
 ### 7.6 Priority sidecar
 
-Status: Planned
+Status: Partial
+
+- Implemented in PBI 306 as pure CPU module `src/sim/autonomy/priority-sidecar.js`
+  (`derivePriorityConflicts`, `derivePrioritySidecar`, `validatePrioritySidecar`,
+  `createPrioritySidecar`, `derivePriorityRelationId`,
+  `predictOccupationInterval`): real-map movement-geometry conflict derivation
+  (XZ intersections/overlaps with vertical separation, shared same-lane
+  immediate endpoints excluded), strict schema-1 SI sidecar validation rejecting
+  omissions/duplicates/contradictions/foreign IDs/non-conflicting pairs,
+  authored `SIGNALIZED` EQUAL vs `UNSIGNALIZED` approach-order/
+  straight-before-turn/lexical derivation without array-order or right-hand-rule
+  inference, canonical order-independent `resolvePriority`/`movementRelations`
+  queries, and `observe()` strict schema-1 SI evaluation with canonical actors
+  and conflict relation datums `{ relationId, distanceM, clearanceM }` (signed
+  distance to conflict entry), occupancy interval classification, signed gaps,
+  local-prediction-only `AVAILABLE`/`UNKNOWN` masking, one `YIELD_OBSERVED`
+  dwell per 0.25 s hold (30 real 120 Hz intervals) and interpolated
+  `CROSSED_WITH_PRIORITY_EXPOSURE` evidence with teleport/coverage/clearance/
+  missing-tick/new-actor rejection, bounded per-identity/epoch history,
+  tombstones and idempotent same-tick repeats, covered by
+  `tests/priority-yield.test.mjs`. Live actor/rules-adapter wiring remains
+  planned.
 
 Priority is authored data, never inferred from street names, array order or a
 universal right-hand rule.

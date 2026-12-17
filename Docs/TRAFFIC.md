@@ -258,6 +258,10 @@ Priority rules MUST be authored/built explicitly from the real map:
   from scene-graph order.
 - Any missing/duplicate/contradictory rule fails validation of the map/sidecar
   before live traffic starts.
+- Pure map-derived conflict derivation, strict sidecar validation, explicit
+  order queries and observation evaluation implemented in PBI 306
+  (`src/sim/autonomy/priority-sidecar.js`, `tests/priority-yield.test.mjs`); the
+  live rules adapter remains planned.
 
 ### 3.4 Yield and queue behavior
 
@@ -270,6 +274,10 @@ Priority rules MUST be authored/built explicitly from the real map:
 - An explicit `8 s` queue breaker may release a waiting actor only when no
   conflicting actor near entry is moving. It must not override a signal hold and
   must not invent conflicts.
+- Pure yield accept/refuse policy, all-way queue arrival-order and 8 s breaker
+  evaluation and deadlock/stagnation recovery reporting implemented in PBI 306
+  (`src/sim/autonomy/yield-policy.js`, `tests/priority-yield.test.mjs`); the
+  live rules adapter remains planned.
 
 ### 3.5 Lane change and blocked recovery
 
@@ -314,6 +322,10 @@ events, not silently rewound physics.
   `45 s` is treated as a blocked network condition: apply the explicit release
   path and increment `blocked.stalledRecoveries`. A signal hold is not released
   by this breaker.
+- Pure 45 s blocked-network, 8 s deadlock-cycle breaker and signal-protection
+  detection implemented in PBI 306 (`evaluateYieldStagnation` in
+  `src/sim/autonomy/yield-policy.js`, `tests/priority-yield.test.mjs`); live
+  adapter application and `blocked.stalledRecoveries` accounting remain planned.
 - The host owns physical stop/recovery placement and takeover/resume. The
   adapter only returns decisions/facts and never mutates transforms.
 

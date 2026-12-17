@@ -239,8 +239,19 @@ reads the same overlay state.
   nearest-line approach, 120 Hz stationary dwell/full-stop proof and
   finite-line crossing events), `stop-policy` (PBI 305: per-opportunity
   FULL/ROLLING latch, dwell boundary release, leader-stop isolation and
-  behavior-fact composition) and `opportunity-sampling` (PBI 305: deterministic
-  opportunity seed and unit sampling helpers), plus `service-zones` (PBI 313:
+  behavior-fact composition), `opportunity-sampling` (PBI 305: deterministic
+  opportunity seed and unit sampling helpers), `priority-sidecar` (PBI 306:
+  real-map movement-conflict derivation, strict schema-1 SI sidecar validation,
+  authored signalized/EQUAL vs unsignalized approach-order and
+  straight-before-turn rules, order-independent conflict/priority queries,
+  strict observation evaluation with occupancy intervals, gap masking, 0.25 s
+  `YIELD_OBSERVED` dwell and interpolated `CROSSED_WITH_PRIORITY_EXPOSURE`
+  evidence plus bounded per-identity history) and `yield-policy` (PBI 306:
+  `yield_time_gap` profile-key reading, strict versioned packet accept/refuse
+  with inclusive gap threshold and fail-closed coverage/horizon/EQUAL/
+  indefinite paths, FSM yield facts, all-way queue arrival order/8 s breaker
+  and 45 s blocked-network/deadlock/stagnation recovery reporting), plus
+  `service-zones` (PBI 313:
   deterministic grid-aligned taxi service zones with exclusions, lane anchors,
   pairwise/circulation routes, caller-owned `createPlanner()` and explicit
   closed no-access reports as frozen pure data; not yet wired into the frame
