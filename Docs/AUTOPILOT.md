@@ -73,7 +73,7 @@ Status: Planned
     implemented as `src/sim/modes.js` in PBI 290)
   - `src/sim/autonomy/decision-explanation.js` (implemented, PBI 307)
   - `proposed: src/sim/autonomy/scheduler.js`
-  - `proposed: src/sim/autonomy/live-rules.js` (rules adapter, see TRAFFIC.md)
+  - `src/sim/autonomy/live-rules.js` (implemented pure rules adapter, PBI 311; see TRAFFIC.md §3; `src/main.js` composition planned)
   - `src/sim/autonomy/scenarios.js` (implemented, PBI 307: browser-free acceptance suite)
 - Pure modules never own physics bodies, meshes, materials, cameras, timers
   or document state. `src/main.js` constructs and wires them; any cross-domain
@@ -508,8 +508,10 @@ Status: Partial
   real-lane road proofs with `teleportsVehicle: false`), covered by
   `tests/behavior-fsm.test.mjs`. The base tick domain is explicitly 120 Hz:
   stagnation 240 ticks (2 s), reroute wait 240 ticks (2 s), release hold 24
-  ticks (0.2 s) and reroute cooldown 600 ticks (5 s, inclusive boundary). Live
-  planner/scheduler/rules-adapter wiring remains planned.
+  ticks (0.2 s) and reroute cooldown 600 ticks (5 s, inclusive boundary). The
+  pure live rules adapter (`src/sim/autonomy/live-rules.js`, PBI 311) advances
+  the 120 Hz recovery domain and caches same-tick decisions; live
+  planner/scheduler/`src/main.js` wiring remains planned.
 
 Recovery is a pure decision policy fed by `routeBlocked` / `BLOCKED` state. It
 never teleports or writes pose.
@@ -762,8 +764,9 @@ Status: Partial
   `SIGNAL_PHASE_CHANGED` events carrying changed movement states, listener
   failure suspension with remaining-batch retry and no rollback, per-movement
   queries, 120 Hz context publication snapshots and idempotent disposal,
-  covered by `tests/signals-stops.test.mjs`. Live rules-adapter wiring and
-  actor consumption remain planned.
+  covered by `tests/signals-stops.test.mjs`. PBI 311 consumes the controller
+  once per authoritative tick in `src/sim/autonomy/live-rules.js`; live
+  `src/main.js` actor/frame-loop wiring remains planned.
 
 The signal controller is a pure CPU state machine owning only the authored
 program and phase state; it holds no vehicle list.
@@ -805,7 +808,9 @@ Status: Partial
   commands, non-compliant late-red brake horizon vs `CROSS_RED_BY_PROFILE`,
   explicit `NO_AUTHORED_STOP_LINE` limitation, `NO_SIGNAL` and
   `UNKNOWN`/`UNAVAILABLE` fail-closed paths, covered by
-  `tests/signals-stops.test.mjs`. Live rules-adapter wiring remains planned.
+  `tests/signals-stops.test.mjs`. PBI 311 consumes this policy through the
+  live rules adapter signal channel; live `src/main.js` actor/frame-loop wiring
+  remains planned.
 
 Consumed keys:
 
@@ -853,8 +858,9 @@ Status: Partial
   incarnation invalidation and full-stop release latch, finite-line crossing
   geometry, idempotent same-tick repeats, stale/conflict rejection, bounded
   live vehicles/identities with tombstones and epoch reset, covered by
-  `tests/signals-stops.test.mjs`. Live rules-adapter consumption remains
-  planned.
+  `tests/signals-stops.test.mjs`. PBI 311 consumes the producer each 120 Hz
+  tick in `src/sim/autonomy/live-rules.js` as the single stop-opportunity
+  source; live `src/main.js` actor/frame-loop wiring remains planned.
 
 Only authored lines with `kind = STOP` become stop zones; `SIGNAL` and
 `CROSSWALK` lines are excluded. A line is finite, transversal to the lane, with
@@ -903,8 +909,9 @@ Status: Partial
   reason, crossed reporting, leader/queue stop isolation from STOP intent,
   compressed `stopRule: STOP_RULE_BY_PROFILE` behavior facts preserving the
   red-signal fact and profile-version fencing, fail-closed bounds and
-  diagnostics, covered by `tests/signals-stops.test.mjs`. Live actor and
-  rules-adapter wiring remains planned.
+  diagnostics, covered by `tests/signals-stops.test.mjs`. PBI 311 consumes the
+  policy and `stopBehaviorFacts` through the live rules adapter stop channel;
+  live `src/main.js` actor/frame-loop wiring remains planned.
 
 Consumed keys:
 
@@ -953,9 +960,10 @@ Status: Partial
   `EQUAL`/missing-data fail-closed paths, profile-version-fenced FSM yield
   facts, all-way queue arrival order with the explicit 8 s breaker protected
   from signal holds, and 45 s blocked-network/deadlock/stagnation recovery
-  reporting, covered by `tests/priority-yield.test.mjs`. Live rules-adapter
-  wiring, application of releases and `blocked.stalledRecoveries` accounting
-  remain planned.
+  reporting, covered by `tests/priority-yield.test.mjs`. PBI 311 composes the
+  live rules adapter yield/queue/stagnation channels, applies releases and
+  accounts `blocked.stalledRecoveries`, `queueBreakers`, `deadlockCycles` and
+  `deadlockStalls`; live `src/main.js` frame-loop wiring remains planned.
 - The packet interval facts can be derived from real signed distance,
   clearance and speed through `predictOccupationInterval` in
   `src/sim/autonomy/priority-sidecar.js`.
@@ -1011,7 +1019,8 @@ Status: Partial
   `CROSSED_WITH_PRIORITY_EXPOSURE` evidence with teleport/coverage/clearance/
   missing-tick/new-actor rejection, bounded per-identity/epoch history,
   tombstones and idempotent same-tick repeats, covered by
-  `tests/priority-yield.test.mjs`. Live actor/rules-adapter wiring remains
+  `tests/priority-yield.test.mjs`. PBI 311 consumes explicit priority relations
+  for live yield evaluation; live `src/main.js` actor/frame-loop wiring remains
   planned.
 
 Priority is authored data, never inferred from street names, array order or a
@@ -1185,8 +1194,9 @@ negative/fail-closed cases (including all listed cases plus invalid context,
 blocked route, queue, deadlock and signal negatives) and 6 mutation probes;
 each policy has at least one positive and one negative case, and
 `summary.decisionCost` reports deterministic explanation work units, bounded
-600-sample window and cache memory within documented limits. Live rules-adapter
-and live fleet actor scenarios remain planned.
+600-sample window and cache memory within documented limits. Live
+rules-adapter scenarios remain in `tests/traffic-rules.test.mjs` (PBI 311);
+live fleet actor scenarios in this report remain planned.
 
 The acceptance suite MUST run browser-free over real controllers/fixtures and
 emit report schema `056-auto-scenarios-v1` with fields `version`, `oracleRule`,

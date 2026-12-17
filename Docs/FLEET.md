@@ -98,8 +98,10 @@ become on top of the current Three.js base in
   graph/route planner and the shared autonomy policy stack (behavior FSM,
   cruise targets, following, longitudinal, lateral). `src/main.js` composes 24
   taxis + 40 civilians on the fixed 120 Hz tick and exposes the fleet handle
-  under `?test`; rendering adapter, live rules adapter and full fleet UI/input
-  takeover wiring remain planned.
+  under `?test`. PBI 311 implements the pure live rules adapter
+  (`src/sim/autonomy/live-rules.js`) consumed through the optional `rules`
+  port; `src/main.js` rules composition, rendering adapter and full fleet
+  UI/input takeover wiring remain planned.
 
 `Status: Planned` — the following target pieces remain planned:
 
@@ -109,9 +111,12 @@ become on top of the current Three.js base in
   driven by the live actors yet;
 - live wiring of fleet health facts to physical/world producers and dispatch/ride
   composition (the pure `src/sim/fleet-health.js` contract exists);
-- complete live traffic rules adapter for signals/STOP/priority/yield
-  (`src/sim/autonomy/live-rules.js`, PBI 311); live actors consume explicit
-  `rules` port facts and default to NONE when no authored rules exist;
+- `src/main.js` composition of the live traffic rules adapter
+  (`src/sim/autonomy/live-rules.js`, PBI 311 pure module implemented: signals,
+  STOP, priority/yield/queue, lane change via real planner, blocked recovery,
+  player violations and bounded deadlock/cost reporting); live actors consume
+  explicit `rules` port facts and default to NONE when no rules port is
+  injected, and fleet tests exercise the adapter through that port;
 - fleet panel, fleet markers on minimap/atlas and host driving-key/UI takeover
   flow (selection/takeover/release APIs exist on the live fleet handle,
   PBI 310; UI/input composition is PBI 321/347);
@@ -412,10 +417,12 @@ controller and lateral controller for every live actor at 120 Hz (decisions at
 the 10 Hz 12-tick cadence, physical lane-center plant with leader-gap capping,
 lateral steering/feasibility diagnostics). Live signals/STOP/priority/yield
 facts arrive through the optional `rules` port; the default has no authored
-signals/STOP lines and emits NONE facts. The complete live rules adapter
-(PBI 311), actor renderer adapter (PBI 312) and class-catalog mechanics remain
-planned; the provisional class technical limits in the actor module are not
-authored calibration, and the <8 ms p95 budget has not been measured.
+signals/STOP lines and emits NONE facts. PBI 311 implements the pure live rules
+adapter (`src/sim/autonomy/live-rules.js`) and tests it through the `rules`
+port; `src/main.js` live composition, actor renderer adapter (PBI 312) and
+class-catalog mechanics remain planned; the provisional class technical limits
+in the actor module are not authored calibration, and the <8 ms p95 budget has
+not been measured.
 
 - **Taxis** plan on `TAXI`-accessible lanes; **civilians** plan on
   `CIVIL`-accessible lanes. Both use the same route chain: future grid lane
