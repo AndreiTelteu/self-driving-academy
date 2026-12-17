@@ -295,8 +295,9 @@ fleet.
 ### 3.5 Common city profile binding
 
 `Status: Partial` — read/binding implemented in `src/sim/fleet-registry.js`
-(PBI 308); atomic activation and reset propagation remain planned composition
-work.
+(PBI 308); pure common-tick activation controller/continuity/profile-source
+primitives exist in `src/sim/profiles.js` (PBI 296) over an injected registry
+port, while live fleet composition and reset propagation remain planned.
 
 - Configuration binds the fleet to `profileId` of the common city profile.
 - The version applied at vehicle creation is read from the injected

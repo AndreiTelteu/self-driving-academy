@@ -55,7 +55,7 @@ foundation); the remaining paths are proposed.
 | `src/sim/opportunities.js` (implemented foundation, PBI 292) | Closed five-kind opportunity registry with deterministic stable IDs, one outcome per episode, truncation exclusion and cumulative denominators; monotone eligibility labels, closed observability/camera-cone checks, reaction windows with closed refusal reasons and pure bounded read model; live producer/consumer wiring remains planned |
 | `src/sim/metrics.js` (implemented foundation, PBI 299) | Service, behavior and comfort metric accumulators with bounded window/tick aggregates, shared comfort derivation and additive KPI/mission adapters; live producer and consumer wiring remains planned |
 | `proposed: src/sim/learning.js` | Consumes closed segments through the learning pipeline; telemetry itself never creates jobs or profiles |
-| `proposed: src/sim/profiles.js` | Consumes profile/epoch identity for segment headers and activation comparisons |
+| `src/sim/profiles.js` (implemented foundation, PBI 296) | Pure immutable profiles/history, common-tick activation controller/continuity and learning-epoch barrier consuming profile/epoch identity; live telemetry/segment wiring remains planned |
 
 The modules are factories created by `src/main.js`. They own no renderer, DOM,
 audio, wall clock, scheduler or implicit globals. Cross-domain mutable state
