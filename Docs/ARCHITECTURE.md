@@ -108,7 +108,11 @@ reads the same overlay state.
   datasets, gates, laps/times, rival AI, ranking, checkpoint markers),
   `autopilot` (pure-pursuit demo inputs), `parameters` (versioned V1
   parameter registry, 80-key schema, validation and read-only base physics
-  boundary).
+  boundary), and `autonomy/` pure foundations not yet wired to the frame loop:
+  `semantic-map` (`autonomy-map-v1` validation and 120 m grid builder),
+  `lane-graph` (immutable directed graph, projection and bounded spatial index)
+  and `route-planner` (deterministic A* with versioned cache and cooperative
+  tasks).
 - **world** — `city` (retail fabric, 4096² procedural atlas, plots), `streets`
   (kerbs, sidewalks, signals, vending, viaduct, 2048² street atlas), `arcology`
   (Senbon/Suiren towers, arcades, skybridges), `tidal` (cliffs, canal, cascades,

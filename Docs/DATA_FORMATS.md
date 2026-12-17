@@ -179,3 +179,216 @@ The original site shipped one 10 MB `index.html` with:
 The only intentional payload change is structural: packed bytes are stored
 decompressed so browsers, Node tools, and agents can inspect them without a
 gunzip step.
+
+## 6. Autonomy semantic map (`autonomy-map-v1`)
+
+The pure autonomy foundation introduced by PBI 300 uses validated JSON-like map
+data in SI metres. Map axes are `+X` for heading zero and positive heading
+toward `+Z` (base vehicle axes must be converted explicitly at boundaries).
+The module is `src/sim/autonomy/semantic-map.js`; it has no Three.js, DOM,
+renderer or wall-clock dependency.
+
+`validateMapData(input)` accepts plain data and returns a deeply frozen,
+canonical map (lanes, intersections, connections and zones sorted by ID;
+access classes normalized to `CIVIL`, `TAXI`). Unknown fields, symbol keys,
+duplicates, non-finite coordinates and broken adjacency are rejected.
+
+```json
+{
+  "schemaVersion": "autonomy-map-v1",
+  "mapId": "shuto-grid-120",
+  "units": "SI",
+  "graphVersion": "map-<16 hex>",
+  "grid": { "blockM": 120, "minX": -600, "maxX": 600, "minZ": -600, "maxZ": 600 },
+  "lanes": [
+    {
+      "id": "grid:h:E:0:-120",
+      "access": ["CIVIL", "TAXI"],
+      "category": "urban",
+      "speedLimitMps": 13.89,
+      "points": [[-105, 0, 7.5], [-15, 0, 7.5]],
+      "leftNeighborId": null,
+      "rightNeighborId": null
+    }
+  ],
+  "intersections": [
+    { "id": "grid:junction:0:0", "center": [0, 0, 0] }
+  ],
+  "connections": [
+    { "from": "lane-a", "to": "lane-b", "kind": "CONTINUATION", "intersectionId": null, "movement": null },
+    {
+      "from": "lane-c",
+      "to": "lane-d",
+      "kind": "TURN",
+      "intersectionId": "grid:junction:0:0",
+      "movement": {
+        "id": "grid:h:E:0:-120->grid:v:S:-7.5:0",
+        "points": [[-15, 0, 7.5], [-10.6, 0, 8.4], [-7.5, 0, 15]]
+      }
+    }
+  ],
+  "serviceZones": [
+    {
+      "zoneId": "zone:pickup:...",
+      "kind": "PICKUP",
+      "access": ["TAXI"],
+      "polygon": [[22, 8], [28, 8], [28, 12], [22, 12]],
+      "laneIds": ["lane-d"],
+      "anchor": { "point": [25, 0, 10], "laneId": "lane-d" },
+      "minHeightM": null,
+      "maxHeightM": null
+    }
+  ]
+}
+```
+
+Rules:
+
+- `schemaVersion` is exactly `autonomy-map-v1`, `units` is `SI`, IDs are
+  non-empty strings of at most 256 UTF-16 code units without control
+  characters. Coordinates are finite within `±1,000,000 m`.
+- Lane `points` have at least 2 distinct consecutive 3D points (at most 4096).
+  A lane whose segments have no horizontal X/Z extent is vertical: it projects
+  Y only, reports `headingRad = null` and `lateralOffset = null`, and rejects
+  heading queries. `category` is `urban` or `residential`; `speedLimitMps` is
+  finite and positive.
+- `leftNeighborId` / `rightNeighborId` are optional lateral metadata; if
+  present they must reference existing distinct lanes and be reciprocal.
+- Connections are unique directed edges between distinct lanes:
+  `CONTINUATION` requires `intersectionId = null` and `movement = null`;
+  `TURN` requires an existing intersection and a movement `{ id, points }` with
+  2+ distinct consecutive 3D points. Movement IDs are unique per intersection.
+  Reverse edges are never invented.
+- Service zones require `TAXI` in `access`, `kind` in
+  `PICKUP`/`DROPOFF`/`BOTH`, a simple non-self-intersecting `X/Z` polygon
+  (3..256 vertices, boundary included), at least one existing serving lane in
+  `laneIds`, and an `anchor.point` inside the polygon on one of those lanes.
+  Optional `minHeightM`/`maxHeightM` must be ordered if both are present.
+- `graphVersion` is an optional explicit string (max 128 code units). When
+  omitted, a deterministic 16-hex content fingerprint (`map-<hash>`) is
+  computed from the canonical map content.
+- `grid` is optional map metadata; when present its bounds must align to
+  `blockM` and its spans must be multiples of `blockM`.
+
+`createGridMap(config?)` builds the procedural 120 m grid map deterministically:
+defaults `blockM: 120`, world `±600 m`, lane offset `7.5 m` from the street
+axis, `15 m` junction box inset, `urban` category and `13.89 m/s` limit (proposed
+configurable map defaults, not confirmed gameplay calibration). Junctions sit at
+multiples of 120 m; each street segment has directed lanes both ways; every
+junction emits explicit `CONTINUATION` connections and `TURN` connections with
+quarter-circle movement points; no U-turns are invented. Config keys:
+`mapId, graphVersion, blockM, minX, maxX, minZ, maxZ, laneOffsetM,
+junctionInsetM, speedLimitMps, category, access, serviceZones`.
+
+## 7. Directed lane graph and route planner contracts
+
+### 7.1 Lane graph (`src/sim/autonomy/lane-graph.js`)
+
+`createLaneGraph(map)` validates/deep-freezes the map and returns a frozen API:
+
+- `mapId`, `schemaVersion`, `graphVersion`, `map`, `laneCount`
+- `lane(id)`, `laneIds()`, `lanes()`
+- `connection(fromId, toId)`, `connections(fromId, access?)`,
+  `successors(fromId, access?)`, `turnConnections(fromId, access?)`,
+  `predecessors(toId, access?)`, `incomingConnections(toId, access?)`
+- `leftNeighbor(laneId, access?)`, `rightNeighbor(laneId, access?)`,
+  `neighbors(laneId, access?)`
+- `projectOnLane(laneId, position)`,
+  `locateLane(position, { access?, maxDistanceM?, maxHeightDifferenceM?, headingToleranceRad? })`
+- `serviceZone(zoneId)`, `serviceZones()`, `stats()`
+
+Lane records expose immutable `id`, `access`, `category`, `speedLimitMps`,
+`points`, derived `segments` (`start`, `end`, `lengthM`, `cumulativeStartM`,
+`headingRad`), `lengthM`, neighbors and start/end heading. Successors,
+connections, turns, predecessors and lateral neighbors are access-filtered at
+both ends (`TAXI`/`CIVIL`). An unknown lane ID returns `null`/empty results;
+an invalid access class throws.
+
+`position` is `{ x, y, z, heading? }` (`headingRad` is accepted as an alias)
+with map-convention heading in radians. Projection objects are frozen and
+contain `laneId`, `segment` (segment index), `segmentFraction`, `fraction`,
+`longitudeM` (3D cumulative distance from the directed lane start), `center`
+(`[x, y, z]`), `distance3D`, `heightOffset`, `lateralOffset` (positive left of
+travel direction in X/Z; `null` for vertical segments) and `headingRad`.
+`locateLane` adds `headingErrorRad` and selects by smallest 3D distance, then
+heading error, then lexicographic lane ID, then segment index. It defaults to
+`maxHeightDifferenceM = 1.5` (valid `0..100`) and `headingToleranceRad = π/3`
+(valid `0..π/2`); vertical lanes are rejected by heading queries. `stats()`
+exposes the 32 m cell index (`maxCellsPerLane: 256`, `maxReferences: 32768`),
+cell/reference counts, overflowing lanes, scan fallbacks and query counters.
+Lanes over 256 cells or beyond the reference cap are scanned instead of
+truncated; a query rectangle above 4096 cells falls back to a full scan.
+
+### 7.2 Route planner (`src/sim/autonomy/route-planner.js`)
+
+`ROUTE_COST_MODEL` is version `route-cost-v1` with defaults
+`minSpeedMps: 1`, `turnPenaltyS: 0`, `continuationPenaltyS: 0`,
+`maxExpansions: 16384`, `maxPathLanes: 256`, `maxCacheEntries: 64`.
+
+`createRoutePlanner(graph, options?)` accepts `graphVersion`, `costVersion`,
+`turnPenaltyS`, `continuationPenaltyS`, `minSpeedMps`, `maxExpansions`
+(1..16384), `maxCacheEntries` (1..256), `maxPathLanes` (1..256). It returns a
+frozen planner with:
+
+- `findRoute({ origin, destination, access, maxExpansions? })`
+- `resolveDestination(destination, access)`
+- `createRouteTask(request, { sliceExpansions? })` (default slice 16)
+- `setBlocked(laneIds)`, `setVersions({ graphVersion?, costVersion? })`,
+  `setTrafficSeconds(weights)`, `invalidate()`
+- `signatures()`, `stats()`, live getters `graphVersion`, `costVersion`,
+  `blockedSignature`, `trafficSignature`
+
+Origin is a lane ID (or `{ laneId }`). Destination is a lane ID / `{ laneId }`
+or a service zone `{ zoneId }` (alias `{ serviceZoneId }`). A bare string is
+always a lane ID. Zone resolution filters serving lanes by zone and lane access,
+chooses the first lexicographically lane ID not currently blocked, and reports
+`SERVICE_ACCESS_MISMATCH` when no serving lane accepts the actor access.
+
+Cost in seconds is the sum over path lanes of
+`lengthM / max(speedLimitMps, minSpeedMps)` plus explicit caller
+`trafficSeconds` (absent = 0), plus each connection penalty (`TURN` /
+`CONTINUATION`). A zero-length route (`origin === destination`) is `READY` with
+`path: [origin]`, `costSeconds: 0`, `distanceM: 0`, `expansions: 0`. A* expands
+by lowest `f = g + h`, then lowest `g`, then lexicographic lane ID; the
+heuristic is the straight-line distance from the current lane end to the
+destination lane start divided by the maximum map speed, and improved nodes may
+reopen. Paths are capped at 256 lanes.
+
+Closed statuses are `READY`, `BLOCKED`, `UNREACHABLE`, `ORIGIN_UNKNOWN`,
+`DESTINATION_UNKNOWN`, `SERVICE_ACCESS_MISMATCH`, `BUDGET_EXHAUSTED`. Only
+`READY` has `path` (frozen lane ID array) and finite `costSeconds`/`distanceM`;
+all other statuses report `path = null` and `costSeconds = Infinity`
+(`detail` is `MAX_EXPANSIONS` or `MAX_PATH_LANES` for budget exhaustion). Every
+result also carries `laneCount`, `expansions`, origin/destination fields and
+the `graphVersion`, `costVersion`, `blockedSignature`, `trafficSignature`
+snapshots used for ETA staleness checks. An inaccessible lane access class is
+`UNREACHABLE`; if the unblocked access graph has no path but the same graph
+ignoring explicit blockages does, the status is `BLOCKED`.
+
+Cache and invalidation:
+
+- The LRU cache is bounded by `maxCacheEntries` (default 64), keyed by graph
+  version, cost version, blocked-set signature, traffic signature, origin,
+  destination (kind + ID), access and effective expansion budget. Hits refresh
+  `lastUsed`; eviction removes the oldest `lastUsed`, then the lexicographically
+  smallest key. Stable negative results are cached; `BUDGET_EXHAUSTED` is never
+  cached.
+- `setBlocked`, `setVersions` and `setTrafficSeconds` validate atomically, are
+  no-ops when the canonical value is unchanged, and otherwise clear the cache
+  and increment the corresponding invalidation counter (`blocked`, `versions`,
+  `traffic`, `total`). `invalidate()` clears the cache and increments `manual`
+  and `total`.
+- Signatures are deterministic hashes with prefixes `blk:`, `trf:`, or
+  `:none` when empty. Blocked and traffic inputs must reference real lanes;
+  traffic seconds are finite and non-negative.
+
+`createRouteTask` / `planner.createRouteTask` returns a cooperative
+`{ step(limit?), dispose() }` object. `step` advances at most `limit` (default
+16) A* expansions and returns a frozen
+`{ done, rejected, reason, result }` outcome. While running it returns
+`{ done: false, rejected: false, reason: null, result: null }`; on completion
+`result` matches `findRoute` for the same initial state but is not cached in the
+planner LRU. If graph/cost versions or blocked/traffic signatures changed after
+creation, the task returns `{ done: true, rejected: true,
+reason: 'STALE_PLANNER_STATE', result: null }` instead of replanning. After
+`dispose()` (idempotent), `step` reports `DISPOSED`.

@@ -297,7 +297,14 @@ Canonicalization and freshness:
 
 ### 4.3 Lane graph
 
-Status: Planned
+Status: Partial
+
+- Implemented in PBI 300 as pure CPU modules:
+  `src/sim/autonomy/semantic-map.js` (validated `autonomy-map-v1` map and
+  deterministic 120 m grid generator) and `src/sim/autonomy/lane-graph.js`
+  (immutable directed graph, access-filtered adjacency, projection/locate and
+  bounded 32 m spatial index), covered by `tests/route-planner.test.mjs`.
+  Live road-context/actor integration remains planned (PBI 301).
 
 `createLaneGraph` owns the directed lane graph built from a validated map.
 Lanes are the union of segment corridors with finite longitudinal ends; a
@@ -331,7 +338,13 @@ Rules:
 
 ### 4.4 Route planner
 
-Status: Planned
+Status: Partial
+
+- Implemented in PBI 300 as pure CPU module
+  `src/sim/autonomy/route-planner.js` (deterministic A*, closed statuses,
+  service-zone resolution, 64-entry versioned LRU cache and cooperative route
+  tasks), covered by `tests/route-planner.test.mjs`. Scheduler/actor/fleet
+  wiring remains planned.
 
 The planner is deterministic A* over the directed lane graph and validated map.
 

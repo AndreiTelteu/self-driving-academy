@@ -45,6 +45,20 @@ Road surface + atmosphere: planar mirror, procedural asphalt, rain and sky dome.
 
 ## Simulation
 
+### `src/sim/autonomy/lane-graph.js`
+Directed lane graph over validated semantic map data.
+- Exports: `createLaneGraph()`, `LANE_INDEX_LIMITS`, `LANE_QUERY_DEFAULTS`
+- Imports: `./semantic-map.js`
+
+### `src/sim/autonomy/route-planner.js`
+Deterministic A* route planner over the directed lane graph.
+- Exports: `createRoutePlanner()`, `createRouteTask()`, `resolveDestination()`, `ROUTE_COST_MODEL`, `ROUTE_PLANNER_LIMITS`, `ROUTE_STATUS`, `TASK_STATUS`
+- Imports: `./semantic-map.js`
+
+### `src/sim/autonomy/semantic-map.js`
+Semantic map data: validation, immutable normalization and deterministic 120 m grid generation.
+- Exports: `deterministicHash()`, `validateMapData()`, `createGridMap()`, `MAP_SCHEMA_VERSION`, `ACCESS_CLASSES`, `MAP_LIMITS`
+
 ### `src/sim/autopilot.js`
 Demo autopilot: converts a race/car pair into player-style inputs.
 - Exports: `pursue()`
