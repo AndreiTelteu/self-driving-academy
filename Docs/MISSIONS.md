@@ -7,9 +7,14 @@ current base implements only four sprint race routes and best-lap storage
 instances, objective vocabulary from validated events/ticks, authoritative
 tick windows, incident budget, bounded event/reward registries, replay and
 attempt identities and verified snapshot/restore; `tests/missions.test.mjs`).
-The base still has no campaign/tutorial, daily set, XP ledger, reward
-settlement, challenge director, destructible decor or mission panels; those
-remain **Planned**. Proposed modules are marked `proposed: src/...`.
+PBI 329 adds the pure progression foundation in `src/sim/progress.js`
+(`tests/progress.test.mjs`): idempotent exact micro-XP ledger with fractional
+active-time carry and no debit path, versioned levels, active-time window
+exclusions, mission reward settlement (`mission-rewards-v1`) with additive
+unlocks/base capabilities, bounded registries and verified snapshot/restore.
+The base still has no campaign/tutorial, daily set, challenge catalog/director,
+mission panels or live persistence wiring; those remain **Planned**. Proposed
+modules are marked `proposed: src/...`.
 
 Authoritative ticks are 120 Hz. All tick windows and cooldowns below are
 expressed at 120 Hz; real-time values are marked seconds/milliseconds.
@@ -23,9 +28,9 @@ Related: [PRODUCT.md](PRODUCT.md), [ROADMAP.md](ROADMAP.md),
 | Concern | Proposed owner | Rule |
 | --- | --- | --- |
 | Validated facts | `proposed: src/sim/events.js` | Events carry stable ID, authoritative tick, session/world/learning identity and entity IDs. Only validated simulation facts feed missions. |
-| Mission definitions/tracker/rewards | `src/sim/missions.js` (implemented foundation, PBI 328; reward settlement remains planned PBI 329) | Stable definition IDs/versions, instances, objective progress, failure reasons, idempotency registries. |
+| Mission definitions/tracker/rewards | `src/sim/missions.js` (implemented foundation, PBI 328) and `src/sim/progress.js` (implemented foundation, PBI 329) | Stable definition IDs/versions, instances, objective progress, failure reasons, idempotency registries; mission reward settlement (`mission-rewards-v1`), additive unlocks and XP credit rows. |
 | Daily missions | `proposed: src/sim/daily.js` | Calendar, deterministic set generation, live daily progress, family/day reward identity. |
-| XP and levels | `proposed: src/sim/progress.js` | Separate `PlayerProgress` ledger; never embedded in `DrivingProfile`. |
+| XP and levels | `src/sim/progress.js` (implemented foundation, PBI 329) | Separate `PlayerProgress` micro-XP ledger, versioned levels, active-time accounting; never embedded in `DrivingProfile`. |
 | Challenges | `proposed: src/sim/challenges.js` | Catalog, pure evaluators, director/offers/lifecycle, personal records, reactions. |
 | Free play/Chaos | `proposed: src/core/sessions.js` | Session kinds, profile copy, accounting isolation, recovery/reset coordination. |
 | Destructible world | `proposed: src/world/destructible.js` | Decor state, play zones, impacts, structural exclusions, feedback/replay descriptors. |
@@ -126,9 +131,10 @@ authoritative `advance(tick)` windows and expiry, incident budget from real
 `COLLISION` events, replay/attempt limits, bounded event-identity and reward
 registries (idempotent at most once, preserved across `reset`) and verified
 snapshot/restore rejecting forged identities, definition/catalog versions,
-skipped attempts and stale ticks. Campaign catalogs, specialised evaluators,
-reward settlement/unlocks, XP/daily/challenges, UI and persistence wiring
-remain planned.
+skipped attempts and stale ticks. PBI 329 implements reward settlement and
+additive unlocks in `src/sim/progress.js` (`createMissionRewards`,
+`validateMissionRewardsSnapshot`). Campaign catalogs, specialised evaluators,
+daily/challenges, UI and live persistence wiring remain planned.
 
 ### 3.1 Definition and instance
 
@@ -396,6 +402,22 @@ All evaluators below are structurally read-only: `profileWrites: 0`,
 
 ### 5.1 Rewards and unlocks — schema `mission-rewards-v1`
 
+`Status: Implemented foundation (PBI 329)` — `src/sim/progress.js`
+(`createMissionRewards`, `validateMissionRewardsSnapshot`,
+`tests/progress.test.mjs`). Exposes separate `progress()`, `unlocks()` and
+`rewards()` read models plus `settle`, `recordAttemptFailure`, `resetMission`,
+`getGrantedReward`, `isRewardGranted`, `hasCapability`, `snapshot`/`restore`
+and `stats`. Settlement verifies the real frozen tracker catalog digest and
+re-queries the current COMPLETED instance; definition/catalog/reward caps fail
+closed atomically, unlocked capabilities are derived from granted reward rows
+and base capabilities are always first. Mission row `kind` equals the
+definition reward type (`XP`, `UNLOCK_CHALLENGE`, `UNLOCK_VEHICLE_CLASS`,
+`UNLOCK_ANALYSIS_TOOL`), with `status: 'GRANTED'`; unlock rows carry
+`capability`, `capabilityKind`, `targetId` and mission/version/reward
+provenance. `UNLOCK_*` capabilities map to `challenge:<id>`,
+`vehicle-class:<id>` and `analysis:<id>`. Live campaign/tracker wiring remains
+planned.
+
 - Three separate responses, never one opaque object:
   - `progress()` — per mission `LOCKED` / `AVAILABLE` / `COMPLETED`, missing
     prerequisites, attempts, `nextAttempt`, `playable`, `lastCompletedTick`,
@@ -445,6 +467,20 @@ All evaluators below are structurally read-only: `profileWrites: 0`,
   amounts used in examples (e.g. 100 XP) are calibration proposals.
 
 ## 6. XP and player progression
+
+`Status: Implemented foundation (PBI 329)` — `src/sim/progress.js`
+(`tests/progress.test.mjs`) implements `createPlayerProgress`, `xpEntryId`,
+`dailyRewardId`, `microXpForMs`, `levelThresholdMicroXp`, `levelForMicroXp`,
+`levelProgressForMicroXp`, `parsePlayerProgress` and
+`validatePlayerProgressSnapshot`. The pure controller exposes
+`creditMission`, `creditDaily`, `observeActiveTime`, `recordInput`,
+`readModel`, `snapshot`, `restore` and `stats`; live tick/input/persistence
+wiring and UI remain planned. Limits: 16,384 entries, 16,384 retained window
+keys, 1,000,000,000,000 micro-XP max amount per entry, 128 UTF-16 code units
+for `playerId`/namespace/instance IDs, 512 for cause IDs, 1,024 for entry IDs
+and 256 for mission reward identities/capabilities. Restore refuses
+`PLAYER_MISMATCH`, `XP_REGRESSION`, `LEVEL_REGRESSION`, `LEDGER_DIVERGED`
+and `STALE_CURSOR` before committing anything.
 
 ### 6.1 Separation from driving profile
 
@@ -502,6 +538,14 @@ read model reports `profileWrites: 0`.
   Offline gaps are counted as `unobservedMs`/`offlineGaps` and never credited.
 - Activity detection comes from real input activity (keyboard, pointer,
   wheel) through host listeners; AFK panels do not add listeners.
+- Implementation contract (PBI 329): `recordInput(realTimeMs)` records the
+  monotone activity fact and windows before any input fact are `AFK`; refusal
+  precedence is `OUTSIDE_ACADEMY`, `PAUSED`, `NOT_FOCUSED`, `BACKGROUND`,
+  `AFK`. `HAOS` (documented spelling) and `CHAOS` are both accepted
+  non-academy scopes and neither credits. Refused/duplicate windows advance
+  the cursor once and are retained in a bounded seen-window registry; gaps
+  add `unobservedMs`/`unobservedGaps`, and gaps above `maxObservationGapMs`
+  add `offlineGaps`. `controlMode` is stored in entry evidence only.
 
 ### 6.4 Levels and no-loss invariant
 
@@ -930,10 +974,12 @@ until a versioned schema explicitly renames it.
 - [ ] Comfort, follow, signals, city-copy, habit and fleet evaluators pass
       their dedicated pass/fail/refusal cases with structural read-only
       counters and 120 Hz windows.
-- [ ] Rewards settle once per identity, failed attempts consume attempt
-      numbers, unlocks are additive, base access never blocks existing taxis.
-- [ ] XP ledger sums exactly in micro-XP, carries fractional time, never
-      debits/lowers level, and rejects forged checkpoints.
+- [x] Rewards settle once per identity, failed attempts consume attempt
+      numbers, unlocks are additive, base access never blocks existing taxis
+      (PBI 329, `src/sim/progress.js`, `tests/progress.test.mjs`).
+- [x] XP ledger sums exactly in micro-XP, carries fractional time, never
+      debits/lowers level, and rejects forged checkpoints (PBI 329,
+      `src/sim/progress.js`, `tests/progress.test.mjs`).
 - [ ] Daily set has exactly 3 missions, at least one manual without learning,
       stable seed/reload, DST 23/24/25 h, rollback/forward rules and no
       offline/backlog XP.

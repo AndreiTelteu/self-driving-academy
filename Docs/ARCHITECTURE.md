@@ -43,10 +43,13 @@ capability marked `Status: Implemented in base`, `Status: Partial` or
 
 Most of the planned systems in those files do not exist in `src/` yet;
 `src/sim/fleet-registry.js` (PBI 308), `src/sim/fleet-health.js` (PBI 309),
-`src/sim/service-zones.js` (PBI 313), `src/sim/ride-demand.js` (PBI 314) and
-`src/sim/missions.js` (PBI 328, pure mission tracker foundation) are the
-implemented pure contracts listed under sim below. Do not cite planned module
-paths as implemented. [README.md](README.md) indexes all documents.
+`src/sim/service-zones.js` (PBI 313), `src/sim/ride-demand.js` (PBI 314),
+`src/sim/missions.js` (PBI 328, pure mission tracker foundation) and
+`src/sim/progress.js` (PBI 329, pure PlayerProgress micro-XP ledger, levels,
+active-time exclusions, mission reward settlement/unlocks and verified
+snapshots) are the implemented pure contracts listed under sim below. Do not
+cite planned module paths as implemented. [README.md](README.md) indexes all
+documents.
 
 ## Repository layout
 
@@ -174,7 +177,12 @@ reads the same overlay state.
   definitions, ACTIVE/COMPLETED/FAILED instances, eight objective types from
   validated events/ticks, authoritative tick windows, incident budget,
   replay/attempt identities, bounded event/reward registries and verified
-  snapshot/restore; not wired into the frame loop yet), and
+  snapshot/restore), `progress` (PBI 329: pure `PlayerProgress` idempotent
+  exact micro-XP ledger with fractional active-time carry and no debit path,
+  versioned levels, pause/focus/background/AFK/offline/Chaos/replay
+  exclusions, `mission-rewards-v1` settlement with additive unlocks/base
+  capabilities and verified bounded snapshot/restore; not wired into the frame
+  loop yet), and
   `autonomy/` pure foundations not yet wired to the frame loop: `semantic-map` (`autonomy-map-v1`
   validation and 120 m grid builder), `lane-graph` (immutable directed graph,
   projection and bounded spatial index), `route-planner` (deterministic A*
