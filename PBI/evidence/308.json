@@ -1,0 +1,11 @@
+{
+  "id": "308",
+  "criteriaSatisfied": true,
+  "result": "Pure deterministic fleet registry in src/sim/fleet-registry.js: validated frozen configuration (default 24 taxis + 40 civilians; ranges 20-30 and 20-40; capacity 70), atomic refusals with closed FLEET_REASONS, stable semantic IDs, seeded sedan/compact classes with explicit classPlan override, frozen monotonic per-vehicle state, common profile source binding and inheritance of active profile version on new vehicles, stable sorted list() and fixed report(), add/remove without normal ID reuse, idempotent dispose(), no Three.js/DOM/wall-clock/random dependencies. 11 deterministic tests and updated docs/CODE_MAP.",
+  "limitations": "Pure contract not yet wired into live actors, traffic, health, dispatch, UI or economy; mechanical class catalog src/sim/vehicle-classes.js remains planned; compatibility table allows sedan and compact for both TAXI and CIVILIAN per documented example. No browser smoke run needed for pure non-visual module.",
+  "checks": [
+    ["node", "tools/test.mjs", "fleet-registry"],
+    ["node", "tools/test.mjs"],
+    ["node", "tools/verify.mjs"]
+  ]
+}
