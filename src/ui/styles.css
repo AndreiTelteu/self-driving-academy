@@ -286,3 +286,110 @@ button {
 #options button {
   padding: clamp(6px, 1.13vh, 14px) 15px;
 }
+
+/* ---- accessible read-only panels (src/ui/panels.js) ------------------- */
+
+.panel-layer {
+  position: fixed;
+  inset: 0;
+  z-index: 8;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: min(4vmin, 28px);
+  background: rgba(3, 10, 18, .74);
+  backdrop-filter: blur(6px);
+}
+
+.panel-dialog {
+  width: min(760px, 100%);
+  max-height: 88vh;
+  overflow: auto;
+  padding: 18px 20px;
+  color: #eff7ff;
+  background: #0a1624f2;
+  border: 1px solid #3b5a72;
+  border-radius: 12px;
+  box-shadow: 0 24px 70px #000000a8;
+  user-select: text;
+  touch-action: auto;
+  scrollbar-width: thin;
+  scrollbar-color: #82f4de55 transparent;
+}
+
+.panel-dialog:focus-visible,
+.panel-trigger:focus-visible,
+.panel-button:focus-visible,
+.panel-body button:focus-visible {
+  outline: 2px solid #65f5e6;
+  outline-offset: 2px;
+}
+
+.panel-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.panel-title {
+  margin: 0;
+  font: italic 900 clamp(21px, 3.4vh, 34px) Arial, sans-serif;
+  letter-spacing: -.03em;
+}
+
+.panel-desc {
+  margin: 6px 0 12px;
+  color: #b9cbd9;
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.panel-status {
+  margin: 0 0 10px;
+  min-height: 1.35em;
+  color: #ffd28c;
+  font: 700 12px Consolas, 'Segoe UI', monospace;
+  overflow-wrap: anywhere;
+}
+
+.panel-status[data-empty="true"] {
+  margin-bottom: 0;
+  visibility: hidden;
+}
+
+.panel-body {
+  display: grid;
+  gap: 10px;
+}
+
+.panel-dialog button,
+.panel-trigger {
+  min-height: 34px;
+  padding: 7px 12px;
+  color: #f1f7ff;
+  text-align: left;
+  font: 800 13px 'Segoe UI', Arial, sans-serif;
+  letter-spacing: .02em;
+  background: #182435d9;
+  border: 1px solid #3f5b73;
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+.panel-dialog button:hover,
+.panel-trigger:hover {
+  background: #263d54;
+  border-color: #65a9bd;
+}
+
+.panel-dialog button[disabled] {
+  opacity: .48;
+  cursor: not-allowed;
+}
+
+.panel-close {
+  flex: none;
+  min-width: 76px;
+  text-align: center !important;
+}

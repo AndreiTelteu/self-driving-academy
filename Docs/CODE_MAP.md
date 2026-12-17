@@ -138,6 +138,10 @@ Kōryū, the rain serpent.
 ### `src/ui/hud.js`
 - Exports: `createHud()`
 
+### `src/ui/panels.js`
+SHUTO / EDENFALL — accessible read-only panel foundation.
+- Exports: `projectionSignature()`, `createNativeButton()`, `createPanelHost()`, `PANEL_TICK_HZ`, `PANEL_REFRESH_HZ`, `PANEL_REFRESH_TICKS`, `PANEL_REFRESH_INTERVAL_MS`, `PANEL_REFRESH_CODES`, `PANEL_HOST_CODES`, `PANEL_CLOSE_REASONS`, `PANEL_INTENT_CODES`
+
 ### `src/ui/photo.js`
 - Exports: `createPhotoStudio()`
 - Imports: `../core/three.js`
@@ -146,4 +150,4 @@ Kōryū, the rain serpent.
 
 ### `src/main.js`
 SHUTO / EDENFALL — application composition root.
-- Imports: `./core/crash.js`, `./core/three.js`, `./core/packs.js`, `./core/runtime.js`, `./render/surface.js`, `./render/optics.js`, `./render/sun.js`, `./sim/driver.js`, `./sim/race.js`, `./sim/autopilot.js`, `./world/city.js`, `./world/arcology.js`, `./world/tidal.js`, `./world/biome.js`, `./world/streets.js`, `./world/train.js`, `./world/props.js`, `./world/population.js`, `./world/wyrm.js`, `./world/traffic.js`, `./world/car.js`, `./fx/sound.js`, `./fx/effects.js`, `./ui/hud.js`, `./ui/atlas.js`, `./ui/photo.js`
+- Imports: `./core/crash.js`, `./core/three.js`, `./core/packs.js`, `./core/runtime.js`, `./render/surface.js`, `./render/optics.js`, `./render/sun.js`, `./sim/driver.js`, `./sim/race.js`, `./sim/autopilot.js`, `./world/city.js`, `./world/arcology.js`, `./world/tidal.js`, `./world/biome.js`, `./world/streets.js`, `./world/train.js`, `./world/props.js`, `./world/population.js`, `./world/wyrm.js`, `./world/traffic.js`, `./world/car.js`, `./fx/sound.js`, `./fx/effects.js`, `./ui/hud.js`, `./ui/atlas.js`, `./ui/photo.js`, `./ui/panels.js`

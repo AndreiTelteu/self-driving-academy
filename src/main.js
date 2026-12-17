@@ -38,6 +38,7 @@ import { createEffects } from './fx/effects.js';
 import { createHud } from './ui/hud.js';
 import { createAtlas } from './ui/atlas.js';
 import { createPhotoStudio } from './ui/photo.js';
+import { createPanelHost, PANEL_CLOSE_REASONS } from './ui/panels.js';
 
 const $ = (id) => document.getElementById(id);
 const url = new URLSearchParams(location.search);
@@ -194,6 +195,7 @@ function aerial() {
 let car;
 let frames = 0;
 let clock = 0;
+let simTick = 0;
 let wet = 0.93;
 let rain = 0.21;
 let dtBank = 0;
@@ -209,6 +211,7 @@ let displayFps = 0;
 let sec = 0;
 let fcount = 0;
 let hud;
+let panelHost;
 let toast = '';
 let toastTime = 0;
 const samples = new Float32Array(240);
@@ -406,6 +409,14 @@ function recover() {
 const mute = () => sound?.mute(params.paused || params.muted || studio.active);
 
 function pause(toggle = !params.paused) {
+  if (panelHost?.active) {
+    // A modal panel owns the pause state; closing it restores the prior mode.
+    params.paused = true;
+    keys.clear();
+    mute();
+    $('pause').hidden = true;
+    return;
+  }
   params.paused = toggle;
   keys.clear();
   mute();
@@ -482,6 +493,20 @@ function action(a, dir = 1) {
 function onKey(e) {
   const k = e.code;
   if (k === 'F5' || e.altKey || e.ctrlKey || e.metaKey) return;
+  if (panelHost?.active) {
+    // The host owns the global keys; Escape/Tab are routed to the modal panel.
+    if (k === 'Escape' || k === 'Tab') {
+      e.preventDefault();
+      if (!e.repeat) {
+        sound?.unlock();
+        panelHost.handleKey(k, e);
+      }
+      return;
+    }
+    // Native Enter/Space activation on focused buttons stays untouched.
+    if (!e.repeat) sound?.unlock();
+    return;
+  }
   if (k.startsWith('Arrow') || ['Tab', 'Space', 'Enter', 'F3', 'Home'].includes(k)) e.preventDefault();
   if (e.repeat) return;
   sound?.unlock();
@@ -540,7 +565,7 @@ document.addEventListener('visibilitychange', () => { if (document.hidden && !st
 
 let padBtns = [];
 function input() {
-  if (atlas.open) return;
+  if (atlas.open || panelHost?.active) return;
   const pad = navigator.getGamepads?.()[0];
   const axis = pad?.axes[0] || 0;
   const b = (i) => pad?.buttons[i]?.value || 0;
@@ -681,6 +706,8 @@ function advance(dt) {
     if (autopilot && race.mode === 'racing') Object.assign(controls, pursue(params.vehicle, race, state, wet));
     if (!cinema && race.mode !== 'countdown' && race.mode !== 'finish') driver.step(step, controls, wet, opponents);
     race.update(step, state, life.traffic, wet);
+    simTick += 1;
+    if (panelHost?.active) panelHost.update(simTick);
     dtBank -= step;
   }
   if (!params.paused) {
@@ -763,6 +790,46 @@ const atlas = createAtlas(api, (pos) => {
   notice('FAST TRAVEL');
   started = true;
 });
+const pauseFocusPort = {
+  suspendForPanel() {
+    const token = { paused: params.paused };
+    keys.clear();
+    params.paused = true;
+    $('pause').hidden = true;
+    $('touch').hidden = true;
+    $('mobileMenu').hidden = true;
+    mute();
+    last = performance.now();
+    return token;
+  },
+  resumeAfterPanel(token) {
+    params.paused = Boolean(token?.paused);
+    keys.clear();
+    hud?.panel();
+    $('touch').hidden = studio.active || cinema;
+    $('mobileMenu').hidden = studio.active || cinema;
+    mute();
+    last = performance.now();
+  },
+  restoreFocus(target) {
+    if (target && target !== document.body && typeof target.focus === 'function' && target.isConnected !== false && !target.disabled) {
+      target.focus();
+      if (document.activeElement === target) return true;
+    }
+    const canvas = $('gl');
+    if (canvas && typeof canvas.focus === 'function') {
+      if (!canvas.hasAttribute('tabindex')) canvas.setAttribute('tabindex', '-1');
+      canvas.focus();
+      return document.activeElement === canvas;
+    }
+    return false;
+  },
+  escape() {
+    return panelHost?.closeActive(PANEL_CLOSE_REASONS.ESCAPE);
+  },
+};
+panelHost = createPanelHost({ document, port: pauseFocusPort });
+api.panels = panelHost;
 await stage('CALCULATING REFLECTIONS', 0.81);
 weather(0);
 sync(0);
