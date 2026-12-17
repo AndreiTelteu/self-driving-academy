@@ -61,13 +61,13 @@ and boots from `src/main.js`.
 | Sprint race mode | Implemented | Four routes, best laps; kept as an arcade mode, not used as the target mission/taxi loop |
 | Target behaviour policy | Partial → Planned | Base has road-following pure pursuit; target lane graph, signals, STOP, priority, yield, lane change, pickup/dropoff and profile-driven policy are planned |
 | Fleet registry and shared style | Partial | Pure fleet registry in `src/sim/fleet-registry.js` (PBI 308): validated 24+40 defaults, 20–30/20–40 bounds, cap 70, stable semantic IDs, seeded `sedan`/`compact` classes, frozen per-vehicle state and applied profile reference. Live actors, authority propagation and shared style activation remain planned |
-| Control authority and driving modes | Partial | Pure `src/sim/modes.js` (PBI 290) with six `AUTO`/`MANUAL`/`LEARNING` transitions, single `PLAYER` seat, same-tick segment open/close records, remappable abstract actions and host input gates; composed passively in `src/main.js`. Live telemetry intake, fleet takeover, HUD mode label and profile/epoch barrier remain planned |
+| Control authority and driving modes | Partial | Pure `src/sim/modes.js` (PBI 290) with six `AUTO`/`MANUAL`/`LEARNING` transitions, single `PLAYER` seat, same-tick segment open/close records, remappable abstract actions and host input gates; composed passively in `src/main.js` with persisted settings/remaps (`src/core/settings.js`, PBI 345) resolving remapped host keys (`E`/`U`/`Z` defaults) into mode intents. Live telemetry intake, fleet takeover, HUD mode label and profile/epoch barrier remain planned |
 | Telemetry, opportunities, segments | Partial | Validated event bus and fixed-tick scheduler exist (`src/sim/events.js`) plus pure control authority/mode controller and segment open/close records (`src/sim/modes.js`, PBI 290); no telemetry recorder, opportunity identities, eligibility pipeline or learning jobs yet |
 | Learning pipeline and profiles | Planned | No parameter registry, estimator, profile versions, `learningEpoch`, activation barrier or history |
 | Taxi dispatch, rides, ETA, passenger, health | Partial | Pure fleet health in `src/sim/fleet-health.js` (PBI 309): closed states/facts, idempotent journal, claim/ride release coordination and scenario reset over injected ports; pure service zones, lane anchors, pairwise/circulation routes and closed no-access reports in `src/sim/service-zones.js` (PBI 313) over the pure lane graph/planner (PBI 300). Dispatch, rides, ETA, passenger markers and live fleet actors/composition remain planned |
 | Economy, reviews, KPI, company | Planned | No tariff, settlement, simulated reviews, buckets or company ledger |
 | Campaign, tutorial, daily, XP, challenges | Planned | No tracker, missions, calendar, XP ledger or challenge director |
-| Durable persistence and transfer | Partial → Planned | Only best laps in `localStorage`; no IndexedDB, checkpoints, autosave, `.sdasave` or profile export |
+| Durable persistence and transfer | Partial → Planned | Local IndexedDB repository foundation `src/core/persistence.js` (PBI 337) and repository-persisted versioned settings/`ControlPreferences` with monotonic versions and accessible Settings dialog (`src/core/settings.js`, `src/ui/settings-panel.js`, PBI 345); sprint best laps remain in `localStorage`; profile/segment/checkpoint domain writes, autosave, `.sdasave` and profile export/import remain planned |
 | Free play / Chaos, destruction, sliders | Planned | No session kinds, destructible decor, play zones or style sliders |
 | V2 extended catalog | Planned | No 80-key registry, pedestrian/hazard contexts or 15 extended challenges |
 | V3 walking | Deferred | Explicitly outside V1/V2 delivery |
@@ -86,8 +86,8 @@ added, but domain boundaries must remain:
 | Economy and company | `proposed: src/sim/economy.js`, `src/sim/company.js` | Tariffs, settlements, reviews, KPI buckets; optional separate company ledger |
 | Progression | `proposed: src/sim/missions.js`, `src/sim/daily.js`, `src/sim/progress.js`, `src/sim/challenges.js` | Campaign/tracker/rewards, daily calendar, XP ledger, challenge catalog/director/records |
 | Sessions and world play | `proposed: src/core/sessions.js`, `src/world/destructible.js` | Academy/Chaos isolation, recovery/reset, play zones, destructible state |
-| Persistence | `proposed: src/core/persistence.js`, `src/core/savefile.js`, `src/core/profile-transfer.js` | IndexedDB repository, autosave/checkpoints/retention, `.sdasave`, profile export/import |
-| UI | `proposed: src/ui/fleet-panel.js`, `kpi-panel.js`, `company-panel.js`, `mission-panel.js`, `daily-panel.js`, `progress-panel.js`, `challenge-panel.js`, `save-panel.js`, `settings-panel.js` | Native, read-only projections and host intent ports; never owners of game state |
+| Persistence | `src/core/settings.js` (implemented, PBI 345: versioned settings/`ControlPreferences`, remap and repository `settings` row service), `src/core/persistence.js` (implemented foundation, PBI 337), `proposed: src/core/savefile.js`, `src/core/profile-transfer.js` | IndexedDB repository, settings/defaults/versioned key remaps, autosave/checkpoints/retention, `.sdasave`, profile export/import |
+| UI | `src/ui/settings-panel.js` (implemented, PBI 345: accessible settings dialog on `panels.js`), `proposed: src/ui/fleet-panel.js`, `kpi-panel.js`, `company-panel.js`, `mission-panel.js`, `daily-panel.js`, `progress-panel.js`, `challenge-panel.js`, `save-panel.js` | Native, read-only projections and host intent ports; never owners of game state |
 
 All proposed factories are wired by `src/main.js`. Cross-domain state
 (`sim`, `city`, `skywellSources`, and future session/profile/fleet identity
@@ -418,9 +418,13 @@ without contaminating academy progression.
   Academy (new version with barrier, zero progress/records transfer) and
   save-failure behavior that keeps the current world.
 - Implement style sliders and settings/HUD polish, first-person driver camera
-  refinement, fleet/ride list, mode indicator and accessible panels. All UI
-  panels use native buttons/dialogs, trap focus, close on Escape via the pause
-  focus port, add no global listeners and do no tick work while closed.
+  refinement, fleet/ride list, mode indicator and accessible panels. Persisted
+  settings/`ControlPreferences`, remappable mode action keys and the Settings
+  dialog are implemented in PBI 345 (`src/core/settings.js`,
+  `src/ui/settings-panel.js`, `O` hotkey/pause row); style sliders, fleet/ride
+  list and mode indicator remain planned. All UI panels use native
+  buttons/dialogs, trap focus, close on Escape via the pause focus port, add no
+  global listeners and do no tick work while closed.
 - Mount the live destruction and recovery paths against real physics/incident
   events; no camera-dependent destruction.
 

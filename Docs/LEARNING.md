@@ -87,8 +87,9 @@ See the proposed fleet/taxi key map (`E` take over in `MANUAL`, `U` request
 validates remappable abstract action bindings (`TAKE_MANUAL`, `REQUEST_LEARNING`,
 `RETURN_TO_AUTO`, `LEAVE_LEARNING`) against the reserved base keys (`M`, `L`,
 `G`, driving/menu keys) and exposes `PROPOSED_MODE_BINDINGS` with `E`/`U`/`Z`
-free and `LEAVE_LEARNING` still unbound; concrete host bindings and the remap
-UI remain planned (PBI 345/347).
+free and `LEAVE_LEARNING` still unbound; persisted remaps, the Settings dialog
+and live host dispatch into `submitIntent` are implemented in PBI 345
+(`src/core/settings.js`, `src/ui/settings-panel.js`, `src/main.js`).
 
 Rules:
 

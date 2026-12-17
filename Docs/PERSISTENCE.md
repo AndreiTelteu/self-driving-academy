@@ -7,10 +7,18 @@ repository `self-driving-academy` (local format
 Web Locks single-writer role, JSON record validation and size limits, atomic
 multi-store transactions with deterministic crash injection, and migration
 export/recovery. The base sprint best-lap storage in `localStorage` under
-`shuto.sprint.v1.<routeIndex>` in `src/sim/race.js` remains. Profile/segment/
-checkpoint domain writes, bounded autosave, retention, `.sdasave`, profile
-export/import and their UI are **Planned** and use proposed modules marked
-`proposed: src/...`.
+`shuto.sprint.v1.<routeIndex>` in `src/sim/race.js` remains. **Implemented
+settings (PBI 345):** `src/core/settings.js` owns the documented defaults,
+strict `ControlPreferences` validation, monotonic versions, key remapping with
+base-key/duplicate refusal, and the repository `settings` row service
+(`playerId` key, missing rows load defaults with `settingsSource: DEFAULTS`,
+reset/version changes only on real differences, writes only on real changes).
+When IndexedDB or the Web Locks writer role is unavailable, changes apply in
+memory and report `SETTINGS_APPLIED_NOT_SAVED` with the real reason rather than
+pretending durability; `src/ui/settings-panel.js` exposes the accessible
+Settings dialog. Profile/segment/checkpoint domain writes, bounded autosave,
+retention, `.sdasave`, profile export/import and their UI are **Planned** and
+use proposed modules marked `proposed: src/...`.
 
 Numeric sizes, quotas and budgets are calibration/target proposals unless
 explicitly stated as existing base facts. Related documents:
@@ -69,6 +77,8 @@ economy or world state there; those use the repository and file formats below.
 | Module | Responsibility |
 | --- | --- |
 | `src/core/persistence.js` | Implemented foundation (PBI 337): IndexedDB repository/ports, single-writer lock, schema steps, record validation, transactions and migration export/recovery. Planned here: segment/checkpoint helpers, bounded autosave pipeline, retention. |
+| `src/core/settings.js` | Implemented (PBI 345): versioned settings/`ControlPreferences`, key remap validation/resolution and repository `settings` row service with `DEFAULTS`/`REPOSITORY`/invalid/unavailable sources and honest applied-not-saved fallback. |
+| `src/ui/settings-panel.js` | Implemented (PBI 345): native accessible Settings dialog on `panels.js`; sends remap/preference/reset intents to the settings service and renders real save/refusal status. |
 | `proposed: src/core/savefile.js` | Canonical JSON, SHA-256 envelope, `.sdasave` build/read/preview/staged atomic import. |
 | `proposed: src/core/profile-transfer.js` | Driving-profile export/import validation, V1→V2 profile document migration and explicit activation handoff. |
 | `proposed: src/ui/save-panel.js` | Save/load/export/profile dialogs, progress/cancel, preview summary and confirmation. |
@@ -317,7 +327,17 @@ run in the tick. Slow storage never blocks tick progress; it increases
   contract including `ControlPreferences` and its monotonic version. Missing
   rows load documented defaults with `settingsSource: DEFAULTS`; no preference
   is invented. Reset writes documented defaults and moves preference version
-  only when values actually change.
+  only when values actually change. **Implemented (PBI 345,
+  `src/core/settings.js`):** rows are `{ playerId, body: { settingsVersion: 1,
+  controlPreferences } }` with `schemaVersion = 1`, monotonic `version`, the
+  four remappable mode action bindings and preferences (`cameraMode`, `units`,
+  `quality`, `weather`, `muted`); base keys (`M`, `L`, `G`, driving/menu keys
+  and `O`) stay reserved, duplicates are refused, and no-op/refused mutations
+  neither bump the version nor write. Invalid rows fail closed to defaults with
+  `DEFAULTS_INVALID`; missing IndexedDB or Web Locks writer role keeps changes
+  in memory and reports `applied not saved` instead of claiming a durable
+  write. Settings writes touch only the `settings` store and never
+  profile/progress rows.
 - Daily, XP, challenges, economy/company and world state are persisted as
   coherent checkpoint slots/rows owned by their domains and validated by their
   real parsers. A row exceeding the body budget is refused (`BODY_TOO_LARGE`),

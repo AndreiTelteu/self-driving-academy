@@ -54,13 +54,14 @@ index.html                 DOM + boot overlay + HUD/studio/pause elements
 vendor/three.min.js        Three.js r160 UMD (MIT)
 public/assets/packs/       10 binary Blender packs + manifest.json
 src/main.js                composition root, frame loop, input, camera, sim API
-src/core/                  three boundary, pack loader, runtime, Eden geometry, crash
+src/core/                  three boundary, pack loader, runtime, persistence,
+                           versioned settings/remap, Eden geometry, crash
 src/render/                surface, HDR optics (+ optional WebGPU), sun study
-src/sim/                   driver physics, race director, demo autopilot
+src/sim/                   driver physics, race director, demo autopilot, modes
 src/world/                 city, streets, arcology, tidal, biome, population,
                            fleet, traffic, car, wyrm, props, train
 src/fx/                    AudioWorklet synthesis, rain/spray/skid effects
-src/ui/                    canvas HUD, north-up atlas, photo studio, panel foundation, styles
+src/ui/                    canvas HUD, north-up atlas, photo studio, panel foundation, settings dialog, styles
 tools/                     static server, manifest, code map, verify, smoke
 Docs/                      base architecture + target design docs (see Docs/README.md)
 artifacts/                 ignored smoke-test output (smoke.png)
@@ -118,7 +119,8 @@ reads the same overlay state.
   authority: six `AUTO`/`MANUAL`/`LEARNING` transitions, single `PLAYER` seat,
   same-tick segment records, remappable abstract actions, host input gates,
   optional `CONTROL_MODE_CHANGED` bus events; composed passively in
-  `src/main.js`), `fleet-registry` (pure 24/40
+  `src/main.js`, whose host keys resolve remapped mode actions through
+  persisted settings), `fleet-registry` (pure 24/40
   taxi/civilian registry: validated configuration, stable IDs, seeded
   `sedan`/`compact` classes, frozen per-vehicle state and profile reference,
   counts/report/dispose; not wired into live traffic yet), `fleet-health` (pure
@@ -147,7 +149,14 @@ reads the same overlay state.
 - **fx** — `sound` (AudioWorklet DSP: engine, tyres, road, rain, waterfalls,
   train, wyrm), `effects` (rain, spray, skid trails).
 - **ui** — `hud` (instruments, minimap, menu/results), `atlas` (north-up map +
-  fast travel), `photo` (still camera studio).
+  fast travel), `photo` (still camera studio), `panels` (shared accessible
+  read-only dialog foundation), `settings-panel` (persisted settings/remap
+  dialog on `panels.js`, intents only, zero global listeners).
+- **core** — `settings` (PBI 345: versioned `ControlPreferences`, documented
+  defaults, remap validation/resolution via `src/sim/modes.js`, repository
+  `settings` store service with explicit `DEFAULTS`/`REPOSITORY`/invalid/
+  unavailable sources and applied-not-saved fallback), `persistence` (PBI 337
+  local IndexedDB repository foundation).
 
 ## Coordinate and unit conventions
 
@@ -357,7 +366,15 @@ fullscreen shader. `forceGL` (URL `?gl`) skips WebGPU.
   Panels send actions through host intent ports and expose real result/refusal
   codes; they add no `window`/`document` listeners or globals. `main.js` owns
   the single `createPanelHost(...)` instance (`sim.panels` under `?test`) and
-  restores the exact prior pause mode when a modal closes.
+  restores the exact prior pause mode when a modal closes; its visible-canvas
+  focus fallback picks `#gpu` in WebGPU presentation mode and `#gl` otherwise.
+- `src/ui/settings-panel.js` mounts the `settings` dialog (`O` hotkey / pause
+  row) on that host: remappable mode action keys, persisted preferences
+  (camera, units, quality, weather, audio) and reset. It sends only intent
+  calls to `src/core/settings.js` (repository `settings` store via
+  `src/core/persistence.js`, PBI 337); no-op/refused actions neither bump the
+  monotonic preference version nor write, and storage/Web Locks failures keep
+  the in-memory change while reporting `SETTINGS_APPLIED_NOT_SAVED`.
 - `src/ui/styles.css` styles the boot overlay, touch controls, pause panel,
   photo studio and the `.panel-*` dialog/trigger classes.
 
@@ -370,8 +387,11 @@ fullscreen shader. `forceGL` (URL `?gl`) skips WebGPU.
 - Keyboard commands in `main.js`: `KeyI` photo, `Home` home gate, `KeyL` sky,
   `KeyJ` tour, `KeyR`/`Enter` race, `KeyY` demo, `KeyQ` route, `KeyT` weather,
   `KeyC` cam, `KeyG` vehicle, `KeyV` color, `KeyH` hud, `KeyB` recover, `KeyF`
-  fullscreen, `KeyM` muted, `F3` fps, `KeyX` free drive, `Escape`/`KeyP` pause,
-  `Tab` atlas. Gamepad buttons/axes and touch buttons feed the same bindings.
+  fullscreen, `KeyM` muted, `F3` fps, `KeyX` free drive, `KeyO` settings,
+  `Escape`/`KeyP` pause, `Tab` atlas. The remapped mode action defaults
+  (`KeyE` take manual, `KeyU` request learning, `KeyZ` return to auto,
+  `LEAVE_LEARNING` unbound) resolve from persisted settings and submit intents
+  to `sim.modes`. Gamepad buttons/axes and touch buttons feed the same bindings.
 - Camera modes `updateCamera(dt)` include orbit drag, look-back with Shift,
   speed-dependent FOV/distance, 120 m junction wall clamping, cockpit/driver-cam
   eye positions and impact/heave/pitch/roll shake. `aerial()` is a 48 s,
@@ -430,15 +450,21 @@ All other textures, atlases, HUD art and audio are procedural (see
   probe for `src/ui/panels.js`: mounts a read-only `sim.panels` probe dialog,
   sends real Tab/Shift+Tab/Escape keys, checks focus trap/restoration, pause
   round-trip, closed zero reads/renders and zero global listeners.
+- `tools/probe-settings.mjs` — headless Chrome probe for PBI 345: opens Settings
+  with `O`, verifies accessibility/focus/zero global listeners, remaps
+  `TAKE_MANUAL` to `K` through the dialog, checks reserved/duplicate refusal,
+  mode action dispatch, preference application and load/save/reload through the
+  IndexedDB `settings` store.
 
 ## `?test` API
 
 Under `?test`, `window.sim` is the same object as `runtime.sim` plus debug
 handles: `params, options, race, action, pause, notice, controls, keys, state,
-car, studio, cinema, started, autopilot, modes, ui, panels, data()` and, attached on
-first paint: `studioControls, layers, train, wyrm, population, tidal, arcology,
-biome, props, scene, renderer, camera, resetAt, surface, life, city, streets,
-optics, driver, probeRT, envRT, advance, sync, atlas, hud, events, scheduler`.
+car, studio, cinema, started, autopilot, modes, ui, panels, settings,
+settingsPanel, data()` and, attached on first paint: `studioControls, layers,
+train, wyrm, population, tidal, arcology, biome, props, scene, renderer,
+camera, resetAt, surface, life, city, streets, optics, driver, probeRT, envRT,
+advance, sync, atlas, hud, events, scheduler`.
 `sim.data()` returns frames, fps/p99, resolution, optics mode, draw
 calls/triangles, clock, authoritative simulation tick, player pose/speed,
 weather, race mode/rank and traffic count.

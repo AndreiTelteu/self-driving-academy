@@ -31,7 +31,13 @@ propuse sunt marcate `proposed: src/...` și nu există încă în cod.
 - **Asseturi**: 10 pack-uri binare `.bin` în `public/assets/packs/` cu 192 de
   mesh-uri, 524.227 vertecși, 13.861.885 bytes (~13,9 MB); texturile,
   plăcuțele, cadranele și tot sunetul (AudioWorklet) sunt procedurale.
-- **Persistență**: doar timpii `best lap` ai rutelor de sprint în `localStorage`
+- **Persistență**: repository-ul local IndexedDB `self-driving-academy` (schema v2,
+  writer unic prin Web Locks) păstrează setările versionate/`ControlPreferences`
+  în store-ul `settings` (PBI 345, `src/core/settings.js`); lipsa rândului
+  încarcă valorile implicite documentate cu `settingsSource: DEFAULTS`, resetul
+  schimbă versiunea doar la diferențe reale, iar fallback-ul fără IndexedDB/Web
+  Locks aplică doar în memorie și raportează explicit `applied not saved`.
+  Timpii `best lap` ai rutelor de sprint rămân în `localStorage`
   (`shuto.sprint.v1.<routeIndex>`).
 
 ## Pornire rapidă
@@ -42,6 +48,8 @@ npm run verify          # pack-uri, sintaxă, importuri/exporturi, globals, refe
 npm run docs:map        # regenerează Docs/CODE_MAP.md din graful de module
 npm run assets:manifest # regenerează public/assets/packs/manifest.json
 npm run test:smoke      # Chrome headless: primul frame + race/pause/map/photo → artifacts/smoke.png
+npm test                # teste deterministe Node (domeniu + panouri)
+node tools/probe-settings.mjs  # Chrome headless: remapare setări + reload
 ```
 
 Deschide `http://localhost:5173/?test` pentru build-ul automatizabil: expune
@@ -68,6 +76,8 @@ WebGL2, ocolind post-procesul WebGPU.
 | `B` | Recover / întoarcere pe șosea |
 | `Esc` / `P` | Pauză și meniul Pit Lane |
 | `Home` | Înapoi la poarta de start (reset zona inițială) |
+| `O` | Dialogul Settings (preferințe persistate și remapare acțiuni de mod) |
+| `E` / `U` / `Z` | Preluare manuală / cerere learning / revenire la auto (remapabile în Settings; `LEAVE_LEARNING` pornește nedefinit) |
 
 Gamepad-ul și controalele touch (pe pointer coarse) sunt mapate pe același set
 de taste/axe.
@@ -80,8 +90,9 @@ de taste/axe.
   lumii, bucla de frame, input-ul, camerele și API-ul `sim`. Modulele exportă
   fabrici (`createX`) și nu se construiesc la import.
 - `src/core/` — granița Three.js (`three.js`), încărcarea pack-urilor (`packs.js`),
-  starea cross-domain (`runtime.js`), decodorul de geometrie (`geometry.js`),
-  suprafața de eroare la boot (`crash.js`).
+  starea cross-domain (`runtime.js`), repository-ul IndexedDB (`persistence.js`),
+  modelul versionat de setări/`ControlPreferences` și remapare (`settings.js`),
+  decodorul de geometrie (`geometry.js`), suprafața de eroare la boot (`crash.js`).
 - `src/render/` — `surface.js` (carosabil ud + reflexie plană + cer), `optics.js`
   (HDR + post stack GLSL/WebGPU), `sun.js` (umbre).
 - `src/sim/` — `driver.js` (fizica mașinii), `race.js` (rute, porți, AI rival,
@@ -97,7 +108,8 @@ de taste/axe.
   urme de cauciuc).
 - `src/ui/` — `hud.js` (instruments, meniu, rezultate), `atlas.js` (hartă),
   `photo.js` (studio), `panels.js` (fundația dialogurilor accesibile read-only,
-  10 Hz open-only, zero listener-e globale), `styles.css`.
+  10 Hz open-only, zero listener-e globale), `settings-panel.js` (dialogul nativ
+  Settings pe hostul de panouri, intenții către serviciul de setări), `styles.css`.
 
 Ordinea de construcție a lumii este critică:
 `renderer/optics → surface → city → arcology → tidal → biome → streets → train →

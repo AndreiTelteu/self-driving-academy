@@ -393,3 +393,65 @@ button {
   min-width: 76px;
   text-align: center !important;
 }
+
+/* ---- settings dialog (src/ui/settings-panel.js) ------------------------ */
+
+.settings-section-title {
+  margin: 6px 0 0;
+  font: 800 12px 'Segoe UI', Arial, sans-serif;
+  letter-spacing: .12em;
+  text-transform: uppercase;
+  color: #8ff1e2;
+}
+
+.settings-hint,
+.settings-info {
+  margin: 0;
+  color: #b9cbd9;
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.settings-info {
+  margin-top: 4px;
+  color: #ffd28c;
+  font: 700 12px Consolas, 'Segoe UI', monospace;
+}
+
+.settings-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 7px 10px;
+  background: #101d2c;
+  border: 1px solid #2b4358;
+  border-radius: 6px;
+}
+
+.settings-label {
+  color: #e6f1fb;
+  font-size: 13px;
+}
+
+.settings-key,
+.settings-value {
+  color: #ffd28c;
+  font-family: Consolas, 'Segoe UI', monospace;
+}
+
+.settings-controls {
+  display: flex;
+  gap: 6px;
+  flex: none;
+}
+
+.settings-button {
+  min-width: 72px;
+  text-align: center !important;
+}
+
+.settings-reset {
+  justify-self: start;
+  border-color: #8a5a4f;
+}
