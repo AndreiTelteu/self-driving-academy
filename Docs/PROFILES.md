@@ -47,10 +47,19 @@ their activations with checksums, monotonic sequence/learning epoch, atomic
 version+activation transactions and fail-closed restore over the repository
 stores `profiles` and `profileActivations`; it is a factory over the repository
 port, not yet wired live, and profile export/import documents remain planned.
-Live fleet actors, live persistence composition and export/import UI/flows are
-not wired yet; the base still persists only sprint best times in
-`localStorage` under `shuto.sprint.v1.<routeIndex>` for the four sprint routes
-in `src/sim/race.js`, unrelated to driving profiles.
+PBI 310 (`src/sim/fleet-actors.js`) binds the live 24-taxi + 40-civilian
+population in `src/main.js` to the real common-tick activation controller: every
+actor (including off-camera and future vehicles) receives the same applied
+profile version at the same tick, while already-decided opportunities keep their
+prior decision/profile version until the next decision tick. The existing F2
+learning/profile panel composition in `src/main.js` still writes the separate
+hero harness; fleet activation is exposed through the live fleet handle
+(`publishProfileActivation`/`applyActivation`) and uses the same immutable
+profile store versions as its style resolver. Live persistence composition,
+export/import UI/flows and full learning-panel integration over fleet actors
+remain planned; the base still persists only sprint best times in `localStorage`
+under `shuto.sprint.v1.<routeIndex>` for the four sprint routes in
+`src/sim/race.js`, unrelated to driving profiles.
 
 `Status: Implemented in base` — `src/core/runtime.js` is the only sanctioned
 home for cross-domain mutable state (`sim`, `city`, `skywellSources`), and
@@ -75,6 +84,7 @@ actors and persistence remain planned.
 | `src/sim/learning.js` (implemented foundation, PBI 297) | Bounded serial job queue/worker, epoch-ledger recomposition, materialized closed-segment live adapter, activation publication coordination, persistent explanations and bounded notification feed (`candidate validat, nu publicat` RESULT, real-activation-only PUBLISHED); live telemetry/fleet/persistence wiring remains planned, UI feedback implemented in PBI 346 |
 | `proposed: src/sim/telemetry.js` | Mode/segment lifecycle and telemetry facts referenced by profile provenance |
 | `proposed: src/world/fleet.js` (existing file, planned extension) | Fleet registry profile reference and atomic activation at a common tick |
+| `src/sim/fleet-actors.js` (implemented foundation, PBI 310) | Live authoritative taxis/civilians bound to the common-tick activation controller over the real fleet registry; future vehicles read the active/pending profile source, decisions fence the applied version |
 | `src/ui/learning-panel.js` (implemented, PBI 346) | Accessible learning/profile dialog on `panels.js`: profile summary/active-pending target, base-to-head immutable version history with barriered restore, active-version key rows (reserved/unobserved/NO_EVIDENCE_RECORD), new-profile/style-reset controls with confirmation and real refusal codes, confirmed `MANUAL_TUNING` sliders, explanation frame/timeline and bounded transient notifications fed by real learning results |
 | `proposed: src/ui/save-profile.js` | Save/load/export/import profile & savefile dialogs (PBI 344 follow-up) |
 
@@ -284,8 +294,10 @@ Style sliders stage an immutable draft bound to one exact profile version:
 
 `Status: Partial` — the pure controller (`createActivationController`, PBI 296)
 implements the pending command, common-tick atomic plan/rollback and profile
-source over an injected fleet registry port; live fleet actor composition
-remains planned.
+source over an injected fleet registry port; PBI 310 composes it over the real
+fleet registry for the live 24 + 40 actors in `src/sim/fleet-actors.js` and
+`src/main.js` (common tick verified for off-camera and future actors; full
+learning UI/barrier integration over the fleet remains partial).
 
 Activation is a single fleet-wide transaction, not a per-vehicle decision.
 

@@ -47,6 +47,7 @@ import { createSettingsPanel } from './ui/settings-panel.js';
 import { createProfileStore, validateProfileDelta } from './sim/profiles.js';
 import { createLiveLearningLoop } from './sim/learning.js';
 import { createManualTuningController } from './sim/manual-tuning.js';
+import { createFleetActors, createLiveFleetConfiguration } from './sim/fleet-actors.js';
 import {
   createLearningNotificationView,
   createLearningPanel,
@@ -172,6 +173,7 @@ let learningPanel = null;
 let learningService = null;
 let learningNotifications = null;
 let learning = null;
+let fleetActors = null;
 let autopilot = false;
 let cinema = false;
 let tourStart = 0;
@@ -814,6 +816,7 @@ function advance(dt) {
     Object.assign(previous, state);
     scheduler.advance(simTick);
     modes.step(simTick);
+    if (fleetActors) fleetActors.step(simTick);
     if (autopilot && race.mode === 'racing') Object.assign(controls, pursue(params.vehicle, race, state, wet));
     if (!cinema && race.mode !== 'countdown' && race.mode !== 'finish') driver.step(step, controls, wet, opponents);
     race.update(step, state, life.traffic, wet);
@@ -892,8 +895,9 @@ const api = {
   get started() { return started; },
   get autopilot() { return autopilot; },
   get modes() { return modes; },
+  get fleetActors() { return fleetActors; },
   get ui() { return { time: clock, wet, rain, toast, toastTime, fps: displayFps, combo, points, mode: optics.mode, vehicles: life.traffic, camYaw, dragging: !!drag }; },
-  data: () => ({ serpent, mode: optics.mode, width: optics.rt.width, height: optics.rt.height, fps: displayFps, p99, frames, draw: renderer.info.render.calls, tris: renderer.info.render.triangles, clock, tick: simTick, x: state.x, z: state.z, v: state.speed, yaw: state.yaw, wet, rain, race: race.mode, rank: race.rank, traffic: life.traffic.length }),
+  data: () => ({ serpent, mode: optics.mode, width: optics.rt.width, height: optics.rt.height, fps: displayFps, p99, frames, draw: renderer.info.render.calls, tris: renderer.info.render.triangles, clock, tick: simTick, x: state.x, z: state.z, v: state.speed, yaw: state.yaw, wet, rain, race: race.mode, rank: race.rank, traffic: life.traffic.length, fleet: fleetActors ? fleetActors.counts() : null, fleetPlayerVehicleId: fleetActors ? fleetActors.playerVehicleId : null }),
 };
 runtime.sim = api;
 hud = createHud(api);
@@ -961,6 +965,28 @@ const learningBase = learningStore.createBase({
 });
 if (!learningBase.ok) throw new Error('Profile base creation failed: ' + (learningBase.code || 'UNKNOWN'));
 const learningBaseVersionId = learningBase.versionId;
+fleetActors = createFleetActors({
+  configuration: createLiveFleetConfiguration({
+    sessionId: 'session:local',
+    worldEpoch: 0,
+    scenarioId: 'shuto-live-city',
+    seed: 20261217,
+    namespace: 'shuto:live',
+    taxiCount: 24,
+    civilianCount: 40,
+    profileId: learningProfileId,
+    versionId: learningBaseVersionId,
+  }),
+  engineVersion: learningEngineVersion,
+  authority: modes,
+  playerId: 'player:local',
+  avoid: [{ x: -3, z: 68, radiusM: 3.5 }],
+  styleResolver: (versionId, profileId) => {
+    if (profileId !== learningProfileId) return null;
+    const version = learningStore.getVersion(versionId);
+    return version && version.profileId === profileId ? version : null;
+  },
+});
 const learningFleetStates = new Map([
   ['vehicle:hero:0', { tick: 0, controlMode: 'AUTO', appliedProfileVersion: learningBaseVersionId }],
   ['vehicle:hero:1', { tick: 0, controlMode: 'AUTO', appliedProfileVersion: learningBaseVersionId }],

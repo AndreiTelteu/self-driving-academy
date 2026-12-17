@@ -139,7 +139,12 @@ Status: Partial
 
 ## 2. Desired Actor Model
 
-Status: Planned
+Status: Partial — PBI 310 implements the canonical live fleet actor record and
+single-ownership model for taxis/civilians in `src/sim/fleet-actors.js`
+(composed in `src/main.js` on the fixed tick; render presentation and the live
+rules adapter remain planned). The base `src/world/traffic.js` instanced traffic
+remains a separate temporary ambient implementation until PBI 311/312 migrate
+it; no second simulation of the same fleet actor exists.
 
 ### 2.1 Actor categories and single ownership
 
