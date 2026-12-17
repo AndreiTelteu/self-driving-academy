@@ -42,9 +42,10 @@ capability marked `Status: Implemented in base`, `Status: Partial` or
   daily/challenges/XP, free play and durable saves/transfer.
 
 Most of the planned systems in those files do not exist in `src/` yet;
-`src/sim/fleet-registry.js` (PBI 308) is the implemented pure fleet registry
-contract listed under sim below. Do not cite planned module paths as
-implemented. [README.md](README.md) indexes all documents.
+`src/sim/fleet-registry.js` (PBI 308) and `src/sim/fleet-health.js` (PBI 309)
+are the implemented pure fleet contracts listed under sim below. Do not cite
+planned module paths as implemented. [README.md](README.md) indexes all
+documents.
 
 ## Repository layout
 
@@ -116,8 +117,12 @@ reads the same overlay state.
   urgent invalidations and a 6-tick decision cache), `fleet-registry` (pure 24/40
   taxi/civilian registry: validated configuration, stable IDs, seeded
   `sedan`/`compact` classes, frozen per-vehicle state and profile reference,
-  counts/report/dispose; not wired into live traffic yet), and `autonomy/` pure
-  foundations not yet wired to the frame loop: `semantic-map` (`autonomy-map-v1`
+  counts/report/dispose; not wired into live traffic yet), `fleet-health` (pure
+  closed availability/fact/reset coordinator over injected
+  registry/dispatcher/lifecycle/demand/ETA ports: bounded idempotent fact
+  journal, claim/ride release, availability filtering, integrity report and
+  idempotent scenario reset; not wired into live dispatch/actors yet), and
+  `autonomy/` pure foundations not yet wired to the frame loop: `semantic-map` (`autonomy-map-v1`
   validation and 120 m grid builder), `lane-graph` (immutable directed graph,
   projection and bounded spatial index) and `route-planner` (deterministic A*
   with versioned cache and cooperative tasks).

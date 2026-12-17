@@ -77,6 +77,15 @@ become on top of the current Three.js base in
   frozen per-vehicle state (`tick`, `controlMode`, `appliedProfileVersion`),
   profile-source binding, counts/report and idempotent `dispose()`. It is not
   yet wired into live actors, traffic rendering, health, dispatch or UI.
+- `src/sim/fleet-health.js` (`Status: Implemented in base`, PBI 309): pure fleet
+  health coordinator over injected registry/dispatcher/lifecycle/demand/ETA
+  ports. It implements the closed `AVAILABLE`/`BLOCKED`/`DAMAGED`/`OFFLINE`
+  states, six closed external facts with table release/terminal reasons,
+  idempotent `factId` memory (1024) and bounded fact journal (256), per-taxi
+  claim/ride release coordination, availability filtering (excludes
+  blocked/damaged/offline/claimed/player-driven), the integrity `report()`
+  oracle and idempotent scenario reset with stats/profiles policies. It is not
+  yet wired into live actors, physical fact producers or dispatch composition.
 
 `Status: Planned` — the following target pieces remain planned:
 
@@ -85,7 +94,8 @@ become on top of the current Three.js base in
   `src/sim/fleet-registry.js`);
 - actor-based traffic simulation with persistent identity, route/context and
   complete civil autonomy;
-- fleet health states/facts, scenario reset, taxi claims release through health;
+- live wiring of fleet health facts to physical/world producers and dispatch/ride
+  composition (the pure `src/sim/fleet-health.js` contract exists);
 - live selection of arbitrary taxi/civilian, camera-only selection, player
   takeover/release, fleet panel, fleet markers on minimap/atlas;
 - fleet persistence, save/restore or fleet economy integration.
@@ -128,15 +138,16 @@ follow it.
 | --- | --- |
 | `proposed: src/sim/vehicle-classes.js` | authored mechanical class catalog (`sedan`, `compact`): mass, dimensions, grip, acceleration/braking/top-speed envelopes and compatibility matrix |
 | `src/sim/fleet-registry.js` | pure registry (implemented, PBI 308): configuration validation, stable IDs, seeded deterministic class assignment, per-vehicle state, profile reference, report |
+| `src/sim/fleet-health.js` | pure health coordinator (implemented, PBI 309): closed facts/state, idempotent fact journal, claim/ride release coordination, scenario reset over injected ports |
 | `proposed: src/sim/fleet-actors.js` | authoritative live actors: pose, lane/route, control authority, spawn/remove, selection read model, takeover/release pose reconciliation |
-| `proposed: src/sim/fleet-health.js` | closed health facts/state, idempotent fact journal, claim/ride release coordination, scenario reset |
 | `proposed: src/world/actor-traffic.js` | render adapter mapping live actors to the existing 15 instanced batches and view-cone culling; does not own simulation state |
 | `proposed: src/ui/fleet-panel.js` | accessible read-only fleet/rides panel and filter contract; host owns selection/takeover/release commands |
 | `proposed: src/world/taxi-markers.js` | world markers and passenger indicator (see [TAXI.md](TAXI.md)) |
 | `proposed: src/sim/lane-graph.js` | directed grid lane graph and route search needed by actor routes and taxi dispatch (see [TAXI.md](TAXI.md) §3.2) |
 
-`src/sim/fleet-registry.js` is implemented in base (PBI 308); the other rows in
-this table remain proposed. `src/world/traffic.js` is
+`src/sim/fleet-registry.js` (PBI 308) and `src/sim/fleet-health.js` (PBI 309)
+are implemented in base as pure modules; the other rows in this table remain
+proposed. `src/world/traffic.js` is
 `Status: Implemented in base` and remains the current traffic implementation
 until the actor migration phases in §6 replace its simulation ownership.
 `src/world/fleet.js` remains the immutable asset decoder throughout.
@@ -484,13 +495,18 @@ The host owns these bindings and all key listeners; panels never add
 
 ## 5. Fleet health
 
-`Status: Planned` — `proposed: src/sim/fleet-health.js`
+`Status: Implemented in base` — `src/sim/fleet-health.js` (PBI 309, pure
+contract over injected ports; live fact producers and composition wiring remain
+planned).
 
 `createFleetHealth({ dispatcher, lifecycle, demand, eta, registry })` links real
 taxi identities to dispatch claims, rides, demand and ETA. It does not invent
 damage, infer blocks from speed, repair bodies or create a parallel taxi
 identity. Facts are explicit external inputs from the physical/world/composition
-owner and are applied exactly.
+owner and are applied exactly. Implemented ports: registry `get/list/state/
+updateState` (+ `configuration.profile.versionId`), dispatcher `claim/claims/
+status/setTaxiStatus/release/reset`, lifecycle `tick/activeRides/closeRide/
+reset`, and demand/ETA `reset`.
 
 ### 5.1 States and closed facts
 
@@ -598,11 +614,10 @@ them in reverse order once.
 `Status: Planned` — additive phases; each phase keeps `npm run verify` clean and
 the first-frame boot rule intact.
 
-1. **Pure contracts.** `fleet-registry` is implemented in base as
-   `src/sim/fleet-registry.js` (PBI 308); add `vehicle-classes` and
-   `fleet-health` as pure factories with deterministic CPU tests. No traffic
-   change; existing `createLife` and race behavior remain untouched. Asset
-   decoder stays as is.
+1. **Pure contracts.** `fleet-registry` (PBI 308) and `fleet-health` (PBI 309)
+   are implemented in base as pure factories with deterministic CPU tests;
+   `vehicle-classes` remains planned. No traffic change; existing `createLife`
+   and race behavior remain untouched. Asset decoder stays as is.
 2. **Registry-backed actors in shadow/compatibility mode.** Create actors from
    the registry on the real grid lanes using the proposed lane graph; spawn
    positions/velocities should follow the existing lane parameterization for
@@ -634,7 +649,10 @@ the first-frame boot rule intact.
 
 ## 7. Scenario reset
 
-`Status: Planned` — integrated through `fleet-health.reset(...)`
+`Status: Implemented in base` — pure reset orchestration through
+`src/sim/fleet-health.js` `reset(...)` (PBI 309); live composition wiring with
+the real demand/dispatcher/lifecycle/ETA modules remains scheduled with those
+modules.
 
 `reset({ tick, stats, profiles })` is the only operation that rewinds the fleet
 scenario. Policies are explicit and do not leak across domains:

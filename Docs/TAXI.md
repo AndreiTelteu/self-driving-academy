@@ -51,8 +51,9 @@ in [ECONOMY.md](ECONOMY.md).
 
 - ride requests/schedule, queues, dispatch, taxi claims, ride lifecycle FSM;
 - pickup/dropoff zones, speed/dwell proof, ETA/progress, passenger markers;
-- live fleet actors/health and taxi integration of the pure fleet registry
-  implemented in `src/sim/fleet-registry.js` (PBI 308);
+- live fleet actors and taxi integration of the pure fleet registry (PBI 308)
+  and fleet health (PBI 309) modules in `src/sim/fleet-registry.js` and
+  `src/sim/fleet-health.js`;
 - tarifare/settlement, reviews, KPI, company finance/evolution/panels.
 
 ---
@@ -88,7 +89,7 @@ Proposed files (except `src/sim/fleet-registry.js`, implemented in PBI 308):
 | `proposed: src/sim/taxi-service.js` | pickup/dropoff gate evaluation, ETA/progress, live ride composition |
 | `proposed: src/sim/taxi-autopilot.js` | route-following AI taxi driver with anchor stop/dwell |
 | `src/sim/fleet-registry.js` (implemented, PBI 308) | stable taxi/civilian identities, classes and per-vehicle state |
-| `proposed: src/sim/fleet-health.js` | availability facts and scenario reset |
+| `src/sim/fleet-health.js` (implemented, PBI 309) | availability facts and scenario reset |
 | `proposed: src/world/taxi-markers.js` | world markers `P`/`S`/`D`, passenger indicator, zone feedback |
 | `proposed: src/ui/taxi-hud.js` | HUD ride strip, ETA interval, progress, phase, reason |
 | `proposed: src/ui/fleet-panel.js` | fleet/rides panel (read-only, 10 Hz, accessible) |
@@ -910,7 +911,8 @@ remaining claim, then records health. Health never infer damage from speed/rende
 
 ## 13. Scenario reset
 
-`Status: Planned`
+`Status: Partial` — pure reset orchestration is implemented in
+`src/sim/fleet-health.js` (PBI 309); live composition wiring is planned.
 
 `reset({ tick, stats: 'RESET'|'PRESERVE', profiles: 'RESET'|'PRESERVE' })`
 rewinds the scenario coherently, monotonic tick preserved:
