@@ -1,0 +1,17 @@
+{
+  "id": "312",
+  "criteriaSatisfied": true,
+  "result": "Traffic rendering adapter migration: pure deterministic presentation planner (src/sim/traffic-presentation.js) and Three.js actor-traffic adapter (src/world/actor-traffic.js) consuming authoritative sim.fleetActors snapshots into the existing 15 instanced batches x 112 capacity with preserved 5-design/3-LOD thresholds, padded cone culling/distance cull, FX windows and compatibility view; src/world/traffic.js keeps pool/material/optics/rivals with ambient fallback only opt-in (never stepped alongside actors); main.js composes actors-mode life, syncs derived near-camera view in the fixed 120 Hz loop and render-only updates with quality-3 presentation-only low LOD; race rivals stay separate and excluded from fleet counts. 12 deterministic tests and passing smoke/traffic-adapter/fleet/panel/settings/learning browser probes; updated docs/CODE_MAP.",
+  "limitations": "Live main.js composition of live-rules.js remains PBI 321; legacy contact/yield fields on derived view entries are not yet actor/health facts; class-to-design map is provisional; legacy race-start grid hold applies only to opt-in ambient fallback (adapter exposes explicit raceHolds); <8 ms p95 fleet budget not measured; authoritative 64-actor near-camera density is sparser than legacy ambient circuit (5 near/1 drawn at spawn) while scene remains visible and fallback remains optional. Pre-existing Three.js shader warnings are not failures.",
+  "checks": [
+    ["node", "tools/test.mjs", "traffic-adapter"],
+    ["node", "tools/test.mjs"],
+    ["node", "tools/verify.mjs"],
+    ["node", "tools/smoke.mjs"],
+    ["node", "tools/probe-panel-foundation.mjs"],
+    ["node", "tools/probe-settings.mjs"],
+    ["node", "tools/probe-learning-ui.mjs"],
+    ["node", "tools/probe-fleet-actors.mjs"],
+    ["node", "tools/probe-traffic-adapter.mjs"]
+  ]
+}
