@@ -1,0 +1,11 @@
+{
+  "id": "299",
+  "criteriaSatisfied": true,
+  "result": "Pure metrics module in src/sim/metrics.js: deterministic service (17 identities), behaviour/compliance (closed outcomes, per-kind + ALL row, bounded reaction/speed/headway histograms) and passenger comfort metrics (real speed-sample intervals, inclusive suppression windows, catalog comfort thresholds, optional real lateral capability, versioned score, separate impacts) with cumulative + fixed 120 Hz tick-window aggregates, bounded idempotency FIFO and histograms, frozen snapshots with historyScans 0 and snapshotCalls, UNAVAILABLE/value null + closed reasons for missing data, explicit sideEffects zero XP/profile/learning writes, pure KPI and mission adapters and 10 Hz read helper. 19 deterministic tests (20 selected by filter) and updated docs/CODE_MAP.",
+  "limitations": "Pure contracts only: not wired into main.js/runtime, live telemetry/ride/fleet producers or live consumers (economy/KPI/UI). Segment compaction/storage, live 10 Hz passenger capture, KPI buckets, reviews and UI remain later PBIs. Lateral comfort violations require caller-supplied real lateralCapabilityMps2; absent capability is never fabricated. Service exposure/opportunity context and per-window context are explicit caller facts with no internal clock. No browser smoke run because no game/UI/runtime changes.",
+  "checks": [
+    ["node", "tools/test.mjs", "metrics"],
+    ["node", "tools/test.mjs"],
+    ["node", "tools/verify.mjs"]
+  ]
+}

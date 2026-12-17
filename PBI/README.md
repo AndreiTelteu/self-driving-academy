@@ -9,10 +9,10 @@
 | Haos și conținut | F | 4 | 0 | 0 / 4 | `░░░░░░░░░░` 0% |
 | Interfață | A, B, C, D, E | 6 | 0 | 2 / 8 | `██░░░░░░░░` 25% |
 | Misiuni și progres | D | 8 | 0 | 0 / 8 | `░░░░░░░░░░` 0% |
-| Moduri și learning | A | 6 | 0 | 4 / 10 | `████░░░░░░` 40% |
+| Moduri și learning | A | 4 | 1 | 5 / 10 | `█████░░░░░` 50% |
 | Persistență | E | 6 | 0 | 1 / 7 | `█░░░░░░░░░` 14% |
 | Release | F, G | 2 | 0 | 0 / 2 | `░░░░░░░░░░` 0% |
-| Total | - | 56 | 0 | 16 / 72 | `██░░░░░░░░` 22% |
+| Total | - | 54 | 1 | 17 / 72 | `██░░░░░░░░` 24% |
 <!-- loop-pbi:progress:end -->
 
 # Backlog Kanban SHUTO / EDENFALL
