@@ -16,6 +16,8 @@ import './core/crash.js';
 import { THREE as T } from './core/three.js';
 import { loadPacks } from './core/packs.js';
 import { runtime } from './core/runtime.js';
+import { createSettingsService, SETTINGS_ACTION_LABELS, SETTINGS_PLAYER_ID } from './core/settings.js';
+import { createIndexedDbAdapter, createPersistenceRepository } from './core/persistence.js';
 import { createSurface } from './render/surface.js';
 import { createOptics } from './render/optics.js';
 import { createSunStudy } from './render/sun.js';
@@ -41,6 +43,7 @@ import { createHud } from './ui/hud.js';
 import { createAtlas } from './ui/atlas.js';
 import { createPhotoStudio } from './ui/photo.js';
 import { createPanelHost, PANEL_CLOSE_REASONS } from './ui/panels.js';
+import { createSettingsPanel } from './ui/settings-panel.js';
 
 const $ = (id) => document.getElementById(id);
 const url = new URLSearchParams(location.search);
@@ -150,6 +153,11 @@ const modes = createControlAuthority({
 });
 
 const studio = createPhotoStudio(camera, optics, keys, () => action('photo'));
+const settings = createSettingsService({
+  playerId: SETTINGS_PLAYER_ID,
+  repository: createPersistenceRepository({ adapter: createIndexedDbAdapter() }),
+});
+let settingsPanel = null;
 let autopilot = false;
 let cinema = false;
 let tourStart = 0;
@@ -420,6 +428,62 @@ function recover() {
 
 const mute = () => sound?.mute(params.paused || params.muted || studio.active);
 
+function mirrorModeBindings(bindings) {
+  const current = modes.bindings;
+  let same = true;
+  for (const action of Object.keys(bindings)) {
+    if (current[action] !== bindings[action]) {
+      same = false;
+      break;
+    }
+  }
+  if (same) return;
+  modes.remapBindings(bindings);
+}
+
+function applyPreferencesToParams(preferences) {
+  if (!preferences) return;
+  const camChanged = params.cam !== preferences.cameraMode;
+  const qualityChanged = params.quality !== preferences.quality;
+  params.cam = preferences.cameraMode;
+  params.quality = preferences.quality;
+  params.weather = preferences.weather;
+  params.muted = preferences.muted;
+  if (camChanged) {
+    snap = true;
+    orbit = lift = 0;
+  }
+  if (qualityChanged) {
+    scale = 1;
+    samplesCount = 0;
+    p99 = 0;
+    resize();
+  }
+  mute();
+  hud?.panel();
+  dirty = true;
+}
+
+settings.subscribe((event) => {
+  const cp = event.settings.controlPreferences;
+  mirrorModeBindings(cp.bindings);
+  applyPreferencesToParams(cp.preferences);
+});
+
+function requestModeAction(action) {
+  const seat = modes.seat;
+  const vehicleId = (seat && seat.vehicleId)
+    || modes.activeVehicleId
+    || (params.vehicle ? 'vehicle:hero:1' : 'vehicle:hero:0');
+  const result = modes.submitIntent({ tick: modes.nextTick, vehicleId, action });
+  if (result.ok) {
+    notice((SETTINGS_ACTION_LABELS[action] || action).toUpperCase());
+  } else {
+    notice('MODE ' + (result.reason || result.code || 'REFUSED'));
+  }
+  return result;
+}
+
 function pause(toggle = !params.paused) {
   if (panelHost?.active) {
     // A modal panel owns the pause state; closing it restores the prior mode.
@@ -438,6 +502,10 @@ function pause(toggle = !params.paused) {
 
 function action(a, dir = 1) {
   dirty = true;
+  if (a === 'settings') {
+    panelHost?.toggle('settings', { tick: simTick });
+    return;
+  }
   if (a === 'photo') {
     studio.enable(!studio.active);
     drag = null;
@@ -487,7 +555,9 @@ function action(a, dir = 1) {
     params[a] = (params[a] + dir + vals.length) % vals.length;
     notice(vals[params[a]].toUpperCase());
     if (a === 'quality') { scale = 1; samplesCount = 0; p99 = 0; resize(); }
-    if (a === 'cam') { snap = true; orbit = lift = 0; }
+    if (a === 'cam') { snap = true; orbit = lift = 0; settings.setPreference('cameraMode', params.cam); }
+    if (a === 'quality') settings.setPreference('quality', params.quality);
+    if (a === 'weather') settings.setPreference('weather', params.weather);
     if (a === 'vehicle') {
       if (race.mode !== 'free') race.stop();
       autopilot = false;
@@ -498,7 +568,7 @@ function action(a, dir = 1) {
     }
     if (a === 'color') car.paint.color.setHex(paints[params.color]);
   }
-  if (a === 'muted' || a === 'hud' || a === 'fps') { params[a] = !params[a]; mute(); if (a === 'muted') notice(params.muted ? 'AUDIO OFF' : 'AUDIO ON'); }
+  if (a === 'muted' || a === 'hud' || a === 'fps') { params[a] = !params[a]; mute(); if (a === 'muted') { notice(params.muted ? 'AUDIO OFF' : 'AUDIO ON'); settings.setPreference('muted', params.muted); } }
   if (params.paused && !atlas.open) hud?.panel();
 }
 
@@ -511,12 +581,19 @@ function onKey(e) {
       e.preventDefault();
       if (!e.repeat) {
         sound?.unlock();
+        if (k === 'Tab' && settingsPanel?.capturing()) settingsPanel.cancelCapture();
         panelHost.handleKey(k, e);
       }
       return;
     }
     // Native Enter/Space activation on focused buttons stays untouched.
-    if (!e.repeat) sound?.unlock();
+    if (!e.repeat) {
+      sound?.unlock();
+      if (settingsPanel?.capturing()) {
+        const handled = settingsPanel.handleKey(k);
+        if (handled !== null) e.preventDefault();
+      }
+    }
     return;
   }
   if (k.startsWith('Arrow') || ['Tab', 'Space', 'Enter', 'F3', 'Home'].includes(k)) e.preventDefault();
@@ -533,9 +610,11 @@ function onKey(e) {
   if (k === 'Escape' || k === 'KeyP') { pause(); return; }
   if (params.paused) { hud?.key(k); return; }
   keys.add(k);
-  const commands = { KeyI: 'photo', Home: 'home', KeyL: 'light', KeyJ: 'tour', KeyR: 'race', KeyY: 'demo', KeyQ: 'route', KeyT: 'weather', KeyC: 'cam', KeyG: 'vehicle', KeyV: 'color', KeyH: 'hud', KeyB: 'reset', KeyF: 'fullscreen', KeyM: 'muted', F3: 'fps', KeyX: 'free' };
-  if (commands[k]) action(commands[k]);
-  if (k === 'Enter') action('race');
+  const commands = { KeyI: 'photo', Home: 'home', KeyL: 'light', KeyJ: 'tour', KeyR: 'race', KeyY: 'demo', KeyQ: 'route', KeyT: 'weather', KeyC: 'cam', KeyO: 'settings', KeyG: 'vehicle', KeyV: 'color', KeyH: 'hud', KeyB: 'reset', KeyF: 'fullscreen', KeyM: 'muted', F3: 'fps', KeyX: 'free' };
+  if (commands[k]) { action(commands[k]); return; }
+  if (k === 'Enter') { action('race'); return; }
+  const modeAction = settings.resolveAction(k);
+  if (modeAction) requestModeAction(modeAction);
 }
 addEventListener('keydown', onKey);
 addEventListener('keyup', (e) => keys.delete(e.code));
@@ -831,11 +910,12 @@ const pauseFocusPort = {
       target.focus();
       if (document.activeElement === target) return true;
     }
-    const canvas = $('gl');
-    if (canvas && typeof canvas.focus === 'function') {
+    for (const id of ['gl', 'gpu']) {
+      const canvas = $(id);
+      if (!canvas || canvas.hidden || typeof canvas.focus !== 'function') continue;
       if (!canvas.hasAttribute('tabindex')) canvas.setAttribute('tabindex', '-1');
       canvas.focus();
-      return document.activeElement === canvas;
+      if (document.activeElement === canvas) return true;
     }
     return false;
   },
@@ -845,6 +925,10 @@ const pauseFocusPort = {
 };
 panelHost = createPanelHost({ document, port: pauseFocusPort });
 api.panels = panelHost;
+settingsPanel = createSettingsPanel({ host: panelHost, settings });
+api.settings = settings;
+api.settingsPanel = settingsPanel;
+settings.init().catch(() => {});
 await stage('CALCULATING REFLECTIONS', 0.81);
 weather(0);
 sync(0);

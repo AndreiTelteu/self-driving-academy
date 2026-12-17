@@ -1319,10 +1319,10 @@ test('abstract actions remap without base key collisions and new actions install
   const accessorBindings = {};
   Object.defineProperty(accessorBindings, 'TAKE_MANUAL', {
     enumerable: true,
-    get() { return 'KeyO'; },
+    get() { return 'Digit9'; },
   });
   assert.equal(validateModeBindings(accessorBindings).reason, MODE_REASONS.ACCESSOR_FIELD);
-  const symbolBindings = { TAKE_MANUAL: 'KeyO' };
+  const symbolBindings = { TAKE_MANUAL: 'Digit9' };
   symbolBindings[Symbol('x')] = 1;
   assert.equal(validateModeBindings(symbolBindings).reason, MODE_REASONS.SYMBOL_FIELD);
   assert.equal(
@@ -1333,15 +1333,15 @@ test('abstract actions remap without base key collisions and new actions install
     TAKE_MANUAL: 'KeyE',
     REQUEST_LEARNING: 'KeyU',
     RETURN_TO_AUTO: 'KeyZ',
-    LEAVE_LEARNING: 'KeyO',
+    LEAVE_LEARNING: 'Digit9',
   }, { requireAll: true });
   assert.equal(remapped.ok, true);
-  assert.equal(remapped.bindings.LEAVE_LEARNING, 'KeyO');
+  assert.equal(remapped.bindings.LEAVE_LEARNING, 'Digit9');
 
   // Pure key evaluation rejects blocked context and resolves remapped actions.
   assert.equal(evaluateModeKey({ code: 'KeyE' }).action, 'TAKE_MANUAL');
   const remappedEval = evaluateModeKey({
-    code: 'KeyO',
+    code: 'Digit9',
     bindings: remapped.bindings,
   });
   assert.equal(remappedEval.ok, true);
@@ -1376,11 +1376,11 @@ test('abstract actions remap without base key collisions and new actions install
     TAKE_MANUAL: 'KeyE',
     REQUEST_LEARNING: 'KeyU',
     RETURN_TO_AUTO: 'KeyZ',
-    LEAVE_LEARNING: 'KeyO',
+    LEAVE_LEARNING: 'Digit9',
   });
   assert.equal(remap.ok, true);
-  assert.equal(remap.bindings.LEAVE_LEARNING, 'KeyO');
-  assert.equal(authority.resolveAction('KeyO'), 'LEAVE_LEARNING');
+  assert.equal(remap.bindings.LEAVE_LEARNING, 'Digit9');
+  assert.equal(authority.resolveAction('Digit9'), 'LEAVE_LEARNING');
   assert.equal(authority.stats().pendingIntents, 0);
   assert.equal(clearCalls.length, 1);
   assert.equal(clearCalls[0].reason, INPUT_CLEAR_REASONS.REMAP);
@@ -1641,7 +1641,7 @@ test('capacity, identity bounds, context checks and disposal are finite and fail
   assert.equal(disposable.step(1).reason, MODE_REASONS.DISPOSED);
   assert.equal(disposable.selectVehicle('vehicle:1').reason, MODE_REASONS.DISPOSED);
   assert.equal(disposable.syncHost({ paused: true }).reason, MODE_REASONS.DISPOSED);
-  assert.equal(disposable.remapBindings({ TAKE_MANUAL: 'KeyO' }).reason, MODE_REASONS.DISPOSED);
+  assert.equal(disposable.remapBindings({ TAKE_MANUAL: 'Digit9' }).reason, MODE_REASONS.DISPOSED);
   assert.equal(disposable.clearInput(INPUT_CLEAR_REASONS.PAUSE).reason, MODE_REASONS.DISPOSED);
   assertCanonicalEqual(authority.snapshot(), independentBefore, 'other controllers remain independent');
 });

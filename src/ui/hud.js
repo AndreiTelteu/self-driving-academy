@@ -242,7 +242,7 @@ export function createHud(app){
     ['race','START RACE','R'],['demo','WATCH SHOWRUN','Y'],['tour','CITY FLIGHT','J'],...(touch?[]:[['photo','PHOTO STUDIO','I']]),...(r.mode==='free'?[]:[['free','LEAVE EVENT','X']]),
     ['vehicle','CAR',o.vehicle[p.vehicle]],['color','PAINT',o.color[p.color]],['cam','CAMERA',o.cam[p.cam]],
     ['light','SKY',o.light[p.light]],['weather','WEATHER',o.weather[p.weather]],['quality','GRAPHICS',o.quality[p.quality]],
-    ['muted','AUDIO',p.muted?'Off':'On'],['hud','HUD',p.hud?'On':'Off'],['reset','BACK ON ROAD','B'],['fullscreen','FULL SCREEN','F']];
+    ['muted','AUDIO',p.muted?'Off':'On'],['hud','HUD',p.hud?'On':'Off'],['settings','SETTINGS','O'],['reset','BACK ON ROAD','B'],['fullscreen','FULL SCREEN','F']];
    sel=min(sel,rows.length-1);
    for(const [i,row] of rows.entries()){
     let [cmd,name,val]=row,b=document.createElement('button'),v=document.createElement('b');
@@ -260,6 +260,7 @@ export function createHud(app){
  }
  function menuKey(k){
   if(k==='Escape')return app.pause(false);
+  if(k==='KeyO')return app.action('settings');
   if(k==='ArrowDown'||k==='KeyS'||k==='Tab')sel=(sel+1)%rows.length;
   else if(k==='ArrowUp'||k==='KeyW')sel=(sel+rows.length-1)%rows.length;
   else if(['ArrowLeft','ArrowRight','Enter','Space','KeyA','KeyD'].includes(k)){

@@ -485,16 +485,16 @@ planned.
 
 ### 4.6 Proposed keys and current bindings
 
-`Status: Planned` — proposed, not bound in the base. Current
-`src/main.js` `commands` already use `KeyI, Home, KeyL, KeyJ, KeyR, KeyY, KeyQ,
-KeyT, KeyC, KeyG, KeyV, KeyH, KeyB, KeyF, KeyM, F3, KeyX, Escape, KeyP, Tab`.
+`Status: Planned` — proposed, not bound in the base, except the mode actions
+`E`/`U`/`Z` now persisted and remappable through PBI 345 Settings
+(`src/core/settings.js`, `src/ui/settings-panel.js`): `E` takes manual control,
+`U` requests learning and `Z` returns to auto; `LEAVE_LEARNING` starts unbound.
+Current `src/main.js` `commands` already use `KeyI, Home, KeyL, KeyJ, KeyR, KeyY, KeyQ,
+KeyT, KeyC, KeyG, KeyV, KeyH, KeyB, KeyF, KeyM, KeyO, F3, KeyX, Escape, KeyP, Tab`.
 In particular `M` is already mute, `L` is light, `G` is vehicle selection; the
-old notes' takeover keys cannot be reused unchanged. Proposed unbound keys to
-validate when implementing:
+old notes' takeover keys cannot be reused unchanged. Remaining proposed unbound
+keys to validate when implementing:
 
-- `E` — take over selected fleet vehicle in `MANUAL`;
-- `U` — request `LEARNING` takeover/switch (only when eligible owner exists);
-- `Z` — return player-driven actor to `AUTO`;
 - `N` — open the fleet/rides panel;
 - `K` — open KPI/company economy panel (see [ECONOMY.md](ECONOMY.md)).
 

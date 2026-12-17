@@ -28,7 +28,7 @@ Press **Enter** to race, **X** for free drive, or **J** for the cinematic tour.
   volumetric rain and tyre spray.
 - **Audio**: fully procedural engine, road, rain and biome sound (AudioWorklet).
 - **UI**: instruments, pit-lane menu, north-up district map, photo studio with
-  PNG export.
+  PNG export, and the accessible persisted Settings dialog (`O`).
 
 ## Controls
 
@@ -48,6 +48,8 @@ Press **Enter** to race, **X** for free drive, or **J** for the cinematic tour.
 | `B` | Recover / reset |
 | `X` | Free drive |
 | `Esc` / `P` | Pause |
+| `O` | Settings dialog (persisted preferences + remappable mode actions) |
+| `E` / `U` / `Z` | Take manual control / request learning / return to auto (remappable; `LEAVE_LEARNING` starts unbound) |
 
 Touch controls appear automatically on coarse-pointer devices.
 
@@ -57,13 +59,13 @@ Touch controls appear automatically on coarse-pointer devices.
 index.html               DOM shell
 vendor/three.min.js      Three.js r160 (MIT)
 public/assets/packs/     10 binary Blender packs + manifest
-src/core/                Three boundary, packs, runtime registry, Eden geometry
+src/core/                Three boundary, packs, runtime registry, Eden geometry, settings
 src/render/              wet surface, HDR optics, sun study
-src/sim/                 vehicle physics, race, autopilot
+src/sim/                 vehicle physics, race, autopilot, control modes
 src/world/               city, streets, architecture, nature, cars, traffic
 src/fx/                  audio, rain, spray, skid trails
-src/ui/                  HUD, map, photo studio
-tools/                   dev server, manifest, code map, verify
+src/ui/                  HUD, map, photo studio, accessible panels, settings dialog
+tools/                   dev server, manifest, code map, verify, browser probes
 Docs/                    architecture, data formats, assets + target design docs
 AGENTS.md                the agent operating manual — start there
 ```
@@ -79,6 +81,8 @@ are described by `public/assets/packs/manifest.json`.
 npm run verify       # packs, syntax, imports/exports, globals, asset refs
 npm run docs:map     # regenerate the module map
 npm run test:smoke   # headless Chrome: first frame + race/pause/map/photo
+npm test             # deterministic Node domain/panel tests
+node tools/probe-settings.mjs  # headless Chrome: settings remap + reload
 ```
 
 The smoke test writes `artifacts/smoke.png`.

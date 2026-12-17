@@ -293,6 +293,7 @@ export const BASE_COMMAND_BINDINGS = Object.freeze({
   KeyM: 'muted',
   F3: 'fps',
   KeyX: 'free',
+  KeyO: 'settings',
 });
 export const BASE_COMMAND_CODES = Object.freeze(Object.keys(BASE_COMMAND_BINDINGS));
 

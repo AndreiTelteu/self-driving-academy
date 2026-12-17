@@ -26,6 +26,11 @@ Local IndexedDB persistence repository (PBI 337).
 Cross-domain runtime state.
 - Exports: `runtime`
 
+### `src/core/settings.js`
+Versioned player settings and control preferences (PBI 345).
+- Exports: `keyLabelForCode()`, `preferenceValueLabel()`, `nextPreferenceValue()`, `validateControlPreferences()`, `validateSettingsDocument()`, `validateSettingsRow()`, `loadSettingsFromRow()`, `resolveSettingsAction()`, `evaluateSettingsKey()`, `createSettings()`, `createSettingsService()`, `SETTINGS_VERSION`, `SETTINGS_SCHEMA_VERSION`, `CONTROL_PREFERENCES_SCHEMA_VERSION`, `SETTINGS_STORE`, `SETTINGS_PLAYER_ID`, `SETTINGS_HOTKEY`, `SETTINGS_TICK_HZ`, `SETTINGS_LIMITS`, `SETTINGS_SOURCES`, `SETTINGS_REASONS`, `SETTINGS_STORAGE_STATES`, `SETTINGS_ACTION_LABELS`, `CAMERA_MODE_OPTIONS`, `QUALITY_OPTIONS`, `WEATHER_OPTIONS`, `UNIT_OPTIONS`, `UNIT_OPTION_LABELS`, `SETTINGS_PREFERENCE_SPECS`, `DEFAULT_BINDINGS`, `DEFAULT_PREFERENCES`, `DEFAULT_CONTROL_PREFERENCES`, `SETTINGS_DEFAULTS`, `SETTINGS_RESERVED_KEYS`
+- Imports: `../sim/modes.js`
+
 ### `src/core/three.js`
 Boundary to the vendored Three.js build.
 - Exports: `THREE`
@@ -225,8 +230,13 @@ SHUTO / EDENFALL — accessible read-only panel foundation.
 - Exports: `createPhotoStudio()`
 - Imports: `../core/three.js`
 
+### `src/ui/settings-panel.js`
+Accessible settings dialog (PBI 345).
+- Exports: `createSettingsPanel()`, `SETTINGS_PANEL_ID`
+- Imports: `../core/settings.js`
+
 ## Composition root
 
 ### `src/main.js`
 SHUTO / EDENFALL — application composition root.
-- Imports: `./core/crash.js`, `./core/three.js`, `./core/packs.js`, `./core/runtime.js`, `./render/surface.js`, `./render/optics.js`, `./render/sun.js`, `./sim/driver.js`, `./sim/race.js`, `./sim/autopilot.js`, `./sim/events.js`, `./sim/modes.js`, `./world/city.js`, `./world/arcology.js`, `./world/tidal.js`, `./world/biome.js`, `./world/streets.js`, `./world/train.js`, `./world/props.js`, `./world/population.js`, `./world/wyrm.js`, `./world/traffic.js`, `./world/car.js`, `./fx/sound.js`, `./fx/effects.js`, `./ui/hud.js`, `./ui/atlas.js`, `./ui/photo.js`, `./ui/panels.js`
+- Imports: `./core/crash.js`, `./core/three.js`, `./core/packs.js`, `./core/runtime.js`, `./core/settings.js`, `./core/persistence.js`, `./render/surface.js`, `./render/optics.js`, `./render/sun.js`, `./sim/driver.js`, `./sim/race.js`, `./sim/autopilot.js`, `./sim/events.js`, `./sim/modes.js`, `./world/city.js`, `./world/arcology.js`, `./world/tidal.js`, `./world/biome.js`, `./world/streets.js`, `./world/train.js`, `./world/props.js`, `./world/population.js`, `./world/wyrm.js`, `./world/traffic.js`, `./world/car.js`, `./fx/sound.js`, `./fx/effects.js`, `./ui/hud.js`, `./ui/atlas.js`, `./ui/photo.js`, `./ui/panels.js`, `./ui/settings-panel.js`
