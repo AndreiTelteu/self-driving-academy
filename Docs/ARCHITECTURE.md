@@ -43,10 +43,10 @@ capability marked `Status: Implemented in base`, `Status: Partial` or
 
 Most of the planned systems in those files do not exist in `src/` yet;
 `src/sim/fleet-registry.js` (PBI 308), `src/sim/fleet-health.js` (PBI 309),
-`src/sim/service-zones.js` (PBI 313) and `src/sim/ride-demand.js` (PBI 314) are
-the implemented pure fleet/taxi contracts listed under sim below. Do not cite
-planned module paths as implemented. [README.md](README.md) indexes all
-documents.
+`src/sim/service-zones.js` (PBI 313), `src/sim/ride-demand.js` (PBI 314) and
+`src/sim/missions.js` (PBI 328, pure mission tracker foundation) are the
+implemented pure contracts listed under sim below. Do not cite planned module
+paths as implemented. [README.md](README.md) indexes all documents.
 
 ## Repository layout
 
@@ -160,7 +160,12 @@ reads the same overlay state.
   closed availability/fact/reset coordinator over injected
   registry/dispatcher/lifecycle/demand/ETA ports: bounded idempotent fact
   journal, claim/ride release, availability filtering, integrity report and
-  idempotent scenario reset; not wired into live dispatch/actors yet), and
+  idempotent scenario reset; not wired into live dispatch/actors yet),
+  `missions` (PBI 328: pure mission tracker foundation with versioned closed
+  definitions, ACTIVE/COMPLETED/FAILED instances, eight objective types from
+  validated events/ticks, authoritative tick windows, incident budget,
+  replay/attempt identities, bounded event/reward registries and verified
+  snapshot/restore; not wired into the frame loop yet), and
   `autonomy/` pure foundations not yet wired to the frame loop: `semantic-map` (`autonomy-map-v1`
   validation and 120 m grid builder), `lane-graph` (immutable directed graph,
   projection and bounded spatial index), `route-planner` (deterministic A*
