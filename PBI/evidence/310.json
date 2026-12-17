@@ -1,0 +1,16 @@
+{
+  "id": "310",
+  "criteriaSatisfied": true,
+  "result": "Pure authoritative live fleet actors module in src/sim/fleet-actors.js composing real fleet registry (24 taxis + 40 civilians with seeded classes/IDs/profile refs), fleet health, PBI 290 modes/PLAYER seat, common-tick profile activation controller, procedural 120 m map/lane graph/route planner and autonomy policy stack: authoritative per-actor state/lane/route/authority/applied profile/blocked flag/opaque service binding, spawn/remove lifecycle, selection read-only, takeover MANUAL/LEARNING and return AUTO with single PLAYER seat, route/service preservation and non-teleporting reconciliation with explicit refusal for unprojectable poses, common-tick activation for all actors including off-camera/future, deterministic twin replay independent of camera, capacity refusals and zero-ownership dispose. Minimal live composition in main.js fixed 120 Hz step exposing sim.fleetActors and sim.data().fleet; 8 deterministic tests and passing fleet-actors browser probe + all existing probes/smoke; docs/CODE_MAP updated.",
+  "limitations": "Actor rendering adapter (src/world/actor-traffic.js, PBI 312) and live signals/STOP/priority/yield rules adapter (PBI 311) remain later PBIs; actors consume facts via optional rules port defaulting to NONE facts and base traffic.js remains ambient traffic. Driving-key/HUD/panel takeover UX and hero physical rebinding remain PBI 321/347; selection/takeover/reconcile/return exposed through sim.fleetActors. F2 learning UI still targets hero harness while fleet uses same immutable store versions via fleet handle. <8 ms p95 budget not measured; class technical limits are interim proposed values. Externally injected modes authority has no unregister for removed vehicles; pure module's owned authority disposes to zero. Pre-existing Three.js shader warnings are not failures.",
+  "checks": [
+    ["node", "tools/test.mjs", "fleet-actors"],
+    ["node", "tools/test.mjs"],
+    ["node", "tools/verify.mjs"],
+    ["node", "tools/smoke.mjs"],
+    ["node", "tools/probe-panel-foundation.mjs"],
+    ["node", "tools/probe-settings.mjs"],
+    ["node", "tools/probe-learning-ui.mjs"],
+    ["node", "tools/probe-fleet-actors.mjs"]
+  ]
+}
