@@ -53,6 +53,10 @@ Demo autopilot: converts a race/car pair into player-style inputs.
 Player car physics: a fixed-step dynamic bicycle model with a dual-clutch gearbox, saturating tyre forces, three-disc hull collision against streets and traffic, and a damped sprung mass for heave/pitch/roll.
 - Exports: `createDriver()`
 
+### `src/sim/events.js`
+Validated event bus and deterministic fixed-120-Hz scheduler.
+- Exports: `parseEventJSON()`, `defineEventType()`, `validateEvent()`, `createEventBus()`, `entityPhase()`, `ticksForFrequency()`, `frequencyForTicks()`, `phaseOffsetTicks()`, `isTickDue()`, `createScheduler()`, `EVENT_VERSION`, `TICK_HZ`, `FIXED_DT`, `DECISION_CADENCE_TICKS`, `ANALYSIS_CADENCE_TICKS`, `CONTEXT_CACHE_TICKS`, `ENTITY_PHASE_COUNT`, `EVENT_LIMITS`, `EVENT_REASON`
+
 ### `src/sim/race.js`
 Sprint race director: route datasets, checkpoint gate order, rival AI (lane choice, cornering and junction yielding), rank/progress projection, best-lap persistence and the in-world checkpoint markers.
 - Exports: `createRace()`
@@ -146,4 +150,4 @@ Kōryū, the rain serpent.
 
 ### `src/main.js`
 SHUTO / EDENFALL — application composition root.
-- Imports: `./core/crash.js`, `./core/three.js`, `./core/packs.js`, `./core/runtime.js`, `./render/surface.js`, `./render/optics.js`, `./render/sun.js`, `./sim/driver.js`, `./sim/race.js`, `./sim/autopilot.js`, `./world/city.js`, `./world/arcology.js`, `./world/tidal.js`, `./world/biome.js`, `./world/streets.js`, `./world/train.js`, `./world/props.js`, `./world/population.js`, `./world/wyrm.js`, `./world/traffic.js`, `./world/car.js`, `./fx/sound.js`, `./fx/effects.js`, `./ui/hud.js`, `./ui/atlas.js`, `./ui/photo.js`
+- Imports: `./core/crash.js`, `./core/three.js`, `./core/packs.js`, `./core/runtime.js`, `./render/surface.js`, `./render/optics.js`, `./render/sun.js`, `./sim/driver.js`, `./sim/race.js`, `./sim/autopilot.js`, `./sim/events.js`, `./world/city.js`, `./world/arcology.js`, `./world/tidal.js`, `./world/biome.js`, `./world/streets.js`, `./world/train.js`, `./world/props.js`, `./world/population.js`, `./world/wyrm.js`, `./world/traffic.js`, `./world/car.js`, `./fx/sound.js`, `./fx/effects.js`, `./ui/hud.js`, `./ui/atlas.js`, `./ui/photo.js`

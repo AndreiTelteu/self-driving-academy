@@ -29,7 +29,8 @@ and boots from `src/main.js`.
 | Ambient instanced traffic | Implemented (presentation traffic) | `src/world/traffic.js` | 15 instanced batches × 112 cars; not the authoritative taxi/civilian fleet |
 | HUD, atlas, photo studio, audio, effects | Implemented | `src/ui/hud.js`, `atlas.js`, `photo.js`; `src/fx/sound.js`, `effects.js` | HUD, fast-travel atlas, 48 s tour `J`, photo mode `I`; procedural audio |
 | Sprint best-lap persistence | Implemented (narrow scope) | `src/sim/race.js` | `localStorage` key `shuto.sprint.v1.<routeIndex>` only |
-| Verification and tooling | Implemented | `tools/`; `package.json` scripts | `npm run dev`, `verify`, `docs:map`, `test:smoke` |
+| Verification and tooling | Implemented | `tools/`; `package.json` scripts | `npm run dev`, `verify`, `docs:map`, `test` (Node), `test:smoke` |
+| Validated event bus and fixed-tick scheduler | Implemented in base | `src/sim/events.js`, `src/main.js` | Versioned events with strict envelope/payload validation, bounded logs/registries/queues, 120 Hz periodic/urgent scheduling and 6-tick decision cache |
 
 ### Baseline invariants that no phase may break
 
@@ -59,7 +60,7 @@ and boots from `src/main.js`.
 | Sprint race mode | Implemented | Four routes, best laps; kept as an arcade mode, not used as the target mission/taxi loop |
 | Target behaviour policy | Partial → Planned | Base has road-following pure pursuit; target lane graph, signals, STOP, priority, yield, lane change, pickup/dropoff and profile-driven policy are planned |
 | Fleet registry and shared style | Planned | No taxi/civilian registry, applied profile version, `AUTO`/`MANUAL`/`LEARNING` ownership or propagation |
-| Telemetry, opportunities, segments | Planned | No event bus, opportunity identities, control segments or learning eligibility |
+| Telemetry, opportunities, segments | Partial | Validated event bus and fixed-tick scheduler exist (`src/sim/events.js`); no telemetry recorder, opportunity identities, control segments or learning eligibility yet |
 | Learning pipeline and profiles | Planned | No parameter registry, estimator, profile versions, `learningEpoch`, activation barrier or history |
 | Taxi dispatch, rides, ETA, passenger, health | Planned | Base ambient traffic and race rivals are unrelated to ride lifecycle |
 | Economy, reviews, KPI, company | Planned | No tariff, settlement, simulated reviews, buckets or company ledger |

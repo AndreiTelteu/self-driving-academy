@@ -85,7 +85,9 @@ de taste/axe.
 - `src/render/` — `surface.js` (carosabil ud + reflexie plană + cer), `optics.js`
   (HDR + post stack GLSL/WebGPU), `sun.js` (umbre).
 - `src/sim/` — `driver.js` (fizica mașinii), `race.js` (rute, porți, AI rival,
-  timpi), `autopilot.js` (pure pursuit pentru demo).
+  timpi), `autopilot.js` (pure pursuit pentru demo), `events.js` (event bus
+  validat cu payload tipat + scheduler deterministic pe tick fix 120 Hz,
+  loguri/cozi mărginite).
 - `src/world/` — `city`, `arcology`, `tidal`, `biome`, `streets`, `train`,
   `props`, `population`, `wyrm`, `traffic`/`fleet`, `car`.
 - `src/fx/` — `sound.js` (sinteză AudioWorklet), `effects.js` (ploaie, stropi,
