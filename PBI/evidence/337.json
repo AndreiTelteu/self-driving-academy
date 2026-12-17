@@ -1,0 +1,11 @@
+{
+  "id": "337",
+  "criteriaSatisfied": true,
+  "result": "Local IndexedDB repository foundation in src/core/persistence.js: self-driving-academy schema v2 with documented stores/indexes and explicit migrations, single-writer Web Locks role with READ_ONLY/WRITER_REQUIRED/WRITER_HELD_BY_OTHER_TAB/WEB_LOCKS_UNAVAILABLE and explicit wait transfer, record validation with closed size/depth/entry limits and no truncation, atomic multi-store transactions with deterministic crash injection, STORAGE_FULL mapping, migration export/verify/recover with SHA-256 checks, deterministic memory adapter for pure tests and browser IndexedDB + Web Locks adapter. 30 pure tests and updated PERSISTENCE.md/CODE_MAP.",
+  "limitations": "Browser IndexedDB/Web Locks adapter is implemented and tested only via pure fail-closed/mapping probes, no real browser IndexedDB probe yet; domain rules for profiles/segments/checkpoints/autosave/retention/.sdasave/profile export/UI remain for PBI 338-344.",
+  "checks": [
+    ["node", "tools/test.mjs", "persistence"],
+    ["node", "tools/test.mjs"],
+    ["node", "tools/verify.mjs"]
+  ]
+}
