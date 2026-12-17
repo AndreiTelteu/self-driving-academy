@@ -497,7 +497,7 @@ test('catalog capability metadata remains untouched and every key has nominal va
     assert.deepEqual(candidate.evidence.contexts, [definition.evidence.context]);
     assert.equal(validateEstimatorCandidate(candidate).ok, true);
     const support = getParameterSupport(key);
-    assert.equal(support.implemented, false);
+    assert.equal(support.implemented, true);
     assert.equal(support.estimable, false);
   }
 
@@ -2154,9 +2154,9 @@ test('estimators are deterministic, never mutate inputs and keep candidates unpu
   for (const key of V1_PARAMETER_KEYS) {
     const definition = getParameter(key);
     assertFrozen(definition);
-    assert.equal(definition.implemented, false);
+    assert.equal(definition.implemented, true);
     assert.equal(definition.estimable, false);
-    assert.equal(getParameterSupport(key).implemented, false);
+    assert.equal(getParameterSupport(key).implemented, true);
     assert.equal(getParameterSupport(key).estimable, false);
   }
 

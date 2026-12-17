@@ -181,9 +181,9 @@ test('V1 catalog validates all 24 M keys with documented units, ranges and defau
     assert.equal(definition.stage, 'M');
     assert.equal(definition.initialLearningTarget, true);
     assert.equal(definition.reserved, false);
-    assert.equal(definition.implemented, false);
+    assert.equal(definition.implemented, true);
     assert.equal(definition.estimable, false);
-    assert.equal(definition.status, PARAMETER_SUPPORT_STATUS.UNSUPPORTED);
+    assert.equal(definition.status, PARAMETER_SUPPORT_STATUS.SUPPORTED);
     assert.ok(allowedUnits.has(definition.unit));
     assert.ok(definition.default >= definition.min && definition.default <= definition.max);
     assert.equal(typeof definition.role, 'string');
@@ -542,14 +542,14 @@ test('catalog version compatibility refuses newer, unknown and non-SI inputs', (
 });
 
 test('support status derives from the capability registry and never claims learned', () => {
-  assert.deepEqual(Object.keys(PARAMETER_CAPABILITY_REGISTRY), []);
+  assert.deepEqual(Object.keys(PARAMETER_CAPABILITY_REGISTRY), [...V1_PARAMETER_KEYS]);
   for (const definition of PARAMETER_DEFINITIONS) {
-    assert.equal(isParameterImplemented(definition.key), false);
+    assert.equal(isParameterImplemented(definition.key), true);
     assert.equal(isParameterEstimable(definition.key), false);
     assert.deepEqual(getParameterSupport(definition.key), {
       key: definition.key,
-      status: 'UNSUPPORTED',
-      implemented: false,
+      status: 'SUPPORTED',
+      implemented: true,
       estimable: false,
     });
   }
@@ -560,7 +560,7 @@ test('support status derives from the capability registry and never claims learn
   assert.equal(isParameterEstimable('speed_delta_urban', capabilities), true);
   assert.equal(getParameterSupport('speed_delta_urban', capabilities).status, 'SUPPORTED');
   assert.equal(getParameterSupport('speed_delta_urban', capabilities).implemented, true);
-  assert.equal(isParameterImplemented('speed_delta_urban'), false);
+  assert.equal(isParameterImplemented('speed_delta_urban'), true);
   // Reserved keys stay reserved even if a stray capability entry exists.
   assert.equal(getParameterSupport('lane_center_offset', { lane_center_offset: { implemented: true, estimable: true } }).status, 'RESERVED');
   assert.equal(isParameterImplemented('lane_center_offset', { lane_center_offset: { implemented: true } }), false);
@@ -611,7 +611,7 @@ test('catalog self-validation reports closed errors for tampered catalogs', () =
   assert.ok(validateCatalog(badTick).codes.includes(PARAMETER_CATALOG_ERRORS.DEFINITION_EVIDENCE_INVALID));
 
   const badSupport = cloneCatalog();
-  badSupport.definitions[0].implemented = true;
+  badSupport.definitions[0].implemented = false;
   assert.ok(validateCatalog(badSupport).codes.includes(PARAMETER_CATALOG_ERRORS.DEFINITION_SUPPORT_MISMATCH));
 
   const missingDefinition = cloneCatalog();
@@ -643,7 +643,12 @@ test('catalog self-validation reports closed errors for tampered catalogs', () =
   withCapabilities.definitions[0].implemented = true;
   withCapabilities.definitions[0].estimable = true;
   withCapabilities.definitions[0].status = 'SUPPORTED';
-  const caps = { speed_delta_urban: { implemented: true, estimable: true } };
+  const caps = Object.fromEntries(V1_PARAMETER_KEYS.map((key) => [
+    key,
+    key === 'speed_delta_urban'
+      ? { implemented: true, estimable: true }
+      : { implemented: true, estimable: false },
+  ]));
   assert.equal(validateCatalog(withCapabilities, { capabilities: caps }).ok, true);
   assert.equal(validateCatalog(withCapabilities).ok, false);
 });

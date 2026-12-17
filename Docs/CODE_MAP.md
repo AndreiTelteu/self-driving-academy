@@ -79,6 +79,11 @@ Pure cruise-target reference computation (PBI 303, AUTOPILOT.md §4.1).
 - Exports: `readCruiseParameters()`, `evaluateCruiseTarget()`, `CRUISE_TARGETS_VERSION`, `CRUISE_TARGETS_DEFAULTS`, `CRUISE_TARGETS_LIMITS`, `CRUISE_PARAMETER_KEYS`, `CRUISE_CATEGORIES`, `CRUISE_TARGET_STATUS`, `CRUISE_TARGET_REASON`
 - Imports: `../events.js`, `./behavior-fsm.js`, `./policy-profile.js`
 
+### `src/sim/autonomy/decision-explanation.js`
+Immutable decision explanations and bounded per-actor cache (PBI 307, AUTOPILOT.md §8.1).
+- Exports: `DecisionExplanationError()`, `explainDecision()`, `explainDecisionWithCost()`, `createDecisionExplainer()`, `DECISION_EXPLANATION_VERSION`, `DECISION_EXPLANATION_SCHEMA_VERSION`, `NO_DECISION`, `DECISION_EXPLANATION_LIMITS`, `DECISION_EXPLANATION_CODES`, `DECISION_EXPLANATION_ACTIONS`
+- Imports: `./behavior-fsm.js`, `./blocked-recovery.js`, `./lane-change.js`, `./signal-policy.js`, `./stop-policy.js`, `./yield-policy.js`, `./semantic-map.js`, `../parameters.js`
+
 ### `src/sim/autonomy/following.js`
 Pure leader-following and queue target policy (PBI 303, AUTOPILOT.md §6.1).
 - Exports: `readFollowingParameters()`, `evaluateFollowing()`, `FOLLOWING_VERSION`, `FOLLOWING_DEFAULTS`, `FOLLOWING_LIMITS`, `FOLLOWING_PARAMETER_KEYS`, `FOLLOWING_STATUS`, `FOLLOWING_REASON`
@@ -127,6 +132,11 @@ Authoritative tick-tagged road context built from validated snapshots.
 Deterministic A* route planner over the directed lane graph.
 - Exports: `createRoutePlanner()`, `createRouteTask()`, `resolveDestination()`, `ROUTE_COST_MODEL`, `ROUTE_PLANNER_LIMITS`, `ROUTE_STATUS`, `TASK_STATUS`
 - Imports: `./semantic-map.js`
+
+### `src/sim/autonomy/scenarios.js`
+Browser-free deterministic autonomy acceptance scenarios (PBI 307, AUTOPILOT.md §9).
+- Exports: `runAutonomyScenarios()`, `AUTO_SCENARIOS_VERSION`, `AUTO_SCENARIOS_ORACLE_RULE`, `AUTO_SCENARIOS_LIMITS`
+- Imports: `../events.js`, `../parameters.js`, `../driver.js`, `./behavior-fsm.js`, `./blocked-recovery.js`, `./cruise-targets.js`, `./following.js`, `./longitudinal.js`, `./lane-graph.js`, `./route-planner.js`, `./lane-change.js`, `./lateral.js`, `./road-context.js`, `./semantic-map.js`, `./signal-policy.js`, `./stop-policy.js`, `./stop-rules.js`, `./signals.js`, `./priority-sidecar.js`, `./yield-policy.js`, `./decision-explanation.js`, `./opportunity-sampling.js`
 
 ### `src/sim/autonomy/semantic-map.js`
 Semantic map data: validation, immutable normalization and deterministic 120 m grid generation.
