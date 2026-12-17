@@ -203,7 +203,19 @@ reads the same overlay state.
   coverage, inclusive 120 Hz cooldown, front/back gaps and speed advantage,
   committed `{ targetLaneId, startTick, lastChangeTick }` continuity latch
   without gate revalidation, explicit release preserving cooldown and
-  `VALIDATED`/`NONE`/`UNKNOWN` FSM fact projection), plus `service-zones` (PBI 313:
+  `VALIDATED`/`NONE`/`UNKNOWN` FSM fact projection), `signals` (PBI 305: pure
+  deterministic signal controller with validated phase/conflict programs,
+  120 Hz phase timing, listener fault suspension/retry, per-movement queries
+  and road-context signal publication), `signal-policy` (PBI 305: pure signal
+  policy reading learned keys with green start delay, per-opportunity
+  compliance latch, stop approach/hold offset, late-red brake horizon,
+  profile red-running and explicit unauthored-line limitation), `stop-rules`
+  (PBI 305: validated authored STOP lines with SIGNAL/CROSSWALK exclusion,
+  nearest-line approach, 120 Hz stationary dwell/full-stop proof and
+  finite-line crossing events), `stop-policy` (PBI 305: per-opportunity
+  FULL/ROLLING latch, dwell boundary release, leader-stop isolation and
+  behavior-fact composition) and `opportunity-sampling` (PBI 305: deterministic
+  opportunity seed and unit sampling helpers), plus `service-zones` (PBI 313:
   deterministic grid-aligned taxi service zones with exclusions, lane anchors,
   pairwise/circulation routes, caller-owned `createPlanner()` and explicit
   closed no-access reports as frozen pure data; not yet wired into the frame
