@@ -1,0 +1,14 @@
+{
+  "id": "345",
+  "criteriaSatisfied": true,
+  "result": "Versioned settings/ControlPreferences model in src/core/settings.js with documented defaults, explicit source, monotonic version changing only on real differences and strict validation; remap validation via modes.js preserving reserved base keys and rejecting duplicates/modifiers/unsupported codes without side effects; repository settings-store persistence (playerId key) isolated from profile/progress with honest SETTINGS_APPLIED_NOT_SAVED fallback when IndexedDB/Web Locks are unavailable; native accessible settings dialog on panels.js (O key and pause menu row) with focus trap/Escape/restore/zero global listeners; main.js mirrors remaps into modes, applies preferences to params and routes remapped keys to mode intents. 8 deterministic tests, smoke/panel/settings browser probes pass.",
+  "limitations": "Real persistence requires IndexedDB and Web Locks writer role; without them changes apply in memory and report SETTINGS_APPLIED_NOT_SAVED with real reason (no localStorage fallback). V1 units supports documented metric (SI) only; no imperial conversion. Style sliders, live learning pipeline, fleet/KPI panels and HUD mode label remain later PBIs.",
+  "checks": [
+    ["node", "tools/test.mjs", "settings"],
+    ["node", "tools/test.mjs"],
+    ["node", "tools/verify.mjs"],
+    ["node", "tools/smoke.mjs"],
+    ["node", "tools/probe-panel-foundation.mjs"],
+    ["node", "tools/probe-settings.mjs"]
+  ]
+}
