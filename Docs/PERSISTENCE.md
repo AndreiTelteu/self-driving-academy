@@ -16,9 +16,16 @@ reset/version changes only on real differences, writes only on real changes).
 When IndexedDB or the Web Locks writer role is unavailable, changes apply in
 memory and report `SETTINGS_APPLIED_NOT_SAVED` with the real reason rather than
 pretending durability; `src/ui/settings-panel.js` exposes the accessible
-Settings dialog. Profile/segment/checkpoint domain writes, bounded autosave,
-retention, `.sdasave`, profile export/import and their UI are **Planned** and
-use proposed modules marked `proposed: src/...`.
+Settings dialog. **Implemented segment storage (PBI 339):**
+`src/core/segment-storage.js` provides the three-step manifest/event-chunk/seal
+segment write with FNV-1a 64 digest verification and incomplete-read reasons,
+incremental 20 Hz segment compaction, the bounded FIFO write queue with
+explicit `STORAGE_FULL` overflow reporting plus coalescing/retry/abandon, and
+profile aggregate-evidence rows kept separate from raw telemetry. Profile and
+checkpoint domain writes, bounded autosave, retention, `.sdasave`, profile
+export/import and their UI are **Planned** and use proposed modules marked
+`proposed: src/...`; segment storage is not yet wired into the live
+`src/main.js` loop.
 
 Numeric sizes, quotas and budgets are calibration/target proposals unless
 explicitly stated as existing base facts. Related documents:
@@ -76,7 +83,8 @@ economy or world state there; those use the repository and file formats below.
 
 | Module | Responsibility |
 | --- | --- |
-| `src/core/persistence.js` | Implemented foundation (PBI 337): IndexedDB repository/ports, single-writer lock, schema steps, record validation, transactions and migration export/recovery. Planned here: segment/checkpoint helpers, bounded autosave pipeline, retention. |
+| `src/core/persistence.js` | Implemented foundation (PBI 337): IndexedDB repository/ports, single-writer lock, schema steps, record validation, transactions and migration export/recovery. Planned here: checkpoint helpers, bounded autosave pipeline, retention. |
+| `src/core/segment-storage.js` | Implemented (PBI 339): manifest/event-chunk/seal segment writes with FNV-1a 64 digest verification, incomplete-read reasons, incremental 6-tick/4 KiB compaction (64 chunks / 4 MiB), bounded FIFO write queue with explicit overflow/retry/abandon, and aggregate evidence rows linked to profile/version identity and protected from telemetry deletion/eviction. |
 | `src/core/settings.js` | Implemented (PBI 345): versioned settings/`ControlPreferences`, key remap validation/resolution and repository `settings` row service with `DEFAULTS`/`REPOSITORY`/invalid/unavailable sources and honest applied-not-saved fallback. |
 | `src/ui/settings-panel.js` | Implemented (PBI 345): native accessible Settings dialog on `panels.js`; sends remap/preference/reset intents to the settings service and renders real save/refusal status. |
 | `proposed: src/core/savefile.js` | Canonical JSON, SHA-256 envelope, `.sdasave` build/read/preview/staged atomic import. |
@@ -181,6 +189,25 @@ Migration rules are in §10.
 - **Write queue:** FIFO bounded by `maxPending`. `enqueue` returns immediately
   and writes off the tick hot path, one segment at a time. A full queue refuses
   with `STORAGE_FULL`; the caller chooses retry/export/abandon.
+  Implemented (PBI 339) in `src/core/segment-storage.js`:
+  `prepareSegmentStoragePayload`, `writeSegmentManifest`, `writeSegmentChunk`,
+  `sealStoredSegment`, `writeStoredSegment`, `readStoredSegment`,
+  `verifyStoredSegment`, `verifySegmentDigest`, `createSegmentCompactor` /
+  `createRecorderCompactionSource` and `createSegmentWriteQueue` /
+  `createSegmentStorage`. Segment rows live only in the `segments` store
+  (`recordId` keys `segment:<id>:manifest`, `segment:<id>:chunk:<seq>` and
+  `segment:<id>:seal`, indexed by `sessionId`/`status`). Aggregate evidence rows
+  (`aggregate-evidence:<profileId>:<versionId>`, kind
+  `profile-aggregate-evidence`, domain `PROFILE_EVIDENCE`, status `PROTECTED`)
+  bind per-key summaries (effective counts, quality, uncertainty, source
+  segments) to a profile/version identity without raw samples or events.
+  `deleteStoredSegment` and `evictStoredSegments` only touch the `segments`
+  store's segment rows and never profiles, progress, aggregate evidence or
+  explicitly protected segments. Queue overflow is reported in the refusal
+  result and in `stats().overflowCount`/`lastOverflow`; failed accepted writes
+  stay retained for explicit `retry(ticket)`/`abandon(ticket)`; duplicate
+  segment writes coalesce (`COALESCE`, default) or are refused (`REJECT`) by
+  `duplicatePolicy` and sealed segments are written once.
 - **Checkpoint write:** only the `READY` `WRITER` may capture; a second tab is
   refused `WRITER_REQUIRED`, a foreign writer token `WRITER_MISMATCH`. Same
   tick/generation requests coalesce; a newer generation replaces a pending

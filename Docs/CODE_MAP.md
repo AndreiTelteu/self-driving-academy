@@ -26,6 +26,11 @@ Local IndexedDB persistence repository (PBI 337).
 Cross-domain runtime state.
 - Exports: `runtime`
 
+### `src/core/segment-storage.js`
+Segment and telemetry storage with a bounded write queue (PBI 339).
+- Exports: `fnv1a64Hex()`, `computeSegmentDigest()`, `manifestRecordId()`, `chunkRecordId()`, `sealRecordId()`, `aggregateEvidenceRecordId()`, `prepareSegmentStoragePayload()`, `writeSegmentManifest()`, `writeSegmentChunk()`, `sealStoredSegment()`, `writeStoredSegment()`, `readStoredSegment()`, `verifyStoredSegment()`, `verifySegmentDigest()`, `deleteStoredSegment()`, `evictStoredSegments()`, `createRecorderCompactionSource()`, `createSegmentCompactor()`, `createSegmentWriteQueue()`, `buildAggregateEvidence()`, `linkAggregateEvidenceToProfile()`, `saveAggregateEvidence()`, `readAggregateEvidence()`, `createSegmentStorage()`, `SEGMENT_STORAGE_VERSION`, `SEGMENT_STORAGE_SCHEMA_VERSION`, `SEGMENT_STORAGE_UNITS`, `SEGMENT_STORAGE_TICK_HZ`, `SEGMENT_STORAGE_FIXED_DT`, `ANALYSIS_CADENCE_TICKS`, `SEGMENT_STORAGE_LIMITS`, `SEGMENT_DOMAINS`, `SEGMENT_RECORD_KINDS`, `SEGMENT_ROW_STATUSES`, `PROTECTED_SEGMENT_KINDS`, `SEGMENT_COMPLETENESS`, `SEGMENT_COMPACTOR_DEGREES`, `SEGMENT_EVENT_KINDS`, `SEGMENT_STORAGE_STATUSES`, `SEGMENT_DUPLICATE_POLICIES`, `SEGMENT_STORAGE_CODES`, `SEGMENT_AGGREGATE_EVIDENCE_FORMAT`, `SEGMENT_AGGREGATE_EVIDENCE_FORMAT_VERSION`
+- Imports: `../sim/telemetry.js`, `../sim/evidence.js`, `./persistence.js`
+
 ### `src/core/settings.js`
 Versioned player settings and control preferences (PBI 345).
 - Exports: `keyLabelForCode()`, `preferenceValueLabel()`, `nextPreferenceValue()`, `validateControlPreferences()`, `validateSettingsDocument()`, `validateSettingsRow()`, `loadSettingsFromRow()`, `resolveSettingsAction()`, `evaluateSettingsKey()`, `createSettings()`, `createSettingsService()`, `SETTINGS_VERSION`, `SETTINGS_SCHEMA_VERSION`, `CONTROL_PREFERENCES_SCHEMA_VERSION`, `SETTINGS_STORE`, `SETTINGS_PLAYER_ID`, `SETTINGS_HOTKEY`, `SETTINGS_TICK_HZ`, `SETTINGS_LIMITS`, `SETTINGS_SOURCES`, `SETTINGS_REASONS`, `SETTINGS_STORAGE_STATES`, `SETTINGS_ACTION_LABELS`, `CAMERA_MODE_OPTIONS`, `QUALITY_OPTIONS`, `WEATHER_OPTIONS`, `UNIT_OPTIONS`, `UNIT_OPTION_LABELS`, `SETTINGS_PREFERENCE_SPECS`, `DEFAULT_BINDINGS`, `DEFAULT_PREFERENCES`, `DEFAULT_CONTROL_PREFERENCES`, `SETTINGS_DEFAULTS`, `SETTINGS_RESERVED_KEYS`

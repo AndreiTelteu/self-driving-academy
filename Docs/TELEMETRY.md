@@ -28,12 +28,17 @@ classification and pure read model in `src/sim/opportunities.js`
 and comfort accumulators with bounded fixed-tick windows, closed unavailable
 reasons (`NO_DATA`, `NO_EXPOSURE`, `NOT_CERTIFIED`, ...), shared
 `deriveComfortIntervals` derivation from catalog thresholds, structural
-`historyScans: 0` snapshots and pure KPI/mission adapters. The base still has
-**no live telemetry writer or metric-consumer wiring in `src/main.js`, no
-segment compaction/storage and no live service/comfort producer**. Sprint best
-times in `src/sim/race.js` (`localStorage` key `shuto.sprint.v1.<index>` for
-four routes) are the only persistent data in the base and are not driving
-telemetry.
+`historyScans: 0` snapshots and pure KPI/mission adapters. PBI 339 adds the
+pure segment compaction and storage service in `src/core/segment-storage.js`
+(`tests/segment-storage.test.mjs`): incremental 20 Hz compactor (every 6 ticks
+at 120 Hz), 4 KiB chunks / 64 chunks / 4 MiB, exact-tick discrete/opportunity
+events, manifest/event-chunk/seal rows with FNV-1a 64 digest verification,
+bounded FIFO write queue with explicit overflow/retry/abandon and protected
+profile aggregate-evidence rows. The base still has **no live telemetry writer
+or metric-consumer wiring in `src/main.js`, no live segment storage wiring and
+no live service/comfort producer**. Sprint best times in `src/sim/race.js`
+(`localStorage` key `shuto.sprint.v1.<index>` for four routes) are the only
+persistent data in the base and are not driving telemetry.
 
 `Status: Implemented in base` — the authoritative timing source is the fixed
 **120 Hz** simulation step (`fixed = 1 / 120 s`) in `src/main.js`; player
@@ -45,12 +50,16 @@ GT (`index 1`) — plus fleet traffic in `src/world/fleet.js` and
 
 ## Proposed module map
 
-`src/sim/telemetry.js` and `src/sim/segments.js` exist (PBI 291 pure
-foundation); the remaining paths are proposed.
+`src/sim/telemetry.js`, `src/sim/segments.js` (PBI 291), `src/sim/opportunities.js`
+(PBI 292), `src/sim/metrics.js` (PBI 299), `src/sim/evidence.js` (PBI 294),
+`src/sim/estimators.js` (PBI 295), `src/sim/profiles.js` (PBI 296) and
+`src/core/segment-storage.js` (PBI 339) exist; the remaining paths are
+proposed.
 
 | Module | Responsibility |
 | --- | --- |
-| `src/sim/telemetry.js` (implemented foundation, PBI 291) | Tick sample recorder, artifact filter and vehicle normalization; segment compaction and live telemetry composition remain planned |
+| `src/sim/telemetry.js` (implemented foundation, PBI 291) | Tick sample recorder, artifact filter and vehicle normalization; segment compaction lives in `src/core/segment-storage.js` (PBI 339) and live telemetry composition remains planned |
+| `src/core/segment-storage.js` (implemented, PBI 339) | Segment manifest/event-chunk/seal storage with FNV-1a 64 digest verification, incremental 6-tick compaction (4 KiB chunks, 64 chunks / 4 MiB), bounded FIFO write queue with explicit overflow/retry/abandon and protected profile aggregate-evidence rows; not yet wired live |
 | `src/sim/segments.js` (implemented, PBI 291) | Frozen segment headers, `OPEN`/`CLOSED`/`INCOMPLETE` lifecycle, closed close reasons, identity-change classification and bounded segment-ID deduplication |
 | `src/sim/opportunities.js` (implemented foundation, PBI 292) | Closed five-kind opportunity registry with deterministic stable IDs, one outcome per episode, truncation exclusion and cumulative denominators; monotone eligibility labels, closed observability/camera-cone checks, reaction windows with closed refusal reasons and pure bounded read model; live producer/consumer wiring remains planned |
 | `src/sim/metrics.js` (implemented foundation, PBI 299) | Service, behavior and comfort metric accumulators with bounded window/tick aggregates, shared comfort derivation and additive KPI/mission adapters; live producer and consumer wiring remains planned |
@@ -522,7 +531,23 @@ written into a profile.
 
 ## Segment compaction and storage
 
-`Status: Planned`
+`Status: Partial`
+
+PBI 339 implements the pure compactor and storage service in
+`src/core/segment-storage.js` (`tests/segment-storage.test.mjs`):
+`createSegmentCompactor({ segmentId, recorder | source, opportunityRegistry?,
+events?, completeness?, continuity?, skipEventIds? })` exposes bounded
+`compactAvailable(maxItems)`, fail-closed `beginFinalize()`, incremental
+`finalizeStep(maxItems)` and frozen stats. Retained samples use the 20 Hz
+analysis cadence (every 6th tick at 120 Hz) with original ticks; unique
+opportunity/registry and discrete events keep their exact source ticks and are
+merged deterministically. The finalization output (`COMPLETE`/`PARTIAL`/
+`TRUNCATED` plus closed reason) contains frozen owned chunks declaring cadence,
+alignment, continuity links and completeness, and feeds the three-step storage
+write (`writeSegmentManifest`, `writeSegmentChunk`, `sealStoredSegment`, or
+`writeStoredSegment`/`createSegmentStorage`/`createSegmentWriteQueue`) with
+digest-verified reads (`readStoredSegment`, `verifyStoredSegment`). Live
+frame-loop wiring remains planned. The target contract follows:
 
 A segment compactor consumes an open recorder segment incrementally and
 finalizes after the segment closes:
