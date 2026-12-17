@@ -1,0 +1,11 @@
+{
+  "id": "293",
+  "criteriaSatisfied": true,
+  "result": "Versioned style parameter registry in src/sim/parameters.js: 80-key schema (24 V1 M keys + 56 reserved R slots), complete V1 catalog with canonical units, inclusive ranges, defaults, roles, stage and evidence semantics (120 Hz exposure conversion), frozen catalog, capability-derived support status, safety-cap policy metadata, closed validation reasons and atomic assignment validation. Akari R/Kai GT base physics constants remain in src/sim/driver.js and are referenced read-only via BASE_VEHICLE_PHYSICS. Docs and CODE_MAP updated; 13 parameter tests pass.",
+  "limitations": "The 56 R keys remain reserved schema slots without units/ranges/defaults/evidence per plan (PBI 355); estimators, profiles and policy consumer are later PBIs; safety caps are planned-policy metadata only and do not alter catalog ranges or base physics.",
+  "checks": [
+    ["node", "tools/test.mjs", "parameters"],
+    ["node", "tools/test.mjs"],
+    ["node", "tools/verify.mjs"]
+  ]
+}
