@@ -106,7 +106,9 @@ reads the same overlay state.
   `sun` (single texel-snapped shadow frustum).
 - **sim** — `driver` (pure 120 Hz two-axle vehicle model), `race` (4 route
   datasets, gates, laps/times, rival AI, ranking, checkpoint markers),
-  `autopilot` (pure-pursuit demo inputs).
+  `autopilot` (pure-pursuit demo inputs), `parameters` (versioned V1
+  parameter registry, 80-key schema, validation and read-only base physics
+  boundary).
 - **world** — `city` (retail fabric, 4096² procedural atlas, plots), `streets`
   (kerbs, sidewalks, signals, vending, viaduct, 2048² street atlas), `arcology`
   (Senbon/Suiren towers, arcades, skybridges), `tidal` (cliffs, canal, cascades,

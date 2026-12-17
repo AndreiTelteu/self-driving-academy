@@ -10,6 +10,11 @@
  * Contract: `createDriver(index = 0)` returns `{ state, reset, step }`, where
  * `reset(x, z, yaw)` re-seeds `state` and `step(dt, inputs, wet, traffic)`
  * advances one tick and returns `state`.
+ *
+ * Base physics boundary: the Akari R / Kai GT physical constants stay owned by
+ * this module and are exported read-only as `BASE_VEHICLE_PHYSICS` for
+ * reference; they are never driving-style parameters and this module never
+ * reads the parameter catalog.
  */
 
 /* SI units throughout. Yaw and steering are positive to the driver's right.
@@ -29,6 +34,19 @@ const specs = [
     idle:895, shift:7370, red:7700, torque:544, efficiency:.874, cda:.711,
     traction:.636, grip:1.322, damping:.92, steer:.625, shiftTime:.151 }
 ];
+for (const spec of specs) {
+  Object.freeze(spec.gears);
+  Object.freeze(spec);
+}
+Object.freeze(specs);
+
+/* Read-only reference to the real base physics constants (values live in
+   `specs` above, never in the style catalog). */
+export const BASE_VEHICLE_PHYSICS = Object.freeze([
+  Object.freeze({ index: 0, id: 'akari-r', name: 'Akari R', spec: specs[0] }),
+  Object.freeze({ index: 1, id: 'kai-gt', name: 'Kai GT', spec: specs[1] })
+]);
+
 const supports = [1.275, -1.275, 0];
 const carRadius = .957;
 

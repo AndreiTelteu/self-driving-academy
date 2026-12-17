@@ -19,10 +19,11 @@ for evidence capture, and [Learning](LEARNING.md) for estimation and validation.
 
 `Status: Implemented in base`
 
-The current base has **no driving-style parameter catalog, no profile store and
-no learning estimator**. The only implemented vehicle values are hard-coded
-constants in `src/sim/driver.js`, used by the fixed-step dynamic bicycle model
-for the two playable cars:
+The current base has the **V1 driving-style parameter registry** in
+`src/sim/parameters.js` (see below), but **no profile store, no learning
+estimator and no policy consumer** of the catalog. The vehicle values used by
+the fixed-step dynamic bicycle model remain hard-coded constants in
+`src/sim/driver.js` for the two playable cars:
 
 - `index 0` — **Akari R**
 - `index 1` — **Kai GT**
@@ -60,9 +61,42 @@ reverse hold, a three-disc hull colliding with the **±635 m** wall and **120 m*
 block corners, traffic contacts, and a damped heave/pitch/roll suspension. These
 are **base simulation constants**, not entries in the planned catalog.
 
+## Implemented V1 parameter registry
+
+`Status: Implemented in base` — registry, schema and validation only.
+
+`src/sim/parameters.js` implements the versioned registry with
+`schemaVersion = 1`, `catalogVersion = 1`, `units = 'SI'` and the 80-key schema
+layout (10 categories × 8 slots: 24 M initial-learning-target keys and 56 R
+reserved extension slots). The 24 V1 M keys carry frozen definitions with
+canonical unit, inclusive `[min, max]` range, default, role, stage, evidence
+semantics (context, channel, minimum episodes, duration floor in seconds and
+120 Hz exposure ticks, requirement tokens) and derived support metadata
+(`implemented`/`estimable` from the capability registry, all false/unsupported
+in the base). The 56 R keys are reserved schema slots with no unit, range,
+default, role or evidence yet; validation rejects them with
+`KEY_EXTENSION_STAGE`.
+
+Public surface: `PARAMETER_CATALOG`, `PARAMETER_SCHEMA`, `PARAMETER_CATEGORIES`,
+`PARAMETER_SCHEMA_KEYS`, `PARAMETER_DEFINITIONS`, `PARAMETER_ENTRIES`,
+`PARAMETER_DEFAULTS`, `SAFETY_CAP_RULES`, lookup helpers (`getParameter`,
+`listParameters`, `getParameterSupport`, `getSafetyCaps`, …), validation helpers
+(`validateCatalog`, `validateCatalogCompatibility`, `validateParameterValue`,
+`validateParameterAssignments`) and the read-only `BASE_PHYSICS_BOUNDARY`
+(referencing the Akari R / Kai GT constants from `src/sim/driver.js`, which
+remain owned by that module and are never style keys).
+
+Closed validation reasons are `KEY_UNKNOWN`, `KEY_EXTENSION_STAGE`,
+`UNIT_MISMATCH`, `VALUE_NOT_FINITE`, `VALUE_OUT_OF_RANGE`, `ENTRY_INVALID`,
+`ENTRIES_EMPTY`, `DUPLICATE_KEY`, `SCHEMA_VERSION_UNSUPPORTED`,
+`CATALOG_VERSION_UNSUPPORTED` and `UNITS_UNSUPPORTED`; catalog self-validation
+uses closed `PARAMETER_CATALOG_ERRORS` codes.
+
 ## Planned driving-style catalog
 
-`Status: Planned`
+`Status: Partial` — V1 registry/schema/validation implemented in
+`src/sim/parameters.js`; the 56 R definitions, estimators, profile store and
+policy consumer remain planned.
 
 The catalog defines **80 proposed driving-style parameters** in ten categories.
 They are policy and learning inputs for a future autonomy layer; they are not
@@ -288,18 +322,20 @@ or traffic safety limits.
 
 The target rule is fail-closed: an unavailable projection, unknown world
 permission or missing safety fact refuses the key rather than improvising a
-value. These ceilings must be implemented and tested in the future policy layer;
-they do not alter the catalog ranges or initial values.
+value. These ceilings are recorded as frozen planned-policy metadata in
+`src/sim/parameters.js` (`SAFETY_CAP_RULES`, `getSafetyCaps(key)`,
+`definition.safetyCaps`); they must be implemented and tested in the future
+policy layer and do not alter the catalog ranges or initial values.
 
 ## Parameter lifecycle and implementation map
 
-`Status: Planned`
-
-Proposed modules (none of these files exist in the base yet):
+`Status: Partial` — `src/sim/parameters.js` exists (V1 catalog, 80-key schema,
+validation and safety-cap metadata); the remaining modules are proposed and do
+not exist in the base yet:
 
 | Proposed module | Responsibility |
 | --- | --- |
-| `proposed: src/sim/parameters.js` | Canonical 80-key definitions, units, ranges, initial values, stage (M/R), support status and lookup helpers |
+| `src/sim/parameters.js` (existing) | Versioned V1 catalog definitions (24 M) with units, ranges, defaults, roles, evidence semantics and safety caps; 80-key schema with 56 reserved R slots; lookup/validation helpers and read-only base physics boundary |
 | `proposed: src/sim/learning.js` | Evidence thresholds, estimator selection, candidate validation against the catalog |
 | `proposed: src/sim/profiles.js` | Immutable profile versions and validation that every stored key exists in the catalog |
 | `proposed: src/sim/telemetry.js` | Capture of the facts from which future estimators derive values |
@@ -327,10 +363,11 @@ Integration rules:
 - The legacy catalog's initial values and ranges are calibration conventions,
   not legal limits or driving recommendations; they require prototype and
   scenario validation before any key becomes supported.
-- The future catalog's exact schema version and extension-opening process are
-  not fixed in the base. The design requires explicit schema/catalog version
-  checks and refusal of newer or unknown versions; it does not require a
-  specific file name or storage format.
+- The V1 registry declares `schemaVersion = 1`, `catalogVersion = 1` and
+  `units = 'SI'`; `validateCatalogCompatibility` refuses any other version or
+  non-SI unit. The extension-opening process for the 56 R slots (catalog V2
+  migration) is not fixed yet and requires an explicit schema/catalog version
+  check; it does not require a specific storage format.
 - Base physics constants are not mapped one-to-one to catalog keys. A future
   consumer layer must define how normalized requests relate to the two base car
   classes without copying mechanical ceilings into driver-style profiles.

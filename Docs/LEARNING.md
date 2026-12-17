@@ -755,11 +755,13 @@ upgrade a failure into success or fabricate a version id.
 
 `Status: Planned`
 
-Suggested implementation order (all proposed files; none exists in base):
+Suggested implementation order (`src/sim/parameters.js` now exists with the V1
+24-key catalog and 80-key schema; all other listed files do not exist in base):
 
-1. **Catalog + base adapters** (`proposed: src/sim/parameters.js`): expose the
-   80-key catalog from [Parameters](PARAMETERS.md), with M/R stage, units,
-   ranges and support status derived from a capability registry.
+1. **Catalog + base adapters** (`src/sim/parameters.js`, existing): exposes the
+   80-key schema from [Parameters](PARAMETERS.md) with 24 V1 M definitions, 56
+   reserved R slots, units, ranges, evidence semantics, safety caps and support
+   status derived from a capability registry.
 2. **Telemetry + segment lifecycle** (`proposed: src/sim/telemetry.js`): fixed
    120 Hz tick samples, opportunity registry, eligibility windows, artifact
    filter, normalization, compaction and mode/segment events. Wire segment

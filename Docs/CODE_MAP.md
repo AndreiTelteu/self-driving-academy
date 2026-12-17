@@ -51,7 +51,12 @@ Demo autopilot: converts a race/car pair into player-style inputs.
 
 ### `src/sim/driver.js`
 Player car physics: a fixed-step dynamic bicycle model with a dual-clutch gearbox, saturating tyre forces, three-disc hull collision against streets and traffic, and a damped sprung mass for heave/pitch/roll.
-- Exports: `createDriver()`
+- Exports: `createDriver()`, `BASE_VEHICLE_PHYSICS`
+
+### `src/sim/parameters.js`
+Versioned driving-style parameter registry: the V1 catalog of 24 initial learning target (M) keys with canonical SI units, inclusive ranges, defaults, roles, evidence semantics and safety-cap metadata, plus 56 reserved e
+- Exports: `getParameter()`, `hasParameter()`, `isV1ParameterKey()`, `isReservedParameterKey()`, `listParameters()`, `getParameterSupport()`, `isParameterImplemented()`, `isParameterEstimable()`, `getSafetyCaps()`, `validateParameterValue()`, `validateParameterAssignments()`, `validateCatalogCompatibility()`, `validateCatalog()`, `PARAMETER_SCHEMA_VERSION`, `PARAMETER_CATALOG_VERSION`, `PARAMETER_UNITS`, `PARAMETER_TICK_HZ`, `PARAMETER_TOTAL_KEYS`, `V1_PARAMETER_KEY_COUNT`, `RESERVED_PARAMETER_KEY_COUNT`, `PARAMETER_STAGES`, `PARAMETER_SUPPORT_STATUS`, `PARAMETER_REASONS`, `PARAMETER_CATALOG_ERRORS`, `CANONICAL_UNITS`, `EVIDENCE_CONTEXTS`, `EVIDENCE_CHANNELS`, `EVIDENCE_REQUIREMENTS`, `SAFETY_CAP_KINDS`, `SAFETY_CAP_STATUS`, `PARAMETER_CATEGORIES`, `PARAMETER_SCHEMA_KEYS`, `SAFETY_CAP_RULES`, `PARAMETER_CAPABILITY_REGISTRY`, `PARAMETER_DEFINITIONS`, `V1_PARAMETER_KEYS`, `RESERVED_PARAMETER_ENTRIES`, `RESERVED_PARAMETER_KEYS`, `PARAMETER_ENTRIES`, `PARAMETER_DEFAULTS`, `PARAMETER_SCHEMA`, `PARAMETER_CATALOG`, `BASE_PHYSICS_BOUNDARY`
+- Imports: `./driver.js`
 
 ### `src/sim/race.js`
 Sprint race director: route datasets, checkpoint gate order, rival AI (lane choice, cornering and junction yielding), rank/progress projection, best-lap persistence and the in-world checkpoint markers.
