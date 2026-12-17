@@ -437,7 +437,15 @@ The semantic index is mutable and separate from the lane graph's cell index.
 
 ### 5.1 Behavior selection
 
-Status: Planned
+Status: Partial
+
+- Implemented in PBI 302 as pure CPU module
+  `src/sim/autonomy/behavior-fsm.js` (closed states/reasons/transitions,
+  frozen canonical-context validation, versioned policy facts bound to profile
+  version and source tick, deterministic priority selection, idempotent ticks,
+  authority clearing, 110-actor/1024-identity caps and no decision history),
+  covered by `tests/behavior-fsm.test.mjs`. Live actor/frame-loop wiring remains
+  planned.
 
 Inputs are the canonical context, matched profile facts and explicit policy
 outcomes. Behavior states: `FOLLOW`, `STOP`, `YIELD`, `SERVICE`,
@@ -477,7 +485,18 @@ Identity and lifetime rules:
 
 ### 5.2 Blocked recovery
 
-Status: Planned
+Status: Partial
+
+- Implemented in PBI 302 as pure CPU module
+  `src/sim/autonomy/blocked-recovery.js` (`evaluateBlockedRecovery`,
+  `evaluateAuthorityReentry`, `blockedRerouteCostVersion` and
+  `blockedSetSignature`; zero retained state, nine-field caller latch, closed
+  causes/actions/reasons, monotone escalation, bounded reroutes/cooldown and
+  real-lane road proofs with `teleportsVehicle: false`), covered by
+  `tests/behavior-fsm.test.mjs`. The base tick domain is explicitly 120 Hz:
+  stagnation 240 ticks (2 s), reroute wait 240 ticks (2 s), release hold 24
+  ticks (0.2 s) and reroute cooldown 600 ticks (5 s, inclusive boundary). Live
+  planner/scheduler/rules-adapter wiring remains planned.
 
 Recovery is a pure decision policy fed by `routeBlocked` / `BLOCKED` state. It
 never teleports or writes pose.
