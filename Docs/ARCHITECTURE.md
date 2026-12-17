@@ -153,7 +153,12 @@ reads the same overlay state.
   common-tick activation controller over a registry port, continuity guard and
   bounded opportunity decision memo, and two-call learning-epoch barrier for
   restore/import/new-profile/reset without progression calls; no live
-  main/runtime/fleet actor, UI or persistence wiring yet), `fleet-registry` (pure 24/40
+  main/runtime/fleet actor, UI or persistence wiring yet), `manual-tuning`
+  (PBI 298: pure immutable `MANUAL_TUNING` slider drafts bound to
+  `baseVersionId`, atomic no-evidence delta validation/version creation through
+  the store, explicit cancel/zero-difference/stale-base refusals and two-call
+  epoch invalidation through the shared barrier; zero XP/mission/evidence
+  writes and no UI/live wiring yet), `fleet-registry` (pure 24/40
   taxi/civilian registry: validated configuration, stable IDs, seeded
   `sedan`/`compact` classes, frozen per-vehicle state and profile reference,
   counts/report/dispose; not wired into live traffic yet), `fleet-health` (pure
