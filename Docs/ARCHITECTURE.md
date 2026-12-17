@@ -57,7 +57,7 @@ src/sim/                   driver physics, race director, demo autopilot
 src/world/                 city, streets, arcology, tidal, biome, population,
                            fleet, traffic, car, wyrm, props, train
 src/fx/                    AudioWorklet synthesis, rain/spray/skid effects
-src/ui/                    canvas HUD, north-up atlas, photo studio, styles
+src/ui/                    canvas HUD, north-up atlas, photo studio, panel foundation, styles
 tools/                     static server, manifest, code map, verify, smoke
 Docs/                      base architecture + target design docs (see Docs/README.md)
 artifacts/                 ignored smoke-test output (smoke.png)
@@ -315,8 +315,18 @@ fullscreen shader. `forceGL` (URL `?gl`) skips WebGPU.
 - `src/ui/photo.js` is a free-fly still camera studio (`I`): WASD/QE movement,
   drag look, scroll zoom, click focus, `B` aperture cycle (OFF, f/8, f/4, f/2),
   `+/-` exposure, `R` reset, `H` hide panel, `U` save PNG, `I`/`Esc` exit.
-- `src/ui/styles.css` styles the boot overlay, touch controls, pause panel and
-  photo studio.
+- `src/ui/panels.js` is the shared accessible panel foundation: native
+  `button type="button"` triggers, `role="dialog"` shells (`aria-modal`,
+  `aria-labelledby`/`aria-describedby`), focus entry, Tab/Shift+Tab trapping,
+  Escape routed through the host pause-focus port with previous focus restored,
+  and open-only projection refresh capped at 10 Hz (12 fixed ticks at 120 Hz;
+  closed `refresh()`/`update()` return `SKIPPED_CLOSED` with zero reads/renders).
+  Panels send actions through host intent ports and expose real result/refusal
+  codes; they add no `window`/`document` listeners or globals. `main.js` owns
+  the single `createPanelHost(...)` instance (`sim.panels` under `?test`) and
+  restores the exact prior pause mode when a modal closes.
+- `src/ui/styles.css` styles the boot overlay, touch controls, pause panel,
+  photo studio and the `.panel-*` dialog/trigger classes.
 
 ## Game modes and controls
 
@@ -383,15 +393,19 @@ All other textures, atlases, HUD art and audio are procedural (see
   `CHROME_PATH`) headless, waits for first frame (`sim.data().frames`), drives
   race/pause/map/photo interactions, fails on console/page errors, writes
   `artifacts/smoke.png`.
+- `tools/probe-panel-foundation.mjs` — headless Chrome accessibility/focus
+  probe for `src/ui/panels.js`: mounts a read-only `sim.panels` probe dialog,
+  sends real Tab/Shift+Tab/Escape keys, checks focus trap/restoration, pause
+  round-trip, closed zero reads/renders and zero global listeners.
 
 ## `?test` API
 
 Under `?test`, `window.sim` is the same object as `runtime.sim` plus debug
 handles: `params, options, race, action, pause, notice, controls, keys, state,
-car, studio, cinema, started, autopilot, ui, data()` and, attached on first
-paint: `studioControls, layers, train, wyrm, population, tidal, arcology, biome,
-props, scene, renderer, camera, resetAt, surface, life, city, streets, optics,
-driver, probeRT, envRT, advance, sync, atlas, hud`. `sim.data()` returns frames,
+car, studio, cinema, started, autopilot, ui, panels, data()` and, attached on
+first paint: `studioControls, layers, train, wyrm, population, tidal, arcology,
+biome, props, scene, renderer, camera, resetAt, surface, life, city, streets,
+optics, driver, probeRT, envRT, advance, sync, atlas, hud`. `sim.data()` returns frames,
 fps/p99, resolution, optics mode, draw calls/triangles, clock, player pose/speed,
 weather, race mode/rank and traffic count.
 

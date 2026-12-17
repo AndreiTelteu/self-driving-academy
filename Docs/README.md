@@ -91,7 +91,8 @@ de taste/axe.
 - `src/fx/` — `sound.js` (sinteză AudioWorklet), `effects.js` (ploaie, stropi,
   urme de cauciuc).
 - `src/ui/` — `hud.js` (instruments, meniu, rezultate), `atlas.js` (hartă),
-  `photo.js` (studio), `styles.css`.
+  `photo.js` (studio), `panels.js` (fundația dialogurilor accesibile read-only,
+  10 Hz open-only, zero listener-e globale), `styles.css`.
 
 Ordinea de construcție a lumii este critică:
 `renderer/optics → surface → city → arcology → tidal → biome → streets → train →
