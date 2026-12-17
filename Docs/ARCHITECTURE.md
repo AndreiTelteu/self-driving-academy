@@ -42,10 +42,11 @@ capability marked `Status: Implemented in base`, `Status: Partial` or
   daily/challenges/XP, free play and durable saves/transfer.
 
 Most of the planned systems in those files do not exist in `src/` yet;
-`src/sim/fleet-registry.js` (PBI 308), `src/sim/fleet-health.js` (PBI 309)
-and `src/sim/service-zones.js` (PBI 313) are the implemented pure fleet/taxi
-contracts listed under sim below. Do not cite planned module paths as
-implemented. [README.md](README.md) indexes all documents.
+`src/sim/fleet-registry.js` (PBI 308), `src/sim/fleet-health.js` (PBI 309),
+`src/sim/service-zones.js` (PBI 313) and `src/sim/ride-demand.js` (PBI 314) are
+the implemented pure fleet/taxi contracts listed under sim below. Do not cite
+planned module paths as implemented. [README.md](README.md) indexes all
+documents.
 
 ## Repository layout
 
@@ -132,7 +133,11 @@ reads the same overlay state.
   (PBI 313: deterministic grid-aligned taxi service zones with exclusions, lane
   anchors, pairwise/circulation routes, caller-owned `createPlanner()` and
   explicit closed no-access reports as frozen pure data; not yet wired into the
-  frame loop).
+  frame loop), and `ride-demand` (PBI 314: deterministic ride request schedule
+  and default 8 x 8 live plan, semantic request IDs, pre-allocation validation
+  over service zones and the route planner, bounded 64-entry FIFO queue with
+  `REJECT_NEWEST` overflow, closed rejection reasons, stats/snapshot/reset;
+  never selects taxis or creates rides and not yet wired live).
 - **world** — `city` (retail fabric, 4096² procedural atlas, plots), `streets`
   (kerbs, sidewalks, signals, vending, viaduct, 2048² street atlas), `arcology`
   (Senbon/Suiren towers, arcades, skybridges), `tidal` (cliffs, canal, cascades,

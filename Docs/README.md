@@ -124,7 +124,7 @@ hud.draw()       HUD 2D
 | Document | Conținut |
 | --- | --- |
 | [ARCHITECTURE.md](ARCHITECTURE.md) | Arhitectura completă: boot, module, buclă, randare, simulare, UI, API, performanță |
-| [DATA_FORMATS.md](DATA_FORMATS.md) | Formatul binar al pack-urilor, schema manifest, decodoarele, formatul hărții semantice de autonomie, contractele de index spațial/context rutier și contractul zonelor/rutelor taxi |
+| [DATA_FORMATS.md](DATA_FORMATS.md) | Formatul binar al pack-urilor, schema manifest, decodoarele, formatul hărții semantice de autonomie, contractele de index spațial/context rutier, contractul zonelor/rutelor taxi și contractul cererilor de cursă |
 | [ASSETS.md](ASSETS.md) | Inventarul asseturilor, pack-uri, asseturi procedurale, reguli |
 | [MODULE_CONVENTIONS.md](MODULE_CONVENTIONS.md) | Convenții pentru module și verificare |
 | [CODE_MAP.md](CODE_MAP.md) | Harta generată a modulelor (importuri/exporturi) — nu se editează manual |
