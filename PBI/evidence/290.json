@@ -1,0 +1,13 @@
+{
+  "id": "290",
+  "criteriaSatisfied": true,
+  "result": "Pure control authority and AUTO/MANUAL/LEARNING mode controller in src/sim/modes.js: closed six-transition table, exactly one PLAYER seat with atomic same-tick batches, same-tick segment open/close with segmentId/learningEpoch/tick and frozen learningEligible, selection/camera separated from seat, vehicle-switch release, host pause/focus/IME/dialog/blocked-input/remap gates, input filters and stale packet rejection, remappable abstract actions without occupying base keys M/L/G, honest keyboard/controller fault reporting, reset rules and optional validated CONTROL_MODE_CHANGED bus events. main.js composes passive fixed-tick controller and exposes sim.modes without touching base keys/listeners/HUD/physics. 13 deterministic tests, smoke and browser probes, updated docs/CODE_MAP.",
+  "limitations": "Concrete E/U/Z key bindings, visible HUD mode label, live fleet takeover/controller actuation wiring, telemetry/profile/learning consumers and profile/epoch barrier remain planned (PBI 291/296/310/321/345/346/347). Base free-drive hero physics is not yet governed by the passive mode controller.",
+  "checks": [
+    ["node", "tools/test.mjs", "modes"],
+    ["node", "tools/test.mjs"],
+    ["node", "tools/verify.mjs"],
+    ["node", "tools/smoke.mjs"],
+    ["node", "tools/probe-panel-foundation.mjs"]
+  ]
+}
