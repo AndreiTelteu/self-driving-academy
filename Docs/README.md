@@ -8,7 +8,7 @@ Boardul a fost resetat. Taskurile 001–258 sunt istorice; boardul curent are **
 
 Jucabil în buildul curent: mers, intrare/ieșire, conducere de bază, AUTO/MANUAL, camera first-person din poziția șoferului, trafic AI civil, ora din zi și vizualul V4, sub un singur composition root cu tick autoritar și un panou de integrare, plus alegerea sesiunii Academie / Joacă liberă / Haos cu checkpoint și reset separat, panoul `Flotă` pentru selectarea oricărui taxi sau civil cu preluare explicită `M`, economia live cu HUD și panoul `Companie` cu profit, costuri, cash, flotă și investiții, campania live cu tutorialul primului taxi și panoul `Misiuni`, fizica Rapier, regulile de trafic, decorul destructibil cu fragmente, sunetul de impact/motor/frână și replay-ul. **Nu** sunt montate: pietonii 286, interfața completă de learning/profil (274), KPI pop-up-ul istoric (267) și gate-ul final 287; soak-ul hardware rămâne `NOT_VALIDATED`.
 
-Profitul și evoluția companiei sunt implementate de 268/269, iar interfața lor este montată de 270; valorile de calibrare rămân propuneri, iar persistența după reload rămâne 278. Docs/22 rămâne contractul pentru revenue și ratings.
+Profitul și evoluția companiei sunt implementate de 268/269, iar interfața lor este montată de 270; valorile de calibrare rămân propuneri, iar persistența după reload rămâne 278. Docs/22 rămâne contractul pentru revenue și ratings. Sistemul vizual al HUD-ului, meniului și panourilor este documentat în [DESIGN.md](../DESIGN.md), iar tokenurile de contrast rămân în [Docs/083](ui-accessibility.md).
 
 ## Module
 

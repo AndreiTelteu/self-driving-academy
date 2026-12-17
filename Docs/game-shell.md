@@ -91,7 +91,11 @@ furnizând portul real; nu are voie să creeze o simulare paralelă în UI sau �
 ## Gazda UI
 
 `createGameShellHost` din `src/ui/game-shell-host.ts` montează bara Start/Pauză/Reia, meniul de
-sesiune, butonul „Integrare” și un singur panou modal. Panoul listează ordinea declarată, owner-ul,
+sesiune, un buton „Meniu” nativ (`<details>`) și un singur panou modal. Deck-ul „Meniu” grupează
+destinațiile (Flotă, Curse, Companie, KPIs, Oraș, Misiuni, Progres, Provocări, Profil, Setări,
+Salvează/Încarcă) în carduri cu punct semantic; „Integrare” rămâne un link discret în bara primară,
+pentru proba 260. Butonul nu adaugă listener, deci contractul de listeneri scoped rămâne neschimbat.
+Panoul listează ordinea declarată, owner-ul,
 starea `Prezent`/`Neintegrat` și numărul de pași. Se actualizează la cel mult 10 Hz și numai cât timp
 este deschis; închis nu citește read model-ul. Din 275, bara montează și butonul nativ `Misiuni`,
 care deschide panoul 126 prin portul `onOpenMissions`; panoul folosește aceeași suprafață 070,

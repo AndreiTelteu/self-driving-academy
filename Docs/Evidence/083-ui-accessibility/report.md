@@ -13,7 +13,7 @@ and not a screen-reader certification.
 - Panels audited: 10 (10 pass,
   0 fail, 0 closed issues).
 - Contrast pairs: 77, minimum measured ratio
-  7.17:1.
+  6.48:1.
 - Focusable tab stops across the surfaces: 16.
 - Modal surfaces: gameSettings, keyRemapping.
 
@@ -36,24 +36,24 @@ and not a screen-reader certification.
 
 | Pair | Colours | Ratio | Required | Panels | Result |
 | --- | --- | ---: | ---: | --- | --- |
-| error-on-raised | #ffb3a7 on #13251f | 9.34:1 | 4.50:1 | fleet, profileHistory, gameSettings, cityDashboard, keyRemapping, learningNotifications, taxiHud | PASS |
-| focus-on-raised | #9edbb5 on #13251f | 10.10:1 | 3.00:1 | gameSettings | PASS |
-| focus-on-surface | #9edbb5 on #0d1714 | 11.53:1 | 3.00:1 | fleet, profile, profileHistory, cityDashboard, keyRemapping, mapSelection, taxiHud | PASS |
-| marker-ink-on-selected | #07110d on #7fd7ff | 11.93:1 | 4.50:1 | mapSelection | PASS |
-| muted-on-raised | #b9cfc5 on #13251f | 9.75:1 | 4.50:1 | fleet, profile, profileHistory, cityDashboard, keyRemapping | PASS |
-| muted-on-surface | #b9cfc5 on #0d1714 | 11.13:1 | 4.50:1 | fleet, profile, profileHistory, gameSettings, cityDashboard, keyRemapping, learningNotifications, minimap, taxiHud | PASS |
-| secondary-on-raised | #c6dbd1 on #13251f | 11.02:1 | 4.50:1 | fleet, gameSettings, keyRemapping | PASS |
-| secondary-on-surface | #c6dbd1 on #0d1714 | 12.57:1 | 4.50:1 | profile, profileHistory, cityDashboard, learningNotifications, minimap | PASS |
-| selected-on-raised | #7fd7ff on #13251f | 9.96:1 | 3.00:1 | fleet, profile, profileHistory, cityDashboard | PASS |
-| selected-on-surface | #7fd7ff on #0d1714 | 11.36:1 | 3.00:1 | mapSelection | PASS |
-| small-on-raised | #9bb3a8 on #13251f | 7.17:1 | 4.50:1 | cityDashboard | PASS |
-| strong-on-raised | #dbe8e2 on #13251f | 12.69:1 | 4.50:1 | gameSettings | PASS |
-| success-on-raised | #9edbb5 on #13251f | 10.10:1 | 4.50:1 | fleet, gameSettings, keyRemapping | PASS |
-| success-on-surface | #9edbb5 on #0d1714 | 11.53:1 | 4.50:1 | profile, profileHistory, learningNotifications, taxiHud | PASS |
-| text-on-raised | #f3f7fb on #13251f | 14.87:1 | 4.50:1 | fleet, profile, profileHistory, gameSettings, cityDashboard, keyRemapping | PASS |
-| text-on-surface | #f3f7fb on #0d1714 | 16.97:1 | 4.50:1 | fleet, profile, profileHistory, gameSettings, cityDashboard, keyRemapping, learningNotifications, minimap, mapSelection, taxiHud | PASS |
-| warning-on-raised | #ffd27f on #13251f | 11.26:1 | 4.50:1 | fleet, cityDashboard, keyRemapping | PASS |
-| warning-on-surface | #ffd27f on #0d1714 | 12.85:1 | 4.50:1 | profile, profileHistory, gameSettings, cityDashboard, learningNotifications, taxiHud | PASS |
+| error-on-raised | #ff8172 on #171b20 | 7.11:1 | 4.50:1 | fleet, profileHistory, gameSettings, cityDashboard, keyRemapping, learningNotifications, taxiHud | PASS |
+| focus-on-raised | #ffb648 on #171b20 | 9.91:1 | 3.00:1 | gameSettings | PASS |
+| focus-on-surface | #ffb648 on #101317 | 10.68:1 | 3.00:1 | fleet, profile, profileHistory, cityDashboard, keyRemapping, mapSelection, taxiHud | PASS |
+| marker-ink-on-selected | #0a0c0e on #66d9e8 | 11.81:1 | 4.50:1 | mapSelection | PASS |
+| muted-on-raised | #b0aa9c on #171b20 | 7.48:1 | 4.50:1 | fleet, profile, profileHistory, cityDashboard, keyRemapping | PASS |
+| muted-on-surface | #b0aa9c on #101317 | 8.05:1 | 4.50:1 | fleet, profile, profileHistory, gameSettings, cityDashboard, keyRemapping, learningNotifications, minimap, taxiHud | PASS |
+| secondary-on-raised | #d6d0c2 on #171b20 | 11.25:1 | 4.50:1 | fleet, gameSettings, keyRemapping | PASS |
+| secondary-on-surface | #d6d0c2 on #101317 | 12.12:1 | 4.50:1 | profile, profileHistory, cityDashboard, learningNotifications, minimap | PASS |
+| selected-on-raised | #66d9e8 on #171b20 | 10.42:1 | 3.00:1 | fleet, profile, profileHistory, cityDashboard | PASS |
+| selected-on-surface | #66d9e8 on #101317 | 11.22:1 | 3.00:1 | mapSelection | PASS |
+| small-on-raised | #a39e92 on #171b20 | 6.48:1 | 4.50:1 | cityDashboard | PASS |
+| strong-on-raised | #fbf7ee on #171b20 | 16.18:1 | 4.50:1 | gameSettings | PASS |
+| success-on-raised | #84e3a8 on #171b20 | 11.15:1 | 4.50:1 | fleet, gameSettings, keyRemapping | PASS |
+| success-on-surface | #84e3a8 on #101317 | 12.00:1 | 4.50:1 | profile, profileHistory, learningNotifications, taxiHud | PASS |
+| text-on-raised | #f4efe4 on #171b20 | 15.08:1 | 4.50:1 | fleet, profile, profileHistory, gameSettings, cityDashboard, keyRemapping | PASS |
+| text-on-surface | #f4efe4 on #101317 | 16.24:1 | 4.50:1 | fleet, profile, profileHistory, gameSettings, cityDashboard, keyRemapping, learningNotifications, minimap, mapSelection, taxiHud | PASS |
+| warning-on-raised | #f2c14e on #171b20 | 10.31:1 | 4.50:1 | fleet, cityDashboard, keyRemapping | PASS |
+| warning-on-surface | #f2c14e on #101317 | 11.10:1 | 4.50:1 | profile, profileHistory, gameSettings, cityDashboard, learningNotifications, taxiHud | PASS |
 
 ## Scenarios
 
@@ -314,7 +314,7 @@ and not a screen-reader certification.
     <div class="game-settings__row">
       <label class="game-settings__label" for="game-settings-1-fov">Câmp vizual</label>
       <input class="game-settings__range" id="game-settings-1-fov" max="100" min="60" step="1" type="range"></input>
-      <output class="game-settings__value" for="game-settings-1-fov">80°</output>
+      <output class="game-settings__value" for="game-settings-1-fov">60°</output>
     </div>
   </section>
   <section class="game-settings__section" data-section="graphics">
@@ -635,6 +635,7 @@ and not a screen-reader certification.
   <div class="taxi-hud__taxi">
     <span>Taxi</span>
     <span></span>
+    <span class="taxi-hud__session"></span>
   </div>
   <dl class="taxi-hud__ride">
     <dt>Etapă</dt>
@@ -649,6 +650,8 @@ and not a screen-reader certification.
     <dd></dd>
     <dt>Serviciu</dt>
     <dd></dd>
+    <dt>Stare</dt>
+    <dd class="taxi-hud__stance"></dd>
   </dl>
   <details class="taxi-hud__details">
     <summary>Detalii</summary>
@@ -670,6 +673,8 @@ and not a screen-reader certification.
       <dt>Distanță rămasă</dt>
       <dd>—</dd>
       <dt>Motiv ETA</dt>
+      <dd>—</dd>
+      <dt>Sesiune</dt>
       <dd>—</dd>
     </dl>
   </details>
@@ -712,12 +717,12 @@ and not a screen-reader certification.
 | modal-escape-keys | gameSettings,keyRemapping | gameSettings,keyRemapping | PASS | Every modal surface closes with Escape through the injected port. |
 | contrast-version | 083-ui-accessibility-v1 | 083-ui-accessibility-v1 | PASS | Shared contract version. |
 | contrast-table | true | true | PASS | 18 unique audited pairs, all at or above their requirement. |
-| contrast-text-on-surface | 16.97 | 16.97 | PASS | #f3f7fb on #0d1714. |
-| contrast-focus-ring | 11.53 | 11.53 | PASS | #9edbb5 focus ring on #0d1714 exceeds the 3:1 non-text requirement. |
-| contrast-warning | 12.85 | 12.85 | PASS | #ffd27f warning text on #0d1714. |
-| contrast-selected-border | 9.96 | 9.96 | PASS | #7fd7ff selected border on #13251f exceeds 3:1. |
-| token-text | #f3f7fb | #f3f7fb | PASS | Token mirrors the real CSS text colour. |
-| token-focus | #9edbb5 | #9edbb5 | PASS | Token mirrors the real CSS focus colour. |
+| contrast-text-on-surface | 16.24 | 16.24 | PASS | #f4efe4 on #101317. |
+| contrast-focus-ring | 10.68 | 10.68 | PASS | #ffb648 focus ring on #101317 exceeds the 3:1 non-text requirement. |
+| contrast-warning | 11.1 | 11.1 | PASS | #f2c14e warning text on #101317. |
+| contrast-selected-border | 10.42 | 10.42 | PASS | #66d9e8 selected border on #171b20 exceeds 3:1. |
+| token-text | #f4efe4 | #f4efe4 | PASS | Token mirrors the real CSS text colour. |
+| token-focus | #ffb648 | #ffb648 | PASS | Token mirrors the real CSS focus colour. |
 | fleet-buttons-typed | 0 | 0 | PASS | 3 real buttons inspected; every one carries type="button". |
 | fleet-roots-present | true | true | PASS | 1 serialized roots for 1 panels. |
 | fleet-focus-order | select.fleet-panel__filter|select.fleet-panel__sort|button.fleet-panel__row | select.fleet-panel__filter|select.fleet-panel__sort|button.fleet-panel__row | PASS | Focus order is the declared tab-stop order. |

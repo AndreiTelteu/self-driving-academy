@@ -120,8 +120,10 @@ istoricul. `historyScans` este structural `0` în read model, în snapshotul 209
 `src/ui/live-economy-format.ts` (`266-live-economy-hud-v1`) validează snapshotul și proiectează ziua
 și luna simulate: venit, curse, rating, expunere, totalul sesiunii, contoarele de settle/duplicate/
 respinse/review-uri și ultima cursă. `src/ui/live-economy-hud.ts` montează un singur `role="status"`
-cu text, fără listeneri, citește portul la 10 Hz și scrie doar liniile schimbate. Nu este pop-up-ul
-KPI al 267: nu are grafice, tabele istorice sau buton/hotkey.
+fără listeneri, citește portul la 10 Hz și scrie doar liniile schimbate. HUD-ul afișează compact ziua,
+venitul, cursele, ratingul și totalul, cu iconiță SVG și o tranziție scurtă; liniile detaliate rămân în
+DOM pentru contract și pentru teste, dar nu mai ocupă ecranul. Nu este pop-up-ul KPI al 267: nu are
+grafice, tabele istorice sau buton/hotkey.
 
 ## Verificare
 

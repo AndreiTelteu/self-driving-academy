@@ -25,24 +25,24 @@ zecimale; `requiredContrast(sizePx, weight)` întoarce 4,5:1 pentru text normal,
 
 | Pereche | Culori | Raport | Cerut | Panouri |
 | --- | --- | ---: | ---: | --- |
-| `text-on-surface` | `#f3f7fb` pe `#0d1714` | 16,97:1 | 4,5:1 | toate cele 10 |
-| `text-on-raised` | `#f3f7fb` pe `#13251f` | 14,87:1 | 4,5:1 | flotă, profil, istoric, setări, tablou, remapare |
-| `muted-on-surface` | `#b9cfc5` pe `#0d1714` | 11,13:1 | 4,5:1 | flotă, profil, istoric, setări, tablou, remapare, notificări, minimapă, HUD |
-| `muted-on-raised` | `#b9cfc5` pe `#13251f` | 9,75:1 | 4,5:1 | flotă, profil, istoric, tablou, remapare |
-| `secondary-on-surface` | `#c6dbd1` pe `#0d1714` | 12,57:1 | 4,5:1 | profil, istoric, tablou, notificări, minimapă |
-| `secondary-on-raised` | `#c6dbd1` pe `#13251f` | 11,02:1 | 4,5:1 | flotă, setări, remapare |
-| `strong-on-raised` | `#dbe8e2` pe `#13251f` | 12,69:1 | 4,5:1 | setări |
-| `small-on-raised` | `#9bb3a8` pe `#13251f` | 7,17:1 | 4,5:1 | tablou |
-| `success-on-surface` | `#9edbb5` pe `#0d1714` | 11,53:1 | 4,5:1 | profil, istoric, notificări, HUD |
-| `success-on-raised` | `#9edbb5` pe `#13251f` | 10,10:1 | 4,5:1 | flotă, setări, remapare |
-| `warning-on-surface` | `#ffd27f` pe `#0d1714` | 12,85:1 | 4,5:1 | profil, istoric, setări, tablou, notificări, HUD |
-| `warning-on-raised` | `#ffd27f` pe `#13251f` | 11,26:1 | 4,5:1 | flotă, tablou, remapare |
-| `error-on-raised` | `#ffb3a7` pe `#13251f` | 9,34:1 | 4,5:1 | flotă, istoric, setări, tablou, remapare, notificări, HUD |
-| `focus-on-surface` | `#9edbb5` pe `#0d1714` | 11,53:1 | 3:1 | flotă, profil, istoric, tablou, remapare, hartă, HUD |
-| `focus-on-raised` | `#9edbb5` pe `#13251f` | 10,10:1 | 3:1 | setări |
-| `selected-on-raised` | `#7fd7ff` pe `#13251f` | 9,96:1 | 3:1 | flotă, profil, istoric, tablou |
-| `selected-on-surface` | `#7fd7ff` pe `#0d1714` | 11,36:1 | 3:1 | hartă |
-| `marker-ink-on-selected` | `#07110d` pe `#7fd7ff` | 11,93:1 | 4,5:1 | hartă |
+| `text-on-surface` | `#f4efe4` pe `#101317` | 16,24:1 | 4,5:1 | toate cele 10 |
+| `text-on-raised` | `#f4efe4` pe `#171b20` | 15,08:1 | 4,5:1 | flotă, profil, istoric, setări, tablou, remapare |
+| `muted-on-surface` | `#b0aa9c` pe `#101317` | 8,05:1 | 4,5:1 | flotă, profil, istoric, setări, tablou, remapare, notificări, minimapă, HUD |
+| `muted-on-raised` | `#b0aa9c` pe `#171b20` | 7,48:1 | 4,5:1 | flotă, profil, istoric, tablou, remapare |
+| `secondary-on-surface` | `#d6d0c2` pe `#101317` | 12,12:1 | 4,5:1 | profil, istoric, tablou, notificări, minimapă |
+| `secondary-on-raised` | `#d6d0c2` pe `#171b20` | 11,25:1 | 4,5:1 | flotă, setări, remapare |
+| `strong-on-raised` | `#fbf7ee` pe `#171b20` | 16,18:1 | 4,5:1 | setări |
+| `small-on-raised` | `#a39e92` pe `#171b20` | 6,48:1 | 4,5:1 | tablou |
+| `success-on-surface` | `#84e3a8` pe `#101317` | 12,00:1 | 4,5:1 | profil, istoric, notificări, HUD |
+| `success-on-raised` | `#84e3a8` pe `#171b20` | 11,15:1 | 4,5:1 | flotă, setări, remapare |
+| `warning-on-surface` | `#f2c14e` pe `#101317` | 11,10:1 | 4,5:1 | profil, istoric, setări, tablou, notificări, HUD |
+| `warning-on-raised` | `#f2c14e` pe `#171b20` | 10,31:1 | 4,5:1 | flotă, tablou, remapare |
+| `error-on-raised` | `#ff8172` pe `#171b20` | 7,11:1 | 4,5:1 | flotă, istoric, setări, tablou, remapare, notificări, HUD |
+| `focus-on-surface` | `#ffb648` pe `#101317` | 10,68:1 | 3:1 | flotă, profil, istoric, tablou, remapare, hartă, HUD |
+| `focus-on-raised` | `#ffb648` pe `#171b20` | 9,91:1 | 3:1 | setări |
+| `selected-on-raised` | `#66d9e8` pe `#171b20` | 10,42:1 | 3:1 | flotă, profil, istoric, tablou |
+| `selected-on-surface` | `#66d9e8` pe `#101317` | 11,22:1 | 3:1 | hartă |
+| `marker-ink-on-selected` | `#0a0c0e` pe `#66d9e8` | 11,81:1 | 4,5:1 | hartă |
 
 Bordurile cu alpha (`--ui-border: #ffffff2b`) rămân valorile reale din CSS și nu sunt măsurate de
 `contrastRatio`, care acceptă doar culori solide `#rgb`/`#rrggbb`. Indicatorii non-text auditați sunt
