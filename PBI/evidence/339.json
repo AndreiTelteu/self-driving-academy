@@ -1,0 +1,11 @@
+{
+  "id": "339",
+  "criteriaSatisfied": true,
+  "result": "Segment storage service in src/core/segment-storage.js: manifest/event chunks/seal with FNV-1a 64 digest over ordered events, read/verify reporting INCOMPLETE with closed reasons without fabricating events, one-time writes and idempotent seal, incremental 20 Hz compactor with 4 KiB chunks and capped chunks/size, exact-tick discrete events/opportunities and rollover continuity, bounded FIFO write queue with explicit STORAGE_FULL overflow stats, duplicate coalescing/reject policies, retry/abandon for failed writes, aggregate evidence linked to profile/version separate from raw telemetry, and deletion/eviction isolated from profiles/progress/aggregate evidence. 13 deterministic tests and updated docs/CODE_MAP.",
+  "limitations": "Service not wired into main.js/120 Hz live loop; verified against PBI 337 in-memory repository adapter, no real-browser IndexedDB probe; quota retention/export-before-delete remains PBI 341, checkpoint/autosave PBI 340, profile export/import may consume aggregate evidence helpers at PBI 343.",
+  "checks": [
+    ["node", "tools/test.mjs", "segment-storage"],
+    ["node", "tools/test.mjs"],
+    ["node", "tools/verify.mjs"]
+  ]
+}
