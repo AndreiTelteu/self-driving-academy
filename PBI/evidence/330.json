@@ -1,0 +1,11 @@
+{
+  "id": "330",
+  "criteriaSatisfied": true,
+  "result": "Pure specialised evaluators in src/sim/missions/: comfort-objective-v1 using real passenger trace and inclusive exclusion spans with catalog thresholds, tolerance 1e-9, closed states, strict style separation and COMFORT_SAMPLE link; follow-objective-v1 comparing exactly two profiles over authored scenarios using real evaluateFollowing and following_time_headway/following_min_gap estimators with documented tolerances, HEADWAY/MINIMUM_GAP/BOTH/NONE/UNIDENTIFIED separation; signals-objective-v1 over validated opportunities and matching eligibility windows with real full stops >=1.5s, closed verdicts, non-violation classifications, verbatim estimator consequence without recalculation/publication and fail-closed refusal for constrained/partial cases. All results frozen, deterministic, camera/HUD/clock/random-independent, zero profile/XP side effects; 15 deterministic tests and updated docs/CODE_MAP.",
+  "limitations": "No functional limitations within PBI 330 scope; pure evaluator modules are not wired into main.js/UI/mission tracker yet (planned later PBI 331/332). No browser smoke run because no runtime/UI changes.",
+  "checks": [
+    ["node", "tools/test.mjs", "mission-evaluators-1"],
+    ["node", "tools/test.mjs"],
+    ["node", "tools/verify.mjs"]
+  ]
+}
