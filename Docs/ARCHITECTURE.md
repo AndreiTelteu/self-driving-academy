@@ -41,8 +41,10 @@ capability marked `Status: Implemented in base`, `Status: Partial` or
 - [MISSIONS.md](MISSIONS.md) and [PERSISTENCE.md](PERSISTENCE.md) — campaign,
   daily/challenges/XP, free play and durable saves/transfer.
 
-None of the planned systems in those files exist in `src/` yet; do not cite
-them as implemented module paths. [README.md](README.md) indexes all documents.
+Most of the planned systems in those files do not exist in `src/` yet;
+`src/sim/fleet-registry.js` (PBI 308) is the implemented pure fleet registry
+contract listed under sim below. Do not cite planned module paths as
+implemented. [README.md](README.md) indexes all documents.
 
 ## Repository layout
 
@@ -108,8 +110,11 @@ reads the same overlay state.
   datasets, gates, laps/times, rival AI, ranking, checkpoint markers),
   `autopilot` (pure-pursuit demo inputs), `parameters` (versioned V1
   parameter registry, 80-key schema, validation and read-only base physics
-  boundary), and `autonomy/` pure foundations not yet wired to the frame loop:
-  `semantic-map` (`autonomy-map-v1` validation and 120 m grid builder),
+  boundary), `fleet-registry` (pure 24/40 taxi/civilian registry: validated
+  configuration, stable IDs, seeded `sedan`/`compact` classes, frozen
+  per-vehicle state and profile reference, counts/report/dispose; not wired into
+  live traffic yet), and `autonomy/` pure foundations not yet wired to the frame
+  loop: `semantic-map` (`autonomy-map-v1` validation and 120 m grid builder),
   `lane-graph` (immutable directed graph, projection and bounded spatial index)
   and `route-planner` (deterministic A* with versioned cache and cooperative
   tasks).

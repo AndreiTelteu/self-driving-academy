@@ -51,7 +51,8 @@ in [ECONOMY.md](ECONOMY.md).
 
 - ride requests/schedule, queues, dispatch, taxi claims, ride lifecycle FSM;
 - pickup/dropoff zones, speed/dwell proof, ETA/progress, passenger markers;
-- fleet registry/actors/health, player taxi takeover, manual/learning segments;
+- live fleet actors/health and taxi integration of the pure fleet registry
+  implemented in `src/sim/fleet-registry.js` (PBI 308);
 - tarifare/settlement, reviews, KPI, company finance/evolution/panels.
 
 ---
@@ -77,7 +78,7 @@ rules in [ARCHITECTURE.md](ARCHITECTURE.md):
   timers, animation frames or `Math.random`. Determinism comes from explicit
   seeds and stable IDs.
 
-Proposed files (all `Status: Planned`):
+Proposed files (except `src/sim/fleet-registry.js`, implemented in PBI 308):
 
 | Proposed path | Responsibility |
 | --- | --- |
@@ -86,7 +87,7 @@ Proposed files (all `Status: Planned`):
 | `proposed: src/sim/ride-fsm.js` | ride records, closed state machine, terminal reasons, snapshot/restore |
 | `proposed: src/sim/taxi-service.js` | pickup/dropoff gate evaluation, ETA/progress, live ride composition |
 | `proposed: src/sim/taxi-autopilot.js` | route-following AI taxi driver with anchor stop/dwell |
-| `proposed: src/sim/fleet-registry.js` | stable taxi/civilian identities, classes and per-vehicle state |
+| `src/sim/fleet-registry.js` (implemented, PBI 308) | stable taxi/civilian identities, classes and per-vehicle state |
 | `proposed: src/sim/fleet-health.js` | availability facts and scenario reset |
 | `proposed: src/world/taxi-markers.js` | world markers `P`/`S`/`D`, passenger indicator, zone feedback |
 | `proposed: src/ui/taxi-hud.js` | HUD ride strip, ETA interval, progress, phase, reason |
