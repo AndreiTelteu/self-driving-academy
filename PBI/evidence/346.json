@@ -1,0 +1,15 @@
+{
+  "id": "346",
+  "criteriaSatisfied": true,
+  "result": "Learning/profile UI in src/ui/learning-panel.js on panels.js host: pure explanation/notification/profile/manual read models, activation router, barrier adoption host, UI service, accessible profile panel and transient role=status notification view. main.js composes in-memory profile store, activation router, barrier host, live learning loop and manual-tuning controller in the 120 Hz loop for the UI flow (F2 + Pit Lane row), open-only 10 Hz refresh, zero closed reads/renders and zero global listeners; notifications/explanations consume real learning/profiles/manual-tuning results with RESULT label exactly 'candidate validat, nu publicat' (data-published=false) and PUBLISHED only from real APPLIED payload; explanations show consumed keys/values/delta/context/sources; manual sliders create MANUAL_TUNING versions with confirmations and real no-diff/cancel/stale refusals and zero evidence/XP counters; restore/style reset/new profile use real barriers with real refusal codes and untouched history. 12 fake-DOM tests and passing smoke/panel/settings/learning-ui browser probes.",
+  "limitations": "UI flow composed in memory over the two hero vehicles; live telemetry-writer/fleet-actor wiring, live persistence composition and profile export/import remain later PBIs. Switching to another existing profile requires a host-pinned barrier (HOST_PINNED_BARRIER_REQUIRED). Barrier adoption host rebuilds barrier instance when learned activation advances base (store history/checksums untouched; local barrier counters restart). Live notification identities are colon-delimited so profile ids used with live learning must not contain ':'; new-profile suggestions are sanitized and colon ids refused INVALID_PROFILE_ID. Existing PBI 297 feed dedup can suppress a second identical PUBLISHED row from successive activations via same fallback identity; UI renders exact feed without inventing rows. No progression/XP ledger is wired in base yet; zero progression effects verified by zero domain counters and untouched progression sentinel. Pre-existing Three.js shader warnings are not failures.",
+  "checks": [
+    ["node", "tools/test.mjs", "learning-ui"],
+    ["node", "tools/test.mjs"],
+    ["node", "tools/verify.mjs"],
+    ["node", "tools/smoke.mjs"],
+    ["node", "tools/probe-panel-foundation.mjs"],
+    ["node", "tools/probe-settings.mjs"],
+    ["node", "tools/probe-learning-ui.mjs"]
+  ]
+}
