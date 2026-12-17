@@ -117,6 +117,11 @@ Sprint race director: route datasets, checkpoint gate order, rival AI (lane choi
 - Exports: `createRace()`
 - Imports: `../core/three.js`, `../core/geometry.js`, `../core/packs.js`
 
+### `src/sim/ride-demand.js`
+Deterministic ride demand: request plan, pre-allocation validation and bounded FIFO queue over real taxi service zones and the route planner.
+- Exports: `rideRequestId()`, `rideRequestSpawnTick()`, `createDefaultRideDemandPlan()`, `parseRideDemandPlan()`, `createRideDemand()`, `RIDE_DEMAND_VERSION`, `RIDE_DEMAND_SCHEMA_VERSION`, `RIDE_DEMAND_UNITS`, `RIDE_DEMAND_LEVELS`, `RIDE_DEMAND_DEFAULT_LEVELS`, `RIDE_DEMAND_OVERFLOW_POLICY`, `RIDE_DEMAND_VALIDATION_STATUS_LIST`, `RIDE_REQUEST_VALIDATION_STATUSES`, `RIDE_DEMAND_VALIDATION_STATUSES`, `RIDE_DEMAND_REJECTION_REASONS`, `RIDE_DEMAND_REQUEST_STATES`, `RIDE_DEMAND_LIMITS`, `RIDE_DEMAND_DEFAULTS`, `demandLevels`, `DEFAULT_RIDE_DEMAND_PLAN`
+- Imports: `./service-zones.js`, `./autonomy/route-planner.js`, `./fleet-registry.js`
+
 ### `src/sim/service-zones.js`
 Deterministic taxi service zones, lane anchors and reachable routes on the procedural grid map.
 - Exports: `pointInServiceZone()`, `zoneAllowsPickup()`, `zoneAllowsDropoff()`, `createServiceZones()`, `SERVICE_ZONES_SCHEMA_VERSION`, `SERVICE_ZONE_KINDS`, `SERVICE_ZONE_KIND_MODES`, `SERVICE_ZONE_EXCLUSION_KINDS`, `SERVICE_ZONE_ACCESS_CLASS`, `SERVICE_ZONE_LIMITS`, `SERVICE_ZONE_DEFAULTS`, `SERVICE_ZONE_REASONS`

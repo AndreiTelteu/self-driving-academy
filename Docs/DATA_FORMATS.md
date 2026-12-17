@@ -666,3 +666,106 @@ Constants: `SERVICE_ZONES_SCHEMA_VERSION`, `SERVICE_ZONE_KINDS`,
 `SERVICE_ZONE_KIND_MODES`, `SERVICE_ZONE_EXCLUSION_KINDS`,
 `SERVICE_ZONE_ACCESS_CLASS`, `SERVICE_ZONE_LIMITS`, `SERVICE_ZONE_DEFAULTS`,
 `SERVICE_ZONE_REASONS`.
+
+## 10. Ride demand plan, validation and queue (`314-ride-demand-v1`)
+
+`src/sim/ride-demand.js` (PBI 314) is the pure demand contract over
+`src/sim/service-zones.js` and the route planner: it expands a validated
+scenario schedule deterministically from a uint32 seed, validates every request
+against real service zones and planner routes before allocation, and feeds a
+bounded FIFO queue. It is pure CPU ES module code (no Three.js, DOM, wall
+clock, timers or unseeded randomness), never chooses taxis and never creates
+rides; it is not yet wired into the live frame loop.
+
+### 10.1 Plan and request contract
+
+`RideDemandPlan`: `{ schemaVersion: 1, units: 'SI', scenarioId, domainId, seed
+(uint32), namespace, windows }` (max 256 windows, max 1024 total requests).
+
+`RideDemandWindow`: `{ windowId (max 64 UTF-16 code units, unique semantic
+key), startTick >= 0, endTick > startTick (exclusive), demandLevel: 'LOW' |
+'NORMAL' | 'HIGH', requestCount: 1..256, originZoneId: string | null,
+destinationZoneId: string | null }`. Windows are canonicalized by
+`(startTick, windowId)`; input array order is ignored.
+
+Request IDs are semantic and seed-independent:
+`ride-request:<namespace>:<windowId>:r<ordinal padded 4>` (ordinal 0-based,
+max 256 code units). Spawn ticks use `span = endTick - startTick`, `q =
+floor(span / requestCount)`, `r = span % requestCount`, `spawnTick = startTick
++ min(span - 1, q * ordinal + min(ordinal, r))`. Missing zones are selected
+deterministically from real `TAXI` pickup/dropoff zones using
+`deriveScenarioSeed(seed, scenarioId)` and `randomUint32(scenarioSeed, key,
+ordinal)` addressed by window ID + ordinal; auto destination excludes the
+origin when an alternative exists. A forced same zone stays explicit and is
+rejected `SAME_ZONE`. Each planned request (sorted by `(spawnTick, requestId)`)
+carries `requestId`, `namespace`, `scenarioId`, `domainId`, `windowId`,
+`ordinal`, `spawnTick`, `demandLevel`, `priority` (same closed LOW/NORMAL/HIGH
+level; priority metadata never reorders the FIFO queue), `access: 'TAXI'`,
+`originZoneId`, `destinationZoneId` and its current view `state`
+(`SCHEDULED`/`PENDING`/`ASSIGNED`/`RELEASED`/`REJECTED_INVALID`/
+`REJECTED_QUEUE`/`REJECTED_NO_ROUTE`; `CONSUMED` is never emitted).
+
+### 10.2 Validation and bounded FIFO queue
+
+Validation is a creation-time snapshot with closed status `READY`,
+`UNKNOWN_ORIGIN`, `UNKNOWN_DESTINATION`, `ACCESS_MISMATCH`,
+`NOT_PICKUP_ZONE`, `NOT_DROPOFF_ZONE`, `SAME_ZONE` or `NO_ROUTE`. For `READY`
+the record stores planner `routeStatus` (`READY`), `costSeconds` and
+`laneCount`; for `NO_ROUTE` it stores the raw route status (`BLOCKED`,
+`UNREACHABLE`, `BUDGET_EXHAUSTED`, ...) with `costSeconds = null` and
+`laneCount = null`; other non-READY statuses have all route fields `null`.
+Every non-READY request appears in `rejections()` with reason
+`INVALID_REQUEST` (plus `status`/`validationStatus`), never enters `pending()`
+and can never be assigned.
+
+`advance(tick)` accepts only a non-negative safe integer, monotonic tick
+(decreasing throws `Stale ride demand tick`; invalid type/range throws
+`Invalid ride demand tick...`) and admits due requests in `(spawnTick,
+requestId)` order; it returns frozen `{ tick, admitted, pending, overflowed }`.
+The pending queue limit is 64 by default (configurable 1..64 via `queueLimit`)
+and overflow policy is `REJECT_NEWEST`: valid requests arriving while full are
+rejected with reason `QUEUE_OVERFLOW` (`validationStatus: 'READY'`), counted in
+`stats().overflow`/`overflowRejected`, marked `REJECTED_QUEUE`, and never
+resurrected by later dequeues. `peek()` inspects the head; `dequeue()` removes
+the FIFO head and marks the queue handoff `ASSIGNED` (no taxi is chosen).
+`reset({ preserveStats })` rewinds schedule cursor/queue and rebuilds
+validations/rejections while keeping the monotonic tick (and counters when
+`preserveStats: true`). `dispose()` is idempotent, clears reads/counters and
+releases only an internally owned planner; injected service zones/planner stay
+caller-owned.
+
+### 10.3 Factory, API and live defaults
+
+`createRideDemand(plan, options?)` (also accepts `{ plan, ...options }` or no
+plan for the default plan) supports injected `serviceZones` (PBI 313 domain)
+and optional caller-owned `planner` (`findRoute`); otherwise zone creation
+options (`zoneOptions` or direct `map`/`mapConfig`/`zones`/`exclusions`/
+`worldBounds`/`generation`) are passed to `createServiceZones` with plan seed
+and domainId, and an internally owned planner is created via
+`serviceZones.createPlanner()`. Options also accept `queueLimit` (1..64) and
+initial `tick` (default 0). API properties: `version`, `schemaVersion`,
+`units`, `scenarioId`, `domainId`, `seed`, `namespace`, `queueLimit`,
+`overflowPolicy`, frozen `plan`. API methods: `tick()`, `requests()`,
+`validations()`, `validation(requestId)` (returns validation record or `null`),
+`rejections()`, `pending()`, `peek()`, `advance(tick)`, `dequeue()`, `stats()`,
+`snapshot()`, `reset({ preserveStats })`, `dispose()`. `stats()` is frozen and
+includes `version`, `windows`, `requests`, `valid`, `invalid`, `pending`,
+`maxPending`, `admitted`, `dequeued`, `overflow`/`overflowRejected`,
+`invalidRejected`, `rejected`, `routeSearches`, `queueLimit`, `plannerOwned`,
+`plannerDisposed`, `disposed` (plus `planned`, `tick`, `scheduled`, `consumed:
+0`). `snapshot()` is frozen plain JSON data suitable for deterministic replay.
+
+Default live plan: `createDefaultRideDemandPlan(overrides?)` /
+`DEFAULT_RIDE_DEMAND_PLAN` produces 8 windows x 8 requests = 64 requests, first
+spawn tick 120, 120-tick windows, deterministic `LOW`/`NORMAL`/`HIGH` level
+cycle `['LOW', 'NORMAL', 'HIGH', 'NORMAL']` (window IDs
+`live:demand:<startTick>:<level>`), default queue limit 64. Documented limits:
+256 windows/plan, 1024 requests/plan, 256 requests/window, 64 queued, 256 code
+units per request ID, 64 per `windowId`. Exported helpers/constants:
+`parseRideDemandPlan()`, `rideRequestId()`, `rideRequestSpawnTick()` (window
+object or `(startTick, endTick, requestCount, ordinal)`),
+`RIDE_DEMAND_VERSION`, `RIDE_DEMAND_SCHEMA_VERSION`, `RIDE_DEMAND_UNITS`,
+`RIDE_DEMAND_LEVELS`, `RIDE_DEMAND_DEFAULT_LEVELS`,
+`RIDE_DEMAND_OVERFLOW_POLICY`, `RIDE_DEMAND_VALIDATION_STATUSES` (plus
+`RIDE_REQUEST_VALIDATION_STATUSES` list), `RIDE_DEMAND_REJECTION_REASONS`,
+`RIDE_DEMAND_REQUEST_STATES`, `RIDE_DEMAND_LIMITS`, `RIDE_DEMAND_DEFAULTS`.

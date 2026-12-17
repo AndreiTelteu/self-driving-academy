@@ -49,7 +49,9 @@ in [ECONOMY.md](ECONOMY.md).
 
 `Status: Planned` — not present in the base:
 
-- ride requests/schedule, queues, dispatch, taxi claims, ride lifecycle FSM;
+- ride requests/schedule and the bounded demand queue are implemented as pure
+  data in `src/sim/ride-demand.js` (PBI 314); dispatch, taxi claims and the ride
+  lifecycle FSM remain planned;
 - service-zone generation and lane/route anchors are implemented as pure data
   in `src/sim/service-zones.js` (PBI 313); pickup/dropoff gate proofs,
   ETA/progress and passenger markers remain planned;
@@ -81,12 +83,13 @@ rules in [ARCHITECTURE.md](ARCHITECTURE.md):
   timers, animation frames or `Math.random`. Determinism comes from explicit
   seeds and stable IDs.
 
-Proposed files (except `src/sim/fleet-registry.js`, implemented in PBI 308, and
-`src/sim/service-zones.js`, implemented in PBI 313):
+Proposed files (except `src/sim/fleet-registry.js`, implemented in PBI 308,
+`src/sim/service-zones.js`, implemented in PBI 313, and
+`src/sim/ride-demand.js`, implemented in PBI 314):
 
 | Proposed path | Responsibility |
 | --- | --- |
-| `proposed: src/sim/ride-demand.js` | deterministic ride request plan, validation, bounded FIFO queue |
+| `src/sim/ride-demand.js` (implemented, PBI 314) | deterministic ride request plan, validation, bounded FIFO queue |
 | `proposed: src/sim/dispatcher.js` | taxi availability, candidate scoring, claims and releases |
 | `proposed: src/sim/ride-fsm.js` | ride records, closed state machine, terminal reasons, snapshot/restore |
 | `proposed: src/sim/taxi-service.js` | pickup/dropoff gate evaluation, ETA/progress, live ride composition |
@@ -203,7 +206,9 @@ traffic; the exposed route data is pure and never mutated by that planner.
 
 ## 4. Ride requests and demand schedule
 
-`Status: Planned` — `proposed: src/sim/ride-demand.js`
+`Status: Implemented in base` — pure data in `src/sim/ride-demand.js` (PBI 314)
+over `src/sim/service-zones.js` and the route planner; not yet wired into the
+live frame loop.
 
 Transforms a scenario plan and a uint32 seed into a deterministic list of ride
 requests, validates them against real zones and the route planner, and feeds a
@@ -289,14 +294,16 @@ assignment because blocks and versions may change.
 
 ### 4.4 Live schedule defaults
 
-Proposed live scenario (calibration): 8 windows × 8 requests = 64 requests,
-first spawn at simulated 1.0 s (tick 120), one window per simulated second
-(span 120 ticks), queue limit 64, dispatch every 12 ticks (10 Hz), 2
+Implemented default plan (PBI 314 calibration): 8 windows × 8 requests = 64
+requests, first spawn at simulated 1.0 s (tick 120), one window per simulated
+second (span 120 ticks), queue limit 64, dispatch every 12 ticks (10 Hz), 2
 assignments per dispatch step, 128 route searches per dispatch step. A live
 request moves through closed states `SCHEDULED`, `PENDING`, `ASSIGNED`,
 `RELEASED`, `REJECTED_INVALID`, `REJECTED_QUEUE`, `REJECTED_NO_ROUTE`; an
 admitted request may never vanish unnoticed (`CONSUMED` is an invariant
-violation, expected count zero).
+violation, expected count zero). The default plan is built by
+`createDefaultRideDemandPlan()` or exported frozen as
+`DEFAULT_RIDE_DEMAND_PLAN`.
 
 Limits: 256 windows per plan, 1024 requests per plan, 256 requests per window,
 64 queued, 256 code units per request ID, 64 per `windowId`.
