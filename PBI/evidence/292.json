@@ -1,0 +1,11 @@
+{
+  "id": "292",
+  "criteriaSatisfied": true,
+  "result": "Pure opportunities and eligibility module in src/sim/opportunities.js: bounded opportunity registry with five closed types (STOP/RED/GREEN/YIELD/LANE_CHANGE), closed outcomes/truncation reasons, stable deterministic identity, observation dedup, one outcome per episode with contradiction tracking, truncated-excluded certain denominators and cumulative denominators, bounded admission/retirement with explicit counters and 8-segment cap, monotone eligibility/reaction windows with closed refusal reasons, fail-closed observability and frozen unavailable-vs-real-zero read model. 14 deterministic tests and updated docs/CODE_MAP.",
+  "limitations": "Pure domain module; live telemetry/frame-loop/producer wiring remains planned for downstream PBIs. No snapshot/restore for opportunity/window stores (not required by PBI 292). LEARNING with learningEligible false maps to closed MANUAL_SEGMENT label while exposing segmentMode/learningEligible on the window. No browser smoke run because no main.js/renderer/HUD changes.",
+  "checks": [
+    ["node", "tools/test.mjs", "opportunities"],
+    ["node", "tools/test.mjs"],
+    ["node", "tools/verify.mjs"]
+  ]
+}
