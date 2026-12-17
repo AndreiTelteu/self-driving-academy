@@ -87,7 +87,10 @@ de taste/axe.
 - `src/sim/` — `driver.js` (fizica mașinii), `race.js` (rute, porți, AI rival,
   timpi), `autopilot.js` (pure pursuit pentru demo), `events.js` (event bus
   validat cu payload tipat + scheduler deterministic pe tick fix 120 Hz,
-  loguri/cozi mărginite).
+  loguri/cozi mărginite), `modes.js` (autoritate de control și moduri
+  `AUTO`/`MANUAL`/`LEARNING`: șase tranziții, un singur scaun `PLAYER`,
+  segmente deschise/închise pe același tick, acțiuni abstracte remapabile,
+  porți de input și evenimente opționale `CONTROL_MODE_CHANGED`).
 - `src/world/` — `city`, `arcology`, `tidal`, `biome`, `streets`, `train`,
   `props`, `population`, `wyrm`, `traffic`/`fleet`, `car`.
 - `src/fx/` — `sound.js` (sinteză AudioWorklet), `effects.js` (ploaie, stropi,

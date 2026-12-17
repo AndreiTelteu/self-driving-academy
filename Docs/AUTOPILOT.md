@@ -69,7 +69,8 @@ Status: Planned
   - `proposed: src/sim/autonomy/stop-policy.js`
   - `proposed: src/sim/autonomy/yield-policy.js`
   - `proposed: src/sim/autonomy/priority-sidecar.js`
-  - `proposed: src/sim/autonomy/control-authority.js`
+  - `proposed: src/sim/autonomy/control-authority.js` (pure contract
+    implemented as `src/sim/modes.js` in PBI 290)
   - `proposed: src/sim/autonomy/decision-explanation.js`
   - `proposed: src/sim/autonomy/scheduler.js`
   - `proposed: src/sim/autonomy/live-rules.js` (rules adapter, see TRAFFIC.md)
@@ -128,7 +129,20 @@ Status: Partial
 
 ## 3. Control Authority and Driving Modes
 
-Status: Planned
+Status: Partial
+
+Implemented in `src/sim/modes.js` (PBI 290, tests `tests/modes.test.mjs`):
+the closed six-transition table, pure `createControlAuthority` stepped on
+exact consecutive 120 Hz ticks, one `PLAYER` seat, same-tick segment
+open/close records (`segmentId`, `learningEpoch`, `tick`, `learningEligible`
+frozen at open), selection/camera separation, explicit vehicle-change release
+(`VEHICLE_SWITCH`), host pause/focus/dialog/IME/blocked gates, input-filter
+handoff checks, optional event-bus `CONTROL_MODE_CHANGED` envelopes,
+remappable abstract actions and closed fault/reset contracts. `src/main.js`
+composes a passive controller and advances it on the fixed tick without new
+keys or global listeners. Live host action mapping, visible HUD mode labels,
+fleet takeover/controller actuation wiring and telemetry/profile consumers
+remain planned (PBI 291/310/321/345/346/347).
 
 Define authority mode per vehicle as exactly one of `AUTO`, `MANUAL`,
 `LEARNING`. At most one `PLAYER` control seat exists across the fleet; vehicle

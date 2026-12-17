@@ -77,6 +77,12 @@ become on top of the current Three.js base in
   frozen per-vehicle state (`tick`, `controlMode`, `appliedProfileVersion`),
   profile-source binding, counts/report and idempotent `dispose()`. It is not
   yet wired into live actors, traffic rendering, health, dispatch or UI.
+- `src/sim/modes.js` (`Status: Partial`, PBI 290): pure control authority
+  and mode controller (six `AUTO`/`MANUAL`/`LEARNING` transitions, one `PLAYER`
+  seat, selection/camera separation, vehicle-change release, same-tick segment
+  records, remappable abstract actions and host input gates). `src/main.js`
+  composes a passive controller on the fixed tick; live actors/takeover and
+  visible HUD labels remain planned.
 
 `Status: Planned` — the following target pieces remain planned:
 
@@ -411,7 +417,11 @@ vehicles unless the player has explicitly taken over a fleet actor.
 
 ### 4.5 Authority, selection, takeover and release
 
-`Status: Planned`; detail and acceptance rules in [TAXI.md](TAXI.md) §10.
+`Status: Partial`; detail and acceptance rules in [TAXI.md](TAXI.md) §10.
+Pure control authority, the single `PLAYER` seat, mode transitions and
+selection/camera separation are implemented in `src/sim/modes.js` (PBI 290);
+live fleet actors, takeover/release composition and HUD/panel wiring remain
+planned.
 
 - **Selection is camera-only.** Clicking a row, a map marker or pressing
   Enter/Space on a native row sets `selectedVehicleId`; it changes only the camera

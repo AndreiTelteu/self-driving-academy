@@ -113,7 +113,11 @@ reads the same overlay state.
   boundary), `events` (validated versioned event bus with closed typed payloads,
   strict JSON duplicate detection, bounded logs/registries/queues, and the
   deterministic fixed-120-Hz scheduler with six entity phases, identity-fenced
-  urgent invalidations and a 6-tick decision cache), `fleet-registry` (pure 24/40
+  urgent invalidations and a 6-tick decision cache), `modes` (pure control
+  authority: six `AUTO`/`MANUAL`/`LEARNING` transitions, single `PLAYER` seat,
+  same-tick segment records, remappable abstract actions, host input gates,
+  optional `CONTROL_MODE_CHANGED` bus events; composed passively in
+  `src/main.js`), `fleet-registry` (pure 24/40
   taxi/civilian registry: validated configuration, stable IDs, seeded
   `sedan`/`compact` classes, frozen per-vehicle state and profile reference,
   counts/report/dispose; not wired into live traffic yet), and `autonomy/` pure
@@ -173,11 +177,13 @@ Details:
 - Time step passed to `advance()` is clamped to 0.065 s; `dtBank` accumulates
   and each fixed tick is 1/120 s. Pausing stops `advance()` and keeps rendering
   only when `dirty` (or on first paint); the frame loop early-outs otherwise.
-- In `advance()` `scheduler.advance(simTick)` runs at the start of every fixed
-  tick before player physics and `race.update`; `simTick` is the consecutive
-  120 Hz authoritative tick also exposed as `sim.data().tick`. The player
-  `driver.step` is skipped during countdown/finish/cinematic. Autopilot
-  (`pursue`) replaces controls while racing with `race.demo`/autopilot active.
+- In `advance()` `scheduler.advance(simTick)` and `modes.step(simTick)` run at
+  the start of every fixed tick before player physics and `race.update`;
+  `simTick` is the consecutive 120 Hz authoritative tick also exposed as
+  `sim.data().tick`. The player `driver.step` is skipped during
+  countdown/finish/cinematic. Autopilot (`pursue`) replaces controls while
+  racing with `race.demo`/autopilot active. Base control keys and HUD output
+  are unchanged; the pure mode controller is exposed as `sim.modes`.
 - `sync()` then updates the car model, camera modes, city/street shaders, every
   layer (`arcology`, `tidal`, `biome`, `props`, `population`, `train`, `wyrm`),
   rival car meshes (only within 56 m of the player), traffic and effects.
@@ -417,7 +423,7 @@ All other textures, atlases, HUD art and audio are procedural (see
 
 Under `?test`, `window.sim` is the same object as `runtime.sim` plus debug
 handles: `params, options, race, action, pause, notice, controls, keys, state,
-car, studio, cinema, started, autopilot, ui, panels, data()` and, attached on
+car, studio, cinema, started, autopilot, modes, ui, panels, data()` and, attached on
 first paint: `studioControls, layers, train, wyrm, population, tidal, arcology,
 biome, props, scene, renderer, camera, resetAt, surface, life, city, streets,
 optics, driver, probeRT, envRT, advance, sync, atlas, hud, events, scheduler`.
