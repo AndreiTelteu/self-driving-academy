@@ -47,10 +47,12 @@ Most of the planned systems in those files do not exist in `src/` yet;
 `src/sim/learning.js` (PBI 297), `src/sim/missions.js` (PBI 328, pure mission
 tracker foundation) and `src/sim/progress.js` (PBI 329, pure PlayerProgress
 micro-XP ledger, levels, active-time exclusions, mission reward settlement/
-unlocks and verified snapshots) and `src/sim/challenges.js` (PBI 334, V1
+unlocks and verified snapshots), `src/sim/challenges.js` (PBI 334, V1
 challenge catalog, pure evaluators, planning/preflight validation and daily
-bridge) are the implemented pure contracts listed under sim below. Do not cite
-planned module paths as implemented.
+bridge) and `src/sim/daily.js` (PBI 333, pure daily calendar/generator,
+capability snapshot/fallbacks, progress/expiry/rollback and idempotent
+rewards) are the implemented pure contracts listed under sim below. Do not
+cite planned module paths as implemented.
 [README.md](README.md) indexes all documents.
 
 ## Repository layout
@@ -199,7 +201,14 @@ reads the same overlay state.
   seeded attempt planning, pure evaluators with closed reasons and
   order-independent fingerprints, named preflight feasibility refusals and the
   `challenge-daily-bridge-v1` constant; director/offers/records/reactions and
-  live wiring remain planned), and
+  live wiring remain planned), `daily` (PBI 333: pure daily calendar with
+  explicit IANA timezone/DST 23/24/25-hour day descriptors, deterministic
+  three-mission `(playerId, dailyDate, versions)` generator with a
+  MANUAL-without-learning guarantee and realizable fallbacks, capability
+  snapshot/drift, progress/mode/window/incident evaluation, day-boundary
+  expiry, rollback/forward-jump rules, idempotent `dailyRewardId` rewards and
+  verified bounded snapshot/restore; daily panel and live wiring remain
+  planned), and
   `autonomy/` pure foundations not yet wired to the frame loop: `semantic-map` (`autonomy-map-v1`
   validation and 120 m grid builder), `lane-graph` (immutable directed graph,
   projection and bounded spatial index), `route-planner` (deterministic A*
