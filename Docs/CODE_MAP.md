@@ -102,6 +102,11 @@ Sprint race director: route datasets, checkpoint gate order, rival AI (lane choi
 - Exports: `createRace()`
 - Imports: `../core/three.js`, `../core/geometry.js`, `../core/packs.js`
 
+### `src/sim/service-zones.js`
+Deterministic taxi service zones, lane anchors and reachable routes on the procedural grid map.
+- Exports: `pointInServiceZone()`, `zoneAllowsPickup()`, `zoneAllowsDropoff()`, `createServiceZones()`, `SERVICE_ZONES_SCHEMA_VERSION`, `SERVICE_ZONE_KINDS`, `SERVICE_ZONE_KIND_MODES`, `SERVICE_ZONE_EXCLUSION_KINDS`, `SERVICE_ZONE_ACCESS_CLASS`, `SERVICE_ZONE_LIMITS`, `SERVICE_ZONE_DEFAULTS`, `SERVICE_ZONE_REASONS`
+- Imports: `./autonomy/semantic-map.js`, `./autonomy/lane-graph.js`, `./autonomy/route-planner.js`, `./fleet-registry.js`
+
 ## World
 
 ### `src/world/arcology.js`

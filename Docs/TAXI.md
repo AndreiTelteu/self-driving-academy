@@ -50,10 +50,12 @@ in [ECONOMY.md](ECONOMY.md).
 `Status: Planned` — not present in the base:
 
 - ride requests/schedule, queues, dispatch, taxi claims, ride lifecycle FSM;
-- pickup/dropoff zones, speed/dwell proof, ETA/progress, passenger markers;
+- service-zone generation and lane/route anchors are implemented as pure data
+  in `src/sim/service-zones.js` (PBI 313); pickup/dropoff gate proofs,
+  ETA/progress and passenger markers remain planned;
 - live fleet actors and taxi integration of the pure fleet registry (PBI 308)
   and fleet health (PBI 309) modules in `src/sim/fleet-registry.js` and
-  `src/sim/fleet-health.js`;
+  `src/sim/fleet-health.js` remain planned;
 - tarifare/settlement, reviews, KPI, company finance/evolution/panels.
 
 ---
@@ -79,7 +81,8 @@ rules in [ARCHITECTURE.md](ARCHITECTURE.md):
   timers, animation frames or `Math.random`. Determinism comes from explicit
   seeds and stable IDs.
 
-Proposed files (except `src/sim/fleet-registry.js`, implemented in PBI 308):
+Proposed files (except `src/sim/fleet-registry.js`, implemented in PBI 308, and
+`src/sim/service-zones.js`, implemented in PBI 313):
 
 | Proposed path | Responsibility |
 | --- | --- |
@@ -90,6 +93,7 @@ Proposed files (except `src/sim/fleet-registry.js`, implemented in PBI 308):
 | `proposed: src/sim/taxi-autopilot.js` | route-following AI taxi driver with anchor stop/dwell |
 | `src/sim/fleet-registry.js` (implemented, PBI 308) | stable taxi/civilian identities, classes and per-vehicle state |
 | `src/sim/fleet-health.js` (implemented, PBI 309) | availability facts and scenario reset |
+| `src/sim/service-zones.js` (implemented, PBI 313) | deterministic grid service zones, lane anchors, reachable routes and closed no-access reports |
 | `proposed: src/world/taxi-markers.js` | world markers `P`/`S`/`D`, passenger indicator, zone feedback |
 | `proposed: src/ui/taxi-hud.js` | HUD ride strip, ETA interval, progress, phase, reason |
 | `proposed: src/ui/fleet-panel.js` | fleet/rides panel (read-only, 10 Hz, accessible) |
@@ -123,7 +127,8 @@ with a smaller tick is rejected as `STALE_TICK`.
 
 ## 3. World geometry: service zones and routes
 
-`Status: Planned` (base grid is `Status: Implemented in base`)
+`Status: Implemented in base` (pure data in `src/sim/service-zones.js` over the
+`src/sim/autonomy/*` map/graph/planner; not yet wired into the live frame loop)
 
 ### 3.1 Service zones
 
@@ -139,23 +144,38 @@ radius around a marker:
 - `anchor`: a real point inside the polygon on a navigable lane, used for the
   marker, AI stop target and stop-distance calculation.
 
-Proposed initial zone generation: deterministic rectangles in XZ aligned to a
-street axis, on the kerb-side lane centreline (new-base lane offset 7.5 m from
-the street axis, matching `src/world/traffic.js` straight-lane geometry),
-typically 14 m along the street × 3.2 m across, inside ±600 m and excluding
-water blocks and blocked corners. Zone count/positions are calibration, authored
-as data or generated from a seed; they must stay inside the 120 m grid network.
-A missing zone or anchor never produces an invented point: the consumer omits
-the marker with `ZONE_MISSING`/`ANCHOR_MISSING`.
+Initial zone generation is implemented in `src/sim/service-zones.js` (PBI 313):
+`createServiceZones(options?)` deterministically generates rectangles in XZ
+aligned to a street axis on the kerb-side lane centreline (new-base lane offset
+7.5 m from the street axis, matching `src/world/traffic.js` straight-lane
+geometry), typically 14 m along the street × 3.2 m across, inside the world
+bounds (map grid defaults to ±600 m) and excluding BUILDING/WATER/FORBIDDEN
+exclusion regions. Zone count/positions remain proposed calibration, authored
+as data or generated from a uint32 seed; the module defaults are 24 target
+zones, 14 m × 3.2 m rectangles, zone IDs `zone:<laneId>:mid:<kind>` selected
+from grid-lane midpoint candidates, and `PICKUP`/`DROPOFF`/`BOTH` kinds cycled
+over the sorted selected candidates (single zone = `BOTH`). Generated zones use
+lane segments already inset from junctions, so blocked corners are excluded by
+construction; caller exclusions (rectangles or polygons) additionally reject
+any overlapping candidate or authored zone. Active zones are verified to be
+inside the world, on a TAXI-accessible lane anchor, and pairwise connected by
+real planner routes; failed candidates/authored zones are reported in
+`closedZones()` with closed reason codes and are excluded from the active map,
+anchors, routes, pickup/dropoff lists and circulation. A missing zone or anchor
+never produces an invented point: the consumer omits the marker with
+`ZONE_MISSING`/`ANCHOR_MISSING`.
 
 Pickup eligibility requires `TAXI` access and not being exclusively `DROPOFF`.
 Dropoff eligibility requires `TAXI` access and not being exclusively `PICKUP`.
+`zoneAllowsPickup(zone)` / `zoneAllowsDropoff(zone)` and the filtered
+`pickupZones()` / `dropoffZones()` lists implement this table;
+`pointInServiceZone(zone, x, z)` is the boundary-inclusive XZ test.
 
 ### 3.2 Lane graph and routes
 
-The base has no lane-graph/planner module. Target introduces a deterministic
-grid lane graph (proposed inside `src/sim/taxi-service.js` or a sibling
-`proposed: src/sim/lane-graph.js`):
+`Status: Implemented in base` (PBI 300 pure modules) — the deterministic grid
+lane graph and A* planner live in `src/sim/autonomy/semantic-map.js`,
+`src/sim/autonomy/lane-graph.js` and `src/sim/autonomy/route-planner.js`:
 
 - directed lane segments over the 120 m grid, including junction connections;
 - real access kinds `TAXI` and `CIVIL`;
@@ -168,6 +188,16 @@ grid lane graph (proposed inside `src/sim/taxi-service.js` or a sibling
 
 A route has at most 256 lanes. Route costs are the single currency of dispatch
 and ETA; snapshots of earlier route cost are never reused at assignment time.
+
+`src/sim/service-zones.js` builds on those contracts: it embeds its active
+zones in the validated semantic map (`map`, `graph`), exposes immutable lane
+anchor records (`anchors()`, `anchor(zoneId)`) and precomputed `READY` routes
+for every ordered pair of active zones (`routes()`, `routeBetween(from, to)`,
+cost version `route-cost-v1`, no blocks/traffic), plus a closed cyclic
+circulation route over all active zones (`circulationRoutes()`,
+`circulationRoute(zoneId)`). Live dispatch/ETA should use
+`createPlanner(options?)` for caller-owned replanning with explicit blocks and
+traffic; the exposed route data is pure and never mutated by that planner.
 
 ---
 
@@ -978,9 +1008,12 @@ fixed tick and scene-free inputs, like `createRace(null)`):
 ## 15. Open decisions / ambiguities
 
 - Service-zone generation (count, exact rectangles, exclusions) is proposed
-  calibration, not a fixed base asset.
-- No lane graph/planner exists in the base; segment speed limits and cost
-  penalties must be authored before route/dispatch/ETA/tariff values are final.
+  calibration, not a fixed base asset. PBI 313 implements initial defaults
+  (24 zones, 14 m × 3.2 m, 7.5 m kerb lane offset, explicit caller exclusions)
+  in `src/sim/service-zones.js`; live gameplay calibration remains open.
+- The lane graph/planner exist as pure modules (PBI 300); segment speed limits
+  and cost penalties still need calibration before route/dispatch/ETA/tariff
+  values are final.
 - Waypoint/marker visual art is not finalized (props pack beacons or billboards).
 - Key bindings `E`/`Z`/`U`/`N`/`K` are proposals and must be checked against the
   `commands` map in `src/main.js` when implemented.
