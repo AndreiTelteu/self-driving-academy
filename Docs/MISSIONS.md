@@ -12,9 +12,14 @@ PBI 329 adds the pure progression foundation in `src/sim/progress.js`
 active-time carry and no debit path, versioned levels, active-time window
 exclusions, mission reward settlement (`mission-rewards-v1`) with additive
 unlocks/base capabilities, bounded registries and verified snapshot/restore.
-The base still has no campaign/tutorial, daily set, challenge catalog/director,
-mission panels or live persistence wiring; those remain **Planned**. Proposed
-modules are marked `proposed: src/...`.
+PBI 334 adds the pure V1 challenge catalog/evaluators foundation in
+`src/sim/challenges.js` (`tests/challenge-catalog.test.mjs`): 12 templates in 6
+families, closed objective vocabulary, fail-closed template/catalog/plan/fact
+validation, deterministic attempt planning, pure evaluators, named offer
+preflight feasibility refusals and the `challenge-daily-bridge-v1` constant.
+The base still has no campaign/tutorial, daily set, challenge
+director/offers/records/panels or live persistence wiring; those remain
+**Planned**. Proposed modules are marked `proposed: src/...`.
 
 Authoritative ticks are 120 Hz. All tick windows and cooldowns below are
 expressed at 120 Hz; real-time values are marked seconds/milliseconds.
@@ -31,7 +36,7 @@ Related: [PRODUCT.md](PRODUCT.md), [ROADMAP.md](ROADMAP.md),
 | Mission definitions/tracker/rewards | `src/sim/missions.js` (implemented foundation, PBI 328) and `src/sim/progress.js` (implemented foundation, PBI 329) | Stable definition IDs/versions, instances, objective progress, failure reasons, idempotency registries; mission reward settlement (`mission-rewards-v1`), additive unlocks and XP credit rows. |
 | Daily missions | `proposed: src/sim/daily.js` | Calendar, deterministic set generation, live daily progress, family/day reward identity. |
 | XP and levels | `src/sim/progress.js` (implemented foundation, PBI 329) | Separate `PlayerProgress` micro-XP ledger, versioned levels, active-time accounting; never embedded in `DrivingProfile`. |
-| Challenges | `proposed: src/sim/challenges.js` | Catalog, pure evaluators, director/offers/lifecycle, personal records, reactions. |
+| Challenges | `src/sim/challenges.js` (implemented catalog/evaluators/preflight foundation, PBI 334) | Catalog, objective vocabulary, pure evaluators, planning and named preflight refusals; director/offers/lifecycle, personal records and reactions remain planned. |
 | Free play/Chaos | `proposed: src/core/sessions.js` | Session kinds, profile copy, accounting isolation, recovery/reset coordination. |
 | Destructible world | `proposed: src/world/destructible.js` | Decor state, play zones, impacts, structural exclusions, feedback/replay descriptors. |
 | UI | `proposed: src/ui/mission-panel.js`, `daily-panel.js`, `progress-panel.js`, `challenge-panel.js`, etc. | Read-only projections; hosts perform actions through intent ports. |
@@ -641,7 +646,8 @@ read model reports `profileWrites: 0`.
   `challenge-maternity-run` and `challenge-last-minute-airport` via
   `DROPOFFS`, and `challenge-city-copies-me` via `LEARNING_ACTIVATIONS`. The
   other nine challenge templates keep their own evaluators and are not forced
-  into daily sets.
+  into daily sets. The frozen bridge record is exported as
+  `CHALLENGE_DAILY_BRIDGE` by `src/sim/challenges.js` (PBI 334).
 - Panel: native “Daily missions” button and accessible dialog showing the
   three objectives, numeric/bar progress, XP promised/granted, required and
   observed modes, last ride interval, window, incident budget, IANA timezone
@@ -652,6 +658,13 @@ read model reports `profileWrites: 0`.
 ## 8. Random challenges
 
 ### 8.1 V1 catalog — 12 templates, 6 families
+
+`Status: Partial` — PBI 334 implements the validated frozen catalog
+`V1_CHALLENGE_CATALOG` in `src/sim/challenges.js`
+(`tests/challenge-catalog.test.mjs`): the 12 templates in the 6 documented
+families, closed objective/zone/capability/observation vocabularies, unique
+titles and objective signatures, and fail-closed template/catalog validation.
+Director, offer lifecycle, records, reactions and panels remain **Planned**.
 
 Catalog schema `challenge-templates-v1` / catalog
 `challenge-catalog-v1` / evaluators `challenge-evaluators-v1` /
@@ -681,6 +694,15 @@ Objective kinds are a closed vocabulary: `CHECKPOINTS`, `ZONE_ORDER`,
 until a versioned schema explicitly renames it.
 
 ### 8.2 Evaluator and validation rules
+
+`Status: Partial` — PBI 334 implements `validateChallengeTemplate`,
+`validateChallengeCatalog`, `planChallengeAttempt`, `preflightChallenge`,
+`validateChallengeObservation`, `validateChallengePlan` and
+`evaluateChallenge` in `src/sim/challenges.js`
+(`tests/challenge-catalog.test.mjs`): deterministic seeded plans, pure
+evaluators with closed reasons and order-independent fingerprints, fail-closed
+validation and named preflight refusals. Director integration remains
+**Planned**.
 
 - Evaluators are pure over real facts: checkpoint crossings, zone entries,
   dropoff, comfort telemetry samples, stop heading/speed, valid drift samples

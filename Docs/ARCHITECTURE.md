@@ -47,8 +47,10 @@ Most of the planned systems in those files do not exist in `src/` yet;
 `src/sim/learning.js` (PBI 297), `src/sim/missions.js` (PBI 328, pure mission
 tracker foundation) and `src/sim/progress.js` (PBI 329, pure PlayerProgress
 micro-XP ledger, levels, active-time exclusions, mission reward settlement/
-unlocks and verified snapshots) are the implemented pure contracts listed under
-sim below. Do not cite planned module paths as implemented.
+unlocks and verified snapshots) and `src/sim/challenges.js` (PBI 334, V1
+challenge catalog, pure evaluators, planning/preflight validation and daily
+bridge) are the implemented pure contracts listed under sim below. Do not cite
+planned module paths as implemented.
 [README.md](README.md) indexes all documents.
 
 ## Repository layout
@@ -191,7 +193,13 @@ reads the same overlay state.
   versioned levels, pause/focus/background/AFK/offline/Chaos/replay
   exclusions, `mission-rewards-v1` settlement with additive unlocks/base
   capabilities and verified bounded snapshot/restore; not wired into the frame
-  loop yet), and
+  loop yet), `challenges` (PBI 334: pure V1 challenge catalog of 12 templates
+  in 6 families, closed objective/observation/capability vocabularies,
+  fail-closed template/catalog/plan/observation validation, deterministic
+  seeded attempt planning, pure evaluators with closed reasons and
+  order-independent fingerprints, named preflight feasibility refusals and the
+  `challenge-daily-bridge-v1` constant; director/offers/records/reactions and
+  live wiring remain planned), and
   `autonomy/` pure foundations not yet wired to the frame loop: `semantic-map` (`autonomy-map-v1`
   validation and 120 m grid builder), `lane-graph` (immutable directed graph,
   projection and bounded spatial index), `route-planner` (deterministic A*
