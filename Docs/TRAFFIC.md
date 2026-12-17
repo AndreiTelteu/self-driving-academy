@@ -31,21 +31,57 @@ Status: Implemented in base
 
 ### 1.1 Module and rendering contract
 
-`src/world/traffic.js` exports
-`createLife(scene) -> { traffic, rivals, update, root, clearGrid }`.
+Status: Implemented in base, extended by PBI 312.
 
-- Traffic is a GPU-instanced fleet of Blender car designs loaded through the
-  fleet asset pipeline (`src/world/fleet.js`): 15 `InstancedMesh` batches, each
-  capacity 112, covering 5 designs × 3 LOD levels. Rival meshes are separate
-  single-car batches driven by the race domain.
-- `traffic` is the live array of instanced traffic cars, sorted by squared
-  distance to the camera/player for drawing. Traffic simulation and minimap
-  data run for every car even outside the view cone.
-- Drawing culls beyond 221 m and outside the forward view cone, with LOD
-  thresholds at 31 m and 83 m. `hold` cars are skipped while held at race start.
-- The module also owns contact shadows and lens flares; `clearGrid()` resets
-  grid/race-start hold state. `update(dt, clock, camera, wet, racing, state)`
-  advances simulation and visuals.
+`src/world/traffic.js` exports
+`createLife(scene, options?) -> { traffic, rivals, update, root, clearGrid, setFleetActors, syncActorView, stats, adapter }`.
+
+- `src/sim/traffic-presentation.js` (PBI 312, pure) maps authoritative live fleet
+  actor snapshots to deterministic identity-derived design/paint assignments,
+  the 15 × 112 instanced fleet pool draw plan (5 designs × 3 LOD levels),
+  LOD thresholds (31/83 m; low presentation 18/48 m), padded view-cone and
+  221 m culling, contact/lens FX ranges (163 m full; 90 m contact-only low) and
+  the nearest-first compatibility view. It never simulates or mutates actors.
+- `src/world/actor-traffic.js` (PBI 312) is the Three.js adapter: it consumes
+  `sim.fleetActors.list()` snapshots, fills the existing 15 `InstancedMesh`
+  batches (capacity 112 each) with wheel spin/brake light data and drives
+  contact shadows/lens flares without owning simulation state.
+- `src/world/traffic.js` retains the shared fleet pack material/atlas, the 15
+  × 112 pool, the three race-owned rival meshes and an explicit opt-in legacy
+  ambient lane fallback (`mode: 'ambient-fallback'` or standalone
+  `createLife(scene)` with no actor source). `src/main.js` constructs
+  `createLife(scene, { mode: 'actors' })` in world order and calls
+  `life.setFleetActors(fleetActors)` before the first render. In actor mode the
+  ambient lanes are never initialized or stepped (`life.stats().fallback.steps
+  === 0`), so there is only one traffic simulation.
+- Low quality (`params.quality === 3`, Performance) passes `{ lowQuality: true }`
+  to `life.update`: only presentation changes (lower LOD thresholds,
+  contact-only FX within 90 m, no lens flares). Authoritative actors, fleet
+  counts and the derived compatibility view are identical.
+- `traffic` is the live array of near-camera compatibility entries derived from
+  authoritative actors (within 221 m, sorted by squared distance, fresh plain
+  objects carrying authoritative `vehicleId`/`incarnation`/`driverKind`/
+  `classId` plus legacy `x, z, yaw, speed, width, length, brake, ...` fields).
+  It is the same source for rendering placement, HUD minimap, player contacts
+  and race AI `traffic`; it is never a second simulation. Driver/race legacy
+  `contact`/`yield` writes stay on compatibility entries and are not yet actor
+  facts or health producers.
+- Drawing culls beyond 221 m and outside the padded forward view cone, with LOD
+  thresholds at 31 m and 83 m. Race rivals are separate single-car batches
+  driven by the race domain, excluded from fleet counts and fleet traffic
+  entries.
+- The module owns contact shadows and lens flares; `clearGrid()` resets the
+  legacy race-start hold latch. Ambient fallback keeps the old start-grid hold
+  (`ambientWasRacing`); authoritative actor rendering does not hide actors with
+  that legacy hold unless the adapter is explicitly constructed with
+  `raceHolds: true` (visibility/camera never changes actor state).
+- `update(dt, clock, camera, wet, racing, player, presentation)` renders the
+  current authoritative snapshots (no simulation); `syncActorView(camera)`
+  refreshes only the derived compatibility view at fixed 120 Hz ticks.
+  `stats()` reports `{ version, source, adapter, rivals, fallback }` and
+  `adapter.stats()` reports pool/draw/LOD/FX counters. Under `?test`,
+  `sim.trafficAdapter`, `sim.life.stats()` and `sim.data().trafficSource/
+  trafficDrawn/trafficPresentation` are read-only inspection handles.
 - `src/main.js` builds `life` once in the world order
   (city → arcology → tidal → biome → streets → train → props → population →
   wyrm → traffic → race), exposes `life.traffic` through the `sim` API, passes
@@ -53,9 +89,12 @@ Status: Implemented in base
   `life.traffic` (or `life.traffic` + `race.ai` during a race) for road
   surface reflections.
 
-### 1.2 Lane circuit and population
+### 1.2 Lane circuit and population (ambient fallback, opt-in)
 
-Traffic runs on a closed circuit, not on the full 120 m street grid:
+Status: Implemented in base, opt-in fallback only since PBI 312.
+
+The legacy ambient fallback runs on a closed circuit, not on the full 120 m
+street grid. Authoritative live traffic uses `src/sim/fleet-actors.js` lanes:
 
 - 11 lane offsets `j = -5..5` at `j * 120` m from the central axis, each in two
   directions (`east = false/true`).
@@ -72,9 +111,12 @@ Traffic runs on a closed circuit, not on the full 120 m street grid:
   a clear crossing window and their initial speed is limited to fit braking
   room, using `6.5 m/s²` and the crossing geometry.
 
-### 1.3 Car-following and signals
+### 1.3 Car-following and signals (ambient fallback, opt-in)
 
-At each `update` step, for each car with lead car:
+Status: Implemented in base ambient fallback only; authoritative actors use the
+shared autonomy policy stack in `src/sim/fleet-actors.js`.
+
+At each fallback `update` step, for each car with lead car:
 
 - Lead spacing is center station distance minus half-lengths and `1.96` m.
 - Base target is `goal * (1 - 0.091 * wet)`. Near the U-turn end
@@ -104,38 +146,54 @@ At each `update` step, for each car with lead car:
 
 ### 1.4 Player, race and HUD coupling
 
+- `life.traffic` is derived from authoritative fleet actors in the live
+  composition. `life.syncActorView(camera)` refreshes it inside the fixed 120 Hz
+  loop before `driver.step`/`race.update`; `life.update` refreshes it again for
+  the render frame. There is no parallel lane simulator for those actors.
 - Player contacts with traffic are resolved in `src/sim/driver.js`:
   traffic list entries with `active !== false` are tested inside a `±32 m`
-  axis box, and collision response sets the traffic car's `contact = 1.8`.
-- During a race, `race.update` also receives `life.traffic`; race rivals predict
-  closing paths and may trigger traffic `yield` behavior. Race rivals themselves
-  are owned by `src/sim/race.js`, not by `life.traffic`.
-- The HUD minimap draws `ui.vehicles` (`life.traffic`) as small dots within
-  `|dx| < 173` and `|dz| < 173`; race rivals are drawn separately.
-- `?test` exposes `window.sim` with `sim.data().traffic`, `sim.ui.vehicles`,
-  and other read-only debug data. This is the only sanctioned global bridge.
+  axis box, and collision response sets the compatibility entry's
+  `contact = 1.8`. Because entries are fresh derived objects, legacy contact and
+  yield timers do not write back into actor simulation yet (explicit physical
+  fact producers remain follow-up work).
+- During a race, `race.update` receives the same derived `life.traffic`; race
+  rivals predict closing paths and may set legacy `yield`/`contact` fields on
+  compatibility entries. Race rivals themselves are owned by `src/sim/race.js`,
+  are not in `life.traffic`, and are not counted in fleet counts.
+- The HUD minimap draws `ui.vehicles` (the same array as `life.traffic`) as
+  small dots within `|dx| < 173` and `|dz| < 173`; race rivals are drawn
+  separately.
+- `?test` exposes `window.sim` with `sim.data().traffic`, `sim.data().trafficSource`,
+  `sim.data().trafficDrawn`, `sim.data().trafficPresentation`,
+  `sim.ui.vehicles`, `sim.life.stats()`, `sim.trafficAdapter.stats()` and other
+  read-only debug data. This is the only sanctioned global bridge.
 
 ### 1.5 What the base does NOT do
 
 Status: Partial
 
-- The instanced cars are background lane agents, not canonical traffic actors:
-  they have no incarnation identity, lane-graph projection, route planner,
-  behavior FSM, priority rules, stop-line proof, explanation, or per-actor
-  decision cadence.
-- Their signal logic is a single hard-coded 24 s circuit phase formula, not a
-  map-authored signal program; it is not published through a road-context
-  snapshot and cannot be inspected per movement.
+- The opt-in ambient fallback cars are still background lane agents, not
+  canonical traffic actors: they have no incarnation identity, lane-graph
+  projection, route planner, behavior FSM, priority rules, stop-line proof,
+  explanation, or per-actor decision cadence. They are never shown concurrently
+  with authoritative actors.
+- The fallback signal logic is a single hard-coded 24 s circuit phase formula,
+  not a map-authored signal program; it is not published through a road-context
+  snapshot and cannot be inspected per movement. Live rules adapter composition
+  in `src/main.js` remains planned (PBI 321).
 - The 120 m street grid intersections are physical collision/geometry features,
   not semantic oriented intersections with movements and right-of-way rules.
 - Race rivals use race-director-specific lane choice/cornering/junction
   avoidance in `src/sim/race.js`; they are not autonomy actors and do not share
-  the live-traffic adapter.
-- There is no taxi service, pickup/dropoff, civil fleet or MANUAL/LEARNING mode.
-- The base instanced traffic MUST keep working while the actor system is built;
-  it can become a render/physical presentation layer consuming canonical actor
-  snapshots, but there must never be two independent simulations of the same
-  vehicle.
+  the fleet adapter or fleet counts.
+- There is no taxi service, pickup/dropoff, civil fleet or MANUAL/LEARNING mode
+  UI yet; PBI 310/312 compose the live fleet and its instanced rendering.
+- PBI 312 migrates the instanced pool to a render/physical presentation layer
+  consuming canonical actor snapshots: actor identity/pose/route stays in
+  `fleet-actors`, rendering never owns simulation state, and no second
+  simulation of the same vehicle runs. Legacy `contact`/`yield` compatibility
+  fields, full live-rules composition and authored class/design calibration
+  remain follow-up work.
 
 ## 2. Desired Actor Model
 
@@ -143,10 +201,13 @@ Status: Partial — PBI 310 implements the canonical live fleet actor record and
 single-ownership model for taxis/civilians in `src/sim/fleet-actors.js`
 (composed in `src/main.js` on the fixed tick). PBI 311 implements the pure live
 rules adapter `src/sim/autonomy/live-rules.js` consumed through the fleet
-`rules` port in tests; `src/main.js` live rules composition and render
-presentation remain planned. The base `src/world/traffic.js` instanced traffic
-remains a separate temporary ambient implementation until PBI 312 migrates it;
-no second simulation of the same fleet actor exists.
+`rules` port in tests; `src/main.js` live rules composition remains planned
+(PBI 321). PBI 312 migrates rendering to the actor adapter
+(`src/sim/traffic-presentation.js` + `src/world/actor-traffic.js`): the
+existing 15 × 112 instanced pool, LODs, culling and FX consume authoritative
+actor snapshots; `life.traffic` is a derived near-camera compatibility view,
+and the legacy closed-circuit ambient traffic is only an explicit opt-in
+fallback that never runs alongside authoritative actors.
 
 ### 2.1 Actor categories and single ownership
 
@@ -554,14 +615,15 @@ below are design targets, not existing files:
 - `src/sim/autonomy/live-rules.js` (implemented pure adapter, PBI 311) — single
   signal controller, stop producer, priority/yield/lane-change/blocked routing,
   player observation and violation events; `src/main.js` composition remains
-  planned.
+  planned (PBI 321).
 - `proposed: src/sim/autonomy/civil-traffic.js` — civil/taxi fleet adapter,
   deterministic spawn/routing/style and cinematic lane plant.
 - `proposed: src/sim/autonomy/traffic-registry.js` — canonical owned/external
   observation registry, identity/tombstones, world epoch reset.
-- `proposed: src/world/traffic-presentation.js` — optional conversion of actor
-  snapshots into the existing 15×112 instanced pools and LOD/flare pipeline in
-  `src/world/traffic.js`.
+- `src/sim/traffic-presentation.js` + `src/world/actor-traffic.js` (implemented,
+  PBI 312) — pure conversion of authoritative actor snapshots into the existing
+  15 × 112 instanced pools, LOD/culling/FX plan and derived compatibility view;
+  Three.js adapter fills the shared `traffic.js` pool without simulation state.
 
 Cross-domain handles (for example the single rules adapter or actor registry if
 needed by `src/main.js`, `src/ui/hud.js` and `src/sim/race.js`) may live only in
@@ -581,21 +643,28 @@ The target fixed-step order per 120 Hz tick is:
 4. Civil/taxi `step` (or their declared 60 Hz sub-tick) and `race.update`.
 5. State snapshot/canonical context for the next tick.
 
-`sync()` remains render-only: interpolate player/camera/layers, update
-presentation pools/particles from canonical snapshots, then reflection, lighting,
-optics and HUD. Rendering MUST NOT advance rules or change population. Camera
-selection or photo mode never despawns/creates traffic actors.
+PBI 312 implements the current adaptation of this loop: `fleetActors.step(simTick)`
+runs before player physics/race; `life.syncActorView(camera)` then derives the
+near-camera compatibility view from the same authoritative snapshots;
+`sync()` remains render-only: interpolate player/camera/layers, update the
+instanced traffic pool/particles from canonical snapshots, then reflection,
+lighting, optics and HUD. Rendering MUST NOT advance rules or change population.
+Camera selection or photo mode never despawns/creates traffic actors.
 
 ### 5.3 Migration from current `traffic.js`
 
 - Stage 1 (base, implemented): keep the instanced lane circuit and race rivals;
   build pure autonomy/policy modules and tests without wiring them to gameplay.
-- Stage 2 (planned): introduce canonical actor registry and rules adapter for a
-  bounded live fleet (civil/taxi) on authored lane graph data; keep current
-  instanced visuals via snapshot presentation. Verify no double simulation.
+- Stage 2 (partially implemented by PBI 310/311/312): authoritative live
+  actors exist for the 24 + 40 fleet on the procedural lane graph and drive the
+  existing instanced visuals through the actor presentation adapter and derived
+  compatibility view; the legacy ambient lane circuit is now opt-in only and
+  never runs alongside actors. Live rules adapter composition in `src/main.js`
+  and full authored map/rules data remain planned (PBI 321).
 - Stage 3 (planned): player `AUTO` seat, taxi service/mission actors and race
   rival context read optional priority/signal facts. Race AI remains
-  race-owned even when it consumes shared facts.
+  race-owned even when it consumes shared facts. (PBI 312 already keeps race
+  rivals in separate batches/counts and out of fleet traffic entries.)
 - At every stage, `npm run verify`, `npm run docs:map` (when modules change),
   and `npm run test:smoke` must pass; the `?test` overlay must boot without
   shader/console errors.
@@ -609,7 +678,10 @@ Base already exposes read-only inspection:
 - HUD minimap (`src/ui/hud.js`) draws nearby `ui.vehicles` and race rivals.
 - Atlas (`Tab`, `src/ui/atlas.js`) provides the north-up district/travel guide.
 - Photo mode (`I`) and `?test` `window.sim` expose state/read-only data
-  (`sim.data()`, `sim.ui`, `sim.layers`, `sim.scene`, etc.).
+  (`sim.data()`, `sim.ui`, `sim.layers`, `sim.scene`, etc.); PBI 312 adds
+  `sim.data().trafficSource/trafficDrawn/trafficPresentation`,
+  `sim.trafficAdapter.stats()` and `sim.life.stats()` (pool/draw/LOD/FX,
+  rivals, and fallback-active/steps counters).
 - No other debug globals are allowed.
 
 Target expectations (Planned):
@@ -636,8 +708,11 @@ Target expectations (Planned):
 ## 7. Verification and Acceptance
 
 Status: Partial — PBI 311 implements and verifies the pure live rules adapter
-checks (`npm test -- traffic-rules`, `tests/traffic-rules.test.mjs`); civil
-traffic migration and `src/main.js` live composition checks remain planned.
+checks (`npm test -- traffic-rules`, `tests/traffic-rules.test.mjs`); PBI 312
+implements and verifies the actor rendering adapter checks
+(`npm test -- traffic-adapter`, `tests/traffic-adapter.test.mjs`,
+`tools/probe-traffic-adapter.mjs`); live rules composition in `src/main.js`
+remains planned (PBI 321).
 
 These are target checks; existing base checks remain `npm run verify`,
 `npm run docs:map`, `npm run test:smoke`.
@@ -667,9 +742,19 @@ These are target checks; existing base checks remain `npm run verify`,
   PBI 311 verifies deterministic work-unit budgets in a bounded 600-sample
   window and zero deadlock stalls over 5/10-minute 40/56-actor runs without
   wall-clock timing.
-- Base regression: with no autonomy/live-rules wiring, `src/world/traffic.js`
-  still boots, simulates outside the view cone, populates the minimap and passes
-  `npm run verify` and `npm run test:smoke`.
+- PBI 312 actor presentation checks (`tests/traffic-adapter.test.mjs`,
+  `tools/probe-traffic-adapter.mjs`): deterministic design/paint mapping,
+  15-batch/LOD/capacity mapping, padded view-cone/221 m culling, presentation-
+  only low quality (identical actors/view, lower LOD/contact-only FX), legacy
+  hold helper, real 24+40 actor single-source derived view, instanced batches
+  matching the rendered fleet, zero ambient fallback steps in live composition,
+  race rivals functional and excluded from fleet counts/traffic entries, and
+  zero console/shader errors.
+- Base regression: with the authoritative actor source, `src/world/traffic.js`
+  boots, keeps off-camera actor simulation live in `fleet-actors` while the
+  derived view is camera-culled for rendering/HUD, populates the minimap, keeps
+  the explicit ambient fallback opt-in, and passes `npm run verify` and
+  `npm run test:smoke`.
 
 ### 7.2 Definition of done for code changes
 

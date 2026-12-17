@@ -1,17 +1,23 @@
 /**
- * Shuto / traffic: GPU-instanced fleet cars, lane simulation and light optics.
+ * Shuto / street life: instanced fleet presentation, race rivals and opt-in
+ * ambient fallback.
  *
- * Responsibility: simulate lane traffic on a closed circuit, feed a fixed pool
- * of instanced draws with wheel spin, and add contact shadows plus lens flares.
- * Invariants: 15 draw batches of 112 cars; rival meshes are driven by the race
- * domain; simulation and minimap data run even outside the view cone.
- * Exports: createLife(scene) -> { traffic, rivals, update, root, clearGrid }.
+ * Responsibility: own the shared 15 x 112 fleet InstancedMesh pool, fleet
+ * material/atlas, contact shadows and lens flares; render either authoritative
+ * live fleet actors through `actor-traffic` (PBI 312, the live source) or an
+ * explicit standalone ambient lane fallback; host the race-owned rival meshes.
+ * Invariants: 15 draw batches of 112 cars; no ambient lane simulation runs
+ * while authoritative actors are attached; LOD/culling stay on the instanced
+ * pool; rivals are separate and excluded from fleet counts.
+ * Exports: createLife(scene, options?) -> { traffic, rivals, update, root,
+ * clearGrid, setFleetActors, syncActorView, stats, adapter }.
  */
 
 import { THREE } from '../core/three.js';
 import { loadFleet } from './fleet.js';
+import { createActorTrafficAdapter } from './actor-traffic.js';
 
-/* Shuto / traffic. GPU-instanced Blender fleet, lane simulation and optics. */
+/* Shuto / traffic. GPU-instanced Blender fleet, lane fallback and optics. */
 const T=THREE, PI=Math.PI, TAU=2*PI, sin=Math.sin, cos=Math.cos, abs=Math.abs, min=Math.min, max=Math.max;
 const clamp=(v,lo=0,hi=1)=>min(hi,max(lo,v));
 function rng(seed) { return ()=>{seed=(Math.imul(1664525,seed)+1013904223)>>>0; return seed/4294967296;}; }
@@ -181,10 +187,10 @@ function optics(scene,designs){
     mtx.setPosition(x,y,z);
     shadow.setMatrixAt(shadow.count++,mtx);
   }
-  function auto(x,z,yaw,i,braking){
+  function auto(x,z,yaw,i,braking,withFlare=true){
     const [W,L,B]=designs[i],dx=sin(yaw),dz=cos(yaw);
     contact(x,.012,z,yaw,W*1.85,L*1.59);
-    if(flare.count>=512)return;
+    if(!withFlare||flare.count>=512)return;
     for(const s of [-1,1]){
       const f=s*(L*.5+.13);
       for(const j of [-1,1]){
@@ -283,14 +289,13 @@ function advance(lane,dt,time,wet,player,designs){
     position(c,lane);
   }
 }
-export function createLife(scene){
-  const rand=rng(783916),lanes=[],traffic=[],rivals=[],rivalParts=[],world=new T.Group();
+export function createLife(scene, options = {}){
+  const traffic=[],rivals=[],rivalParts=[],world=new T.Group();
   world.name='Shuto / street life';scene.add(world);
   const probe={value:null};
   const {designs,geometry}=loadFleet();
   const cars=autoMaterial(makeAtlas(),probe),fx=optics(world,designs);
   const pool=Array.from({length:15},(_,i)=>batch(world,geometry(i%5,Math.floor(i/5)),cars,112));
-  for(let j=-5;j<=5;j++)for(const east of [false,true])lanes.push(laneAt(j,east,rand,designs));
   const liveries=[0x16bee7,0xff3155,0xe7eb4b];
   for(let i=0;i<3;i++){
     const r=new T.Group();r.name=['Sora RS','Tsubame GT','Seki-9'][i];
@@ -299,55 +304,152 @@ export function createLife(scene){
     rivalParts.push({b,x:0,z:0,phase:0});
     r.visible=false;world.add(r);rivals.push(r);
   }
-  let wasRacing=false;
-  const forward=new T.Vector3();
-  function update(dt,time,camera,wet=0,racing=false,player=null){
-    const env=scene.userData.fleetEnv;
-    probe.value=env?.isCubeTexture?env:scene.environment?.isCubeTexture?scene.environment:null;
-    const cx=camera.position.x,cz=camera.position.z;
-    // A padded cone encloses both the direct and planar reflection views.
-    // Retain 360 degrees in the local reflection probe. Traffic simulation and
-    // minimap data run independently of visibility, even while looking back.
-    forward.set(0,0,-1);
-    if(camera.quaternion)forward.applyQuaternion(camera.quaternion);
-    const diagonal=camera.quaternion?Math.atan(Math.tan(camera.fov*PI/360)*Math.hypot(1,camera.aspect)):PI;
-    const limit=cos(min(PI,diagonal+Math.asin(min(1,abs(forward.y)))+.14));
-    forward.y=0;forward.normalize();
-    const begin=racing&&!wasRacing;
-    const h=clamp(dt,0,.12);
-    fx.reset();for(const p of pool)p.reset();traffic.length=0;
-    for(const lane of lanes){
-      advance(lane,h,time,wet,player,designs);
-      if(abs((lane.east?cz:cx)-lane.axis)>241&&!begin)continue;
-      for(const c of lane.cars){
-        const d2=(c.x-cx)**2+(c.z-cz)**2;
-        if(begin&&((abs(c.x)<12&&abs(c.z-72)<98)||
-            (abs(c.z+360)<12&&abs(c.x+424)<98)||
-            (abs(c.x-360)<12&&abs(c.z+424)<98)))c.hold=true;
-        if(c.hold&&d2>189*189)c.hold=false;
-        if(d2>221*221||c.hold)continue;
-        c.d2=d2;traffic.push(c);
-        if(d2>46*46&&(c.x-cx)*forward.x+(c.z-cz)*forward.z < limit*Math.sqrt(d2)-5)continue;
-        const b=pool[c.model+(d2<31*31?10:d2<83*83?5:0)];
-        b.add(c.x,0,c.z,c.yaw,1,c.paint,c.phase,c.brake);
-        if(d2<163*163)fx.auto(c.x,c.z,c.yaw,c.model,c.brake);
+  const requested = options?.mode;
+  const explicitFleet = options?.fleetActors && typeof options.fleetActors.list === 'function'
+    ? options.fleetActors
+    : null;
+  let fleetSource = explicitFleet;
+  let sourceMode;
+  if (requested === 'ambient-fallback' || (requested === undefined && options?.fallback === true)) {
+    sourceMode = 'ambient-fallback';
+  } else if (requested === 'actors' || requested === 'none') {
+    sourceMode = requested;
+  } else {
+    sourceMode = explicitFleet ? 'actors' : 'ambient-fallback';
+  }
+  const adapter = createActorTrafficAdapter({ pool, fx, designs, traffic });
+  if (explicitFleet && sourceMode === 'actors') adapter.setFleetActors(explicitFleet);
+
+  let ambientLanes = null;
+  let ambientSteps = 0;
+  let ambientWasRacing = false;
+  let rivalVisible = 0;
+  const forward = new T.Vector3();
+
+  function ensureAmbient() {
+    if (ambientLanes !== null) return ambientLanes;
+    const rand = rng(783916);
+    ambientLanes = [];
+    for (let j = -5; j <= 5; j += 1) for (const east of [false, true]) ambientLanes.push(laneAt(j, east, rand, designs));
+    return ambientLanes;
+  }
+
+  function ambientUpdate(dt, time, camera, wet, racing, player) {
+    const cx = camera.position.x, cz = camera.position.z;
+    forward.set(0, 0, -1);
+    if (camera.quaternion) forward.applyQuaternion(camera.quaternion);
+    const diagonal = camera.quaternion ? Math.atan(Math.tan(camera.fov * PI / 360) * Math.hypot(1, camera.aspect)) : PI;
+    const limit = cos(min(PI, diagonal + Math.asin(min(1, abs(forward.y))) + .14));
+    forward.y = 0; forward.normalize();
+    const begin = racing && !ambientWasRacing;
+    const h = clamp(dt, 0, .12);
+    for (const p of pool) p.reset();
+    traffic.length = 0;
+    for (const lane of ensureAmbient()) {
+      advance(lane, h, time, wet, player, designs);
+      if (abs((lane.east ? cz : cx) - lane.axis) > 241 && !begin) continue;
+      for (const c of lane.cars) {
+        const d2 = (c.x - cx) ** 2 + (c.z - cz) ** 2;
+        if (begin && ((abs(c.x) < 12 && abs(c.z - 72) < 98) ||
+            (abs(c.z + 360) < 12 && abs(c.x + 424) < 98) ||
+            (abs(c.x - 360) < 12 && abs(c.z + 424) < 98))) c.hold = true;
+        if (c.hold && d2 > 189 * 189) c.hold = false;
+        if (d2 > 221 * 221 || c.hold) continue;
+        c.d2 = d2; traffic.push(c);
+        if (d2 > 46 * 46 && (c.x - cx) * forward.x + (c.z - cz) * forward.z < limit * Math.sqrt(d2) - 5) continue;
+        const b = pool[c.model + (d2 < 31 * 31 ? 10 : d2 < 83 * 83 ? 5 : 0)];
+        b.add(c.x, 0, c.z, c.yaw, 1, c.paint, c.phase, c.brake);
+        if (d2 < 163 * 163) fx.auto(c.x, c.z, c.yaw, c.model, c.brake);
       }
     }
-    wasRacing=racing;
-    traffic.sort((a,b)=>a.d2-b.d2);
-    for(const p of pool)p.flush();
-    for(let i=0;i<3;i++){
-      const r=rivals[i],u=rivalParts[i];
-      if(!r.visible)continue;
-      const x=r.position.x,z=r.position.z,yaw=-r.rotation.y,model=4;
-      const d=Math.hypot(x-u.x,z-u.z);
-      u.phase=(u.phase+d/designs[model][5])%TAU;
-      u.x=x;u.z=z;
-      const brake=r.userData.brake||0;
-      u.b.reset();u.b.add(0,0,0,0,1,liveries[i],u.phase,brake);u.b.flush();
-      if((x-cx)**2+(z-cz)**2<174*174)fx.auto(x,z,yaw,model,brake);
-    }
-    fx.flush();
+    ambientWasRacing = racing;
+    traffic.sort((a, b) => a.d2 - b.d2);
+    for (const p of pool) p.flush();
+    ambientSteps += 1;
   }
-  return {traffic,rivals,update,root:world,clearGrid(){wasRacing=false;}};
-};
+
+  function updateRivals(camera) {
+    const cx = camera.position.x, cz = camera.position.z;
+    rivalVisible = 0;
+    for (let i = 0; i < 3; i++) {
+      const r = rivals[i], u = rivalParts[i];
+      if (!r.visible) continue;
+      rivalVisible += 1;
+      const x = r.position.x, z = r.position.z, yaw = -r.rotation.y, model = 4;
+      const d = Math.hypot(x - u.x, z - u.z);
+      u.phase = (u.phase + d / designs[model][5]) % TAU;
+      u.x = x; u.z = z;
+      const brake = r.userData.brake || 0;
+      u.b.reset(); u.b.add(0, 0, 0, 0, 1, liveries[i], u.phase, brake); u.b.flush();
+      if ((x - cx) ** 2 + (z - cz) ** 2 < 174 * 174) fx.auto(x, z, yaw, model, brake);
+    }
+  }
+
+  function stats() {
+    const adapterStats = adapter.stats();
+    let fallbackCars = 0;
+    if (ambientLanes) for (const lane of ambientLanes) fallbackCars += lane.cars.length;
+    return {
+      version: '312-traffic-adapter-v1',
+      source: sourceMode,
+      adapter: adapterStats,
+      rivals: { total: rivals.length, visible: rivalVisible },
+      fallback: {
+        active: sourceMode === 'ambient-fallback',
+        steps: ambientSteps,
+        lanes: ambientLanes ? ambientLanes.length : 0,
+        cars: fallbackCars,
+      },
+    };
+  }
+
+  function update(dt, time, camera, wet = 0, racing = false, player = null, presentation = null) {
+    const env = scene.userData.fleetEnv;
+    probe.value = env?.isCubeTexture ? env : scene.environment?.isCubeTexture ? scene.environment : null;
+    fx.reset();
+    if (sourceMode === 'actors') {
+      adapter.update(dt, camera, presentation, racing);
+    } else if (sourceMode === 'ambient-fallback') {
+      ambientUpdate(dt, time, camera, wet, racing, player);
+    } else {
+      for (const p of pool) p.reset();
+      traffic.length = 0;
+      for (const p of pool) p.flush();
+    }
+    updateRivals(camera);
+    fx.flush();
+    return stats();
+  }
+
+  function syncActorView(camera) {
+    if (sourceMode !== 'actors') return;
+    adapter.syncView(camera);
+  }
+
+  function setFleetActors(source) {
+    if (!adapter.setFleetActors(source) || !source) return false;
+    fleetSource = source;
+    sourceMode = 'actors';
+    ambientLanes = null;
+    ambientWasRacing = false;
+    return true;
+  }
+
+  function clearGrid() {
+    ambientWasRacing = false;
+    adapter.clearGrid();
+  }
+
+  return {
+    traffic,
+    rivals,
+    update,
+    root: world,
+    clearGrid,
+    setFleetActors,
+    syncActorView,
+    stats,
+    get adapter() { return adapter; },
+    get source() { return sourceMode; },
+  };
+}

@@ -36,25 +36,39 @@ become on top of the current Three.js base in
 - `src/world/fleet.js`: decodes the immutable `fleet` pack into **5 body designs
   × 3 LODs**; `loadFleet()` returns `{ designs, geometry(model, lod) }` with
   shared vertex buffers. The pack is never edited by hand.
-- `src/world/traffic.js` — `createLife(scene)` returns
-  `{ traffic, rivals, update, root, clearGrid }`:
-  - 15 `InstancedMesh` batches (5 designs × 3 LODs), capacity **112** each;
-  - 22 closed-circuit lanes: `j = -5..5`, each with `east = false/true`;
-    `axis = j × 120`, cars per lane `n = 44 − |j| × 3`;
-  - circuit geometry: `radius = 7.5`, `overrun = 24`, `length = 1200 + 2 × 24
-    = 1248`, `half = length + π × radius`, `circuit = 2 × half`;
-  - lane simulation advances every lane on every `life.update(...)` call, even
-    when a lane is outside the camera range; `lane.cars` is the whole simulation;
-  - exported `life.traffic` is only a **visible/opponent subset**: cars within
-    221 m of the camera that are not `hold`, sorted nearest-first; rendered
-    instances use the 15 batches and a view cone;
-  - on race start, cars inside the three start-grid boxes get `hold = true` and
-    are released when farther than 189 m; `clearGrid()` only resets `wasRacing`;
+- `src/world/traffic.js` + `src/world/actor-traffic.js` +
+  `src/sim/traffic-presentation.js` (PBI 312) — live instanced presentation and
+  opt-in fallback:
+  - 15 `InstancedMesh` batches (5 designs × 3 LODs), capacity **112** each, are
+    reused as the rendering pool; the pure planner maps authoritative actor
+    snapshots deterministically (taxis use lantern design 0, civilian
+    compacts designs 1/3, sedans designs 2/4 — provisional authored mapping)
+    into the pool with 31/83 m LOD thresholds, padded view-cone/221 m culling,
+    and contact/lens FX (163 m full; 90 m contact-only low presentation);
+  - `createLife(scene, options?)` returns `{ traffic, rivals, update, root,
+    clearGrid, setFleetActors, syncActorView, stats, adapter }`; in the live
+    composition `src/main.js` constructs it with `{ mode: 'actors' }` and calls
+    `life.setFleetActors(fleetActors)` so `actor-traffic` renders
+    `fleetActors.list()` snapshots without owning simulation state;
+  - `life.traffic` is a **derived near-camera compatibility view**: fresh plain
+    entries for authoritative actors within 221 m (sorted nearest-first) with
+    stable `vehicleId`/`incarnation`/`driverKind`/`classId` plus legacy
+    `x,z,yaw,speed,width,length,brake,...` fields; HUD minimap, player contacts,
+    race AI and road reflections read this same view;
+  - low quality (`params.quality === 3`) reduces presentation only (lower LODs,
+    contact-only FX, no flares); actors, counts and derived view stay identical;
+  - legacy closed-circuit ambient lane simulation (22 lanes `j = -5..5`,
+    `n = 44 − |j| × 3`, circuit `radius 7.5`/`overrun 24`/`length 1248`) is
+    retained only as an explicit opt-in fallback (`mode: 'ambient-fallback'` or
+    standalone `createLife(scene)` with no actor source). It never runs while
+    authoritative actors are attached (`life.stats().fallback.steps === 0`).
+    It preserves the old start-grid `hold` (release >189 m) and `clearGrid()`
+    latch; the actor adapter does not hide actors with that legacy hold unless
+    constructed with `raceHolds: true`;
   - procedural `makeAtlas()` already contains a `みやこ TAXI` livery row (style 2)
     alongside plates/company identifiers; paint is applied via instance colour.
-  - closed-circuit cars have no stable domain IDs, no `driverKind`, no vehicle
-    class, no per-vehicle state, no route destination and no health/ownership in
-    the domain sense.
+  - ambient fallback cars still have no stable domain IDs, `driverKind`,
+    vehicle class, state, route destination or health/ownership.
 - Race rivals (`src/sim/race.js`, `life.rivals`): three special AI entries in
   `race.ai` — `Sora RS`, `Tsubame GT`, `Seki-9` — driven by race logic on the
   sprint route; meshes shown only while the race is active, with a 56 m 3D-car
@@ -100,17 +114,18 @@ become on top of the current Three.js base in
   taxis + 40 civilians on the fixed 120 Hz tick and exposes the fleet handle
   under `?test`. PBI 311 implements the pure live rules adapter
   (`src/sim/autonomy/live-rules.js`) consumed through the optional `rules`
-  port; `src/main.js` rules composition, rendering adapter and full fleet
-  UI/input takeover wiring remain planned.
+  port. PBI 312 implements the actor traffic rendering adapter
+  (`src/sim/traffic-presentation.js` + `src/world/actor-traffic.js`) and wires
+  it in `src/main.js` over the existing 15 × 112 instanced pool; `life.traffic`
+  is now a derived compatibility view of the authoritative actors, and the
+  legacy ambient lane circuit is opt-in fallback only. Live rules composition
+  in `src/main.js` and full fleet UI/input takeover wiring remain planned.
 
 `Status: Planned` — the following target pieces remain planned:
 
-- actor-based traffic rendering adapter mapping live actor snapshots to the
-  existing 15 instanced batches and view cone (`src/world/actor-traffic.js`,
-  PBI 312); `src/world/traffic.js` remains base ambient traffic and is not
-  driven by the live actors yet;
 - live wiring of fleet health facts to physical/world producers and dispatch/ride
-  composition (the pure `src/sim/fleet-health.js` contract exists);
+  composition (the pure `src/sim/fleet-health.js` contract exists; legacy
+  driver/race `contact`/`yield` compatibility fields are not actor facts yet);
 - `src/main.js` composition of the live traffic rules adapter
   (`src/sim/autonomy/live-rules.js`, PBI 311 pure module implemented: signals,
   STOP, priority/yield/queue, lane change via real planner, blocked recovery,
@@ -162,17 +177,19 @@ follow it.
 | `src/sim/fleet-registry.js` | pure registry (implemented, PBI 308): configuration validation, stable IDs, seeded deterministic class assignment, per-vehicle state, profile reference, report |
 | `src/sim/fleet-health.js` | pure health coordinator (implemented, PBI 309): closed facts/state, idempotent fact journal, claim/ride release coordination, scenario reset over injected ports |
 | `src/sim/fleet-actors.js` (implemented, PBI 310) | authoritative live actors: pose, lane/route, control authority, spawn/remove, selection read model, takeover/release pose reconciliation |
-| `proposed: src/world/actor-traffic.js` | render adapter mapping live actors to the existing 15 instanced batches and view-cone culling; does not own simulation state |
+| `src/world/actor-traffic.js` (implemented, PBI 312) + pure `src/sim/traffic-presentation.js` | render adapter mapping live actors to the existing 15 instanced batches, LODs, view-cone culling and contact/lens FX; does not own simulation state |
 | `proposed: src/ui/fleet-panel.js` | accessible read-only fleet/rides panel and filter contract; host owns selection/takeover/release commands |
 | `proposed: src/world/taxi-markers.js` | world markers and passenger indicator (see [TAXI.md](TAXI.md)) |
 | `proposed: src/sim/lane-graph.js` | directed grid lane graph and route search needed by actor routes and taxi dispatch (see [TAXI.md](TAXI.md) §3.2) |
 
-`src/sim/fleet-registry.js` (PBI 308), `src/sim/fleet-health.js` (PBI 309) and
-`src/sim/fleet-actors.js` (PBI 310) are implemented as pure modules; the other
-rows in this table remain proposed. `src/world/traffic.js` is
-`Status: Implemented in base` and remains the current traffic implementation
-until the actor migration phases in §6 replace its simulation ownership.
-`src/world/fleet.js` remains the immutable asset decoder throughout.
+`src/sim/fleet-registry.js` (PBI 308), `src/sim/fleet-health.js` (PBI 309),
+`src/sim/fleet-actors.js` (PBI 310), `src/sim/traffic-presentation.js` and
+`src/world/actor-traffic.js` (PBI 312) are implemented; the other proposed rows
+in this table remain planned. `src/world/traffic.js` is `Status: Implemented in
+base`, hosts the shared instanced pool/rivals and now renders authoritative
+actors through the adapter; its closed-circuit ambient lane simulation is
+retained only as opt-in fallback. `src/world/fleet.js` remains the immutable
+asset decoder throughout.
 
 ### 2.3 Ownership table
 
@@ -348,10 +365,13 @@ and meshes. Registry limits are summarised in §8.
 
 `Status: Partial` — `src/sim/fleet-actors.js` (PBI 310) implements the
 authoritative live actor contract and `src/main.js` composes the 24-taxi +
-40-civilian live population on the fixed tick; the renderer adapter
-(`proposed: src/world/actor-traffic.js`) and full rules/UI wiring remain
-planned. The pure module is covered by `tests/fleet-actors.test.mjs`; the
-browser probe `tools/probe-fleet-actors.mjs` verifies the live composition.
+40-civilian live population on the fixed tick; PBI 312 renders those actors
+through the existing 15 × 112 instanced pool using
+`src/sim/traffic-presentation.js` + `src/world/actor-traffic.js` and derives
+`life.traffic` from the same snapshots. Full rules/UI wiring remains planned.
+The pure module is covered by `tests/fleet-actors.test.mjs`; the browser probes
+`tools/probe-fleet-actors.mjs` and `tools/probe-traffic-adapter.mjs` verify the
+live composition and single-source rendering.
 
 ### 4.1 Actor model
 
@@ -419,10 +439,13 @@ lateral steering/feasibility diagnostics). Live signals/STOP/priority/yield
 facts arrive through the optional `rules` port; the default has no authored
 signals/STOP lines and emits NONE facts. PBI 311 implements the pure live rules
 adapter (`src/sim/autonomy/live-rules.js`) and tests it through the `rules`
-port; `src/main.js` live composition, actor renderer adapter (PBI 312) and
-class-catalog mechanics remain planned; the provisional class technical limits
-in the actor module are not authored calibration, and the <8 ms p95 budget has
-not been measured.
+port; PBI 312 renders the live actors through the existing instanced pool/LOD/
+FX adapter and feeds the derived near-camera compatibility view to HUD,
+player contacts, race AI and reflections. `src/main.js` live rules composition,
+fleet UI/takeover wiring and class-catalog mechanics remain planned; the
+provisional class technical limits and the taxi/compact/sedan -> design 0/1,3/2,4
+rendering map are not authored calibration, and the <8 ms p95 budget has not
+been measured.
 
 - **Taxis** plan on `TAXI`-accessible lanes; **civilians** plan on
   `CIVIL`-accessible lanes. Both use the same route chain: future grid lane
@@ -665,11 +688,11 @@ them in reverse order once.
 | Base object | Current status | Target role |
 | --- | --- | --- |
 | `src/world/fleet.js` (`loadFleet`) | `Implemented in base` | unchanged immutable asset decoder; shared geometries for actor renderer |
-| `src/world/traffic.js` lane cars (`lane.cars`) | `Implemented in base` | temporary base simulation; retired as authority after migration |
-| `life.traffic` array | `Implemented in base`: only cars ≤221 m, not `hold`, nearest-sorted; also fed to `driver.step` as opponents and to minimap | compatibility read-only view derived from actors in the target; never a registry or second simulation |
-| 15 instanced batches × 112, 5 designs × 3 LODs | `Implemented in base` | retained render pool for authoritative actors near camera; culling only affects drawing; no per-frame meshes |
-| `makeAtlas()` taxi livery row | `Implemented in base` | reused for taxi actors; livery/design mapping to class is authored calibration, not an asset edit |
-| `race.ai` + `life.rivals` 3 rivals (`Sora RS`, `Tsubame GT`, `Seki-9`) | `Implemented in base` | stays race-owned; excluded from registry, dispatch, rides, health, economy and fleet selection; race start `hold`/`clearGrid` semantics remain race isolation until replaced by explicit composition suspension |
+| `src/world/traffic.js` lane cars (`lane.cars`) | `Implemented in base`, opt-in fallback only since PBI 312 | legacy closed-circuit simulation; never initialized/stepped while authoritative actors are attached (`fallback.steps === 0`) |
+| `life.traffic` array | `Implemented` (PBI 312): derived near-camera compatibility view of authoritative actors ≤221 m, nearest-sorted; fed to `driver.step`, race AI, minimap and reflections | fresh plain compatibility entries from actor snapshots; never a registry or second simulation; legacy `contact`/`yield` fields do not write actor state yet |
+| 15 instanced batches × 112, 5 designs × 3 LODs | `Implemented` (PBI 312 actor adapter): retained render pool for authoritative actors; LOD 31/83 m (low 18/48 m), padded cone culling, FX 163/90 m; culling affects drawing only; no per-frame meshes | pool/frame budget reused; low quality presentation-only; deterministic appearance mapping provisional (taxi design 0, compact 1/3, sedan 2/4) |
+| `makeAtlas()` taxi livery row | `Implemented in base` | reused for taxi actors (lantern design 0); livery/design mapping to class is provisional authored calibration, not an asset edit |
+| `race.ai` + `life.rivals` 3 rivals (`Sora RS`, `Tsubame GT`, `Seki-9`) | `Implemented in base` | stays race-owned in three separate one-car batches; excluded from registry, dispatch, rides, health, economy, fleet counts and fleet traffic entries; legacy ambient race start `hold`/`clearGrid` remains opt-in fallback only |
 | `driver.js` Akari R / Kai GT | `Implemented in base` | player's garage/hero cars for free/race/photo; outside fleet registry; a fleet takeover temporarily rebinds the single player authority to a fleet actor (§4.5) |
 | `population.js` crowd | `Implemented in base` | ambient instanced residents/service agents; not vehicles, passengers or fleet actors; no ride interaction |
 | `src/core/runtime.js` | `Implemented in base`: `sim`, `city`, `skywellSources` | unchanged in base; target adds only a field genuinely needed by ≥2 domains (e.g. compact actor/economy read model), never global `window.*` |
@@ -690,25 +713,30 @@ the first-frame boot rule intact.
    the current traffic state and keep the old closed-circuit cars only as a
    temporary fallback. Do not show duplicate cars as both fleet and ambient
    traffic.
-3. **Authoritative actors and render adapter.** Make actors the source of truth
-   for all taxis/civilians; `actor-traffic` draws them through the existing
-   instanced batches and atlas; rebuild `life.traffic` as a derived near-camera
-   opponent/minimap view; feed the same actor view to `driver.step` opponents.
-   Off-camera actors continue to simulate; selection/camera never mutates them.
-   Add full civil context/policies (signals, STOP, priority, yield, lane,
-   recovery) and taxi-ahead semantic leader rule; keep race rivals separate.
+3. **Authoritative actors and render adapter (implemented, PBI 312).**
+   Actors are the source of truth for all taxis/civilians; `actor-traffic`
+   (with pure `traffic-presentation`) draws them through the existing 15 × 112
+   instanced batches and atlas with LOD/culling/FX preserved; `life.traffic` is
+   rebuilt as a derived near-camera opponent/minimap/reflection view; the same
+   actor view feeds `driver.step` opponents and race AI. Off-camera actors
+   continue to simulate; selection/camera never mutates them. Low quality
+   changes LOD/FX presentation only. Race rivals stay separate and excluded
+   from fleet counts. Full live rules/context composition (signals, STOP,
+   priority, yield, lane, recovery) remains planned (PBI 321).
 4. **Service, authority and commerce integration.** Wire health facts to
    dispatch/lifecycle/ETA ([TAXI.md](TAXI.md)); wire takeover/release and single
    `PLAYER` seat; wire purchase/upgrade commands from [ECONOMY.md](ECONOMY.md)
    so an accepted purchase adds a taxi to the same registry and spawns its real
    actor/route; lock fast travel during active rides; add fleet/rides panels and
    markers.
-5. **Retire duplicate traffic simulation.** Remove the closed-circuit car
-   authority and any parallel identity; keep the render pool and asset pack.
-   Only one simulation loop advances actors; `life.traffic` has no independent
-   state; `clearGrid`/race holds are expressed through explicit race composition
-   rather than hidden duplicate cars. Verify cleanup frees all owned actors,
-   markers, listeners and module structures; race rivals remain race-owned.
+5. **Retire duplicate traffic simulation (largely implemented, PBI 312).**
+   The live composition no longer runs the closed-circuit car simulation; it is
+   retained only as an explicit standalone opt-in fallback. Only one simulation
+   loop advances actors; `life.traffic` is a derived compatibility view with no
+   independent state; race rivals remain race-owned. Explicit race composition
+   suspension (replacing the legacy start-grid hold) and cleanup/disposal of
+   markers/listeners remain follow-up work; the probe verifies zero fallback
+   steps in live actor mode.
 
 ---
 
@@ -866,11 +894,13 @@ already establishes this testing style):
 4. **Purchases/actors:** accepted purchase creates a taxi entry in the same
    registry with a real slot/class and a real actor with route; total taxis ≤30;
    refused purchase leaves registry, actor composition and cash unchanged.
-5. **Migration/render:** when the actor migration lands, `life.traffic` is a
-   derived compatibility view, not an independent simulation; no duplicate
-   mesh/ID for the same actor; race rivals remain separate; off-camera actor
-   state stays live; `npm run verify` remains clean and `/?test` reaches a
-   first frame with `sim.data().frames` increasing and no shader errors.
+5. **Migration/render (PBI 312 verified):** `life.traffic` is a derived
+   compatibility view, not an independent simulation; no duplicate mesh/ID for
+   the same actor; race rivals remain separate/excluded from fleet counts;
+   off-camera actor state stays live; low quality changes LOD/FX presentation
+   only; `npm run verify` remains clean, `npm test -- traffic-adapter` +
+   `tools/probe-traffic-adapter.mjs` pass, and `/?test` reaches a first frame
+   with `sim.data().frames` increasing and no shader errors.
 6. **Performance:** the <8 ms p95 civilian budget is a provisional measurement
    target to be reported separately from deterministic correctness tests; if
    not measured, the docs and results must say so rather than claiming it.
@@ -883,6 +913,10 @@ already establishes this testing style):
   GT. Target classes `sedan`/`compact` need real corrected parameters, and the
   five `fleet` pack designs need an explicit design-to-class mapping (and
   taxi-livery selection) authored in the catalog config; neither exists in base.
+  PBI 312 uses a provisional deterministic rendering map (taxis -> design 0
+  with the taxi lantern livery row; civilian compacts -> designs 1/3; sedans ->
+  designs 2/4) so all five designs and three LODs remain exercised; this is
+  presentation calibration, not mechanical class calibration.
 - **Live counts.** Registry default is 24 taxis/40 civilians, live authoring
   fixture is 24/32, limits are 20–30/20–40. The exact live scenario default
   should be chosen in config and kept deterministic.

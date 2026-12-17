@@ -43,7 +43,8 @@ capability marked `Status: Implemented in base`, `Status: Partial` or
 
 Most of the planned systems in those files do not exist in `src/` yet;
 `src/sim/fleet-registry.js` (PBI 308), `src/sim/fleet-health.js` (PBI 309),
-`src/sim/service-zones.js` (PBI 313), `src/sim/ride-demand.js` (PBI 314),
+`src/sim/traffic-presentation.js` (PBI 312, pure actor->instanced traffic
+presentation planner), `src/sim/service-zones.js` (PBI 313), `src/sim/ride-demand.js` (PBI 314),
 `src/sim/learning.js` (PBI 297), `src/sim/missions.js` (PBI 328, pure mission
 tracker foundation) and `src/sim/progress.js` (PBI 329, pure PlayerProgress
 micro-XP ledger, levels, active-time exclusions, mission reward settlement/
@@ -65,9 +66,10 @@ src/main.js                composition root, frame loop, input, camera, sim API
 src/core/                  three boundary, pack loader, runtime, persistence,
                            versioned settings/remap, Eden geometry, crash
 src/render/                surface, HDR optics (+ optional WebGPU), sun study
-src/sim/                   driver physics, race director, demo autopilot, modes
+src/sim/                   driver physics, race director, demo autopilot, modes,
+                           autonomous pure contracts incl. traffic-presentation
 src/world/                 city, streets, arcology, tidal, biome, population,
-                           fleet, traffic, car, wyrm, props, train
+                           fleet, traffic, actor-traffic, car, wyrm, props, train
 src/fx/                    AudioWorklet synthesis, rain/spray/skid effects
 src/ui/                    canvas HUD, north-up atlas, photo studio, panel foundation, settings and learning/profile dialogs, styles
 tools/                     static server, manifest, code map, verify, smoke
@@ -93,9 +95,13 @@ artifacts/                 ignored smoke-test output (smoke.png)
    `city → arcology → tidal → biome → streets → train → props → population → wyrm`.
    `city` writes its atlas, roof gardens and plot lists into `runtime.city`;
    `arcology` and `tidal` append plantable `bioSpots`; `biome` consumes them.
-7. `createLife(scene)` (traffic/rivals), `createRace(scene)`, `createSound()`,
-   `createEffects(scene, camera)`, `createDriver(0)` reset at `(-3, 68, 0)`,
-   photo studio and the player car (`useCar()`; HUD and atlas later).
+7. `createLife(scene, { mode: 'actors' })` (instanced traffic host/rivals),
+   `createRace(scene)`, `createSound()`, `createEffects(scene, camera)`,
+   `createDriver(0)` reset at `(-3, 68, 0)`, photo studio and the player car
+   (`useCar()`; HUD and atlas later). The authoritative `fleetActors` (24 taxis
+   + 40 civilians) is composed after the learning store and attached with
+   `life.setFleetActors(fleetActors)` before the first `sync(0)`/paint; ambient
+   fallback lanes are never initialized in this mode.
 8. `weather(0)`, `sync(0)`, `createSunStudy(...)`, initial full probe
    `takeProbe(true)`, first paint, loading overlay fade.
 9. During the first painted frame the `sim` API is assigned and copied onto
@@ -286,9 +292,15 @@ reads the same overlay state.
   (kerbs, sidewalks, signals, vending, viaduct, 2048² street atlas), `arcology`
   (Senbon/Suiren towers, arcades, skybridges), `tidal` (cliffs, canal, cascades,
   waterfalls), `biome` (plants, birds, butterflies), `population` (residents and
-  service agents), `fleet` + `traffic` (instanced cars and lane simulation),
+  service agents), `fleet` (immutable pack decoder), `traffic` (shared 15x112
+  instanced pool, material/optics, race rivals, opt-in ambient fallback),
+  `actor-traffic` (PBI 312 authoritative actor rendering adapter),
   `car` (player/rival car + cockpit), `wyrm` (rain serpent), `props` (street
   furniture), `train` (Aoba Line).
+- **sim** (PBI 312) — `traffic-presentation` (pure actor->instanced pool
+  planner: deterministic design/paint, LOD/culling/FX plan, derived
+  compatibility view, presentation-only low mode, legacy hold helper; consumed
+  in the live loop by `world/actor-traffic` and `world/traffic`).
 - **fx** — `sound` (AudioWorklet DSP: engine, tyres, road, rain, waterfalls,
   train, wyrm), `effects` (rain, spray, skid trails).
 - **ui** — `hud` (instruments, minimap, menu/results), `atlas` (north-up map +
@@ -334,10 +346,12 @@ reads the same overlay state.
 ```
 input() / studio.tick()         keyboard + gamepad + touch → controls (or studio camera)
 advance(dt)                     weather + toast timer + fixed 120 Hz loop:
-                                scheduler.advance(tick) → autopilot →
-                                driver.step → race.update
+                                scheduler.advance(tick) → modes.step →
+                                fleetActors.step → life.syncActorView(camera) →
+                                autopilot → driver.step → race.update
 sync(dt)                        interpolate display state; car pose/wheels; camera;
-                                city/streets/layers; rival cars; traffic; effects
+                                city/streets/layers; rival cars; traffic (render-only
+                                actor presentation); effects
 renderer.info.reset()
 takeProbe(false)                cubemap reflection faces (1 per frame, 2 on Ultra)
 lighting.aim(camera, ...)       snap/orient shadow frustum; request shadow update
@@ -356,16 +370,20 @@ Details:
 - Time step passed to `advance()` is clamped to 0.065 s; `dtBank` accumulates
   and each fixed tick is 1/120 s. Pausing stops `advance()` and keeps rendering
   only when `dirty` (or on first paint); the frame loop early-outs otherwise.
-- In `advance()` `scheduler.advance(simTick)` and `modes.step(simTick)` run at
-  the start of every fixed tick before player physics and `race.update`;
-  `simTick` is the consecutive 120 Hz authoritative tick also exposed as
-  `sim.data().tick`. The player `driver.step` is skipped during
-  countdown/finish/cinematic. Autopilot (`pursue`) replaces controls while
-  racing with `race.demo`/autopilot active. Base control keys and HUD output
-  are unchanged; the pure mode controller is exposed as `sim.modes`.
+- In `advance()` `scheduler.advance(simTick)`, `modes.step(simTick)` and
+  `fleetActors.step(simTick)` run at the start of every fixed tick before
+  `life.syncActorView(camera)` refreshes the derived near-camera traffic
+  compatibility view used by `driver.step` and `race.update`; `simTick` is the
+  consecutive 120 Hz authoritative tick also exposed as `sim.data().tick`. The
+  player `driver.step` is skipped during countdown/finish/cinematic. Autopilot
+  (`pursue`) replaces controls while racing with `race.demo`/autopilot active.
+  Base control keys and HUD output are unchanged; the pure mode controller is
+  exposed as `sim.modes`.
 - `sync()` then updates the car model, camera modes, city/street shaders, every
   layer (`arcology`, `tidal`, `biome`, `props`, `population`, `train`, `wyrm`),
-  rival car meshes (only within 56 m of the player), traffic and effects.
+  rival car meshes (only within 56 m of the player), traffic (render-only
+  presentation from the latest authoritative snapshots; `params.quality === 3`
+  selects low LOD/FX presentation without changing actors) and effects.
 - Adaptive quality (`params.quality === 0`) samples frame times and adjusts the
   render scale between 0.70 and 1.00 based on FPS thresholds (<53 down, >71 up).
 
@@ -422,16 +440,33 @@ dependencies, deterministic for a fixed 120 Hz `dt`.
 - `src/sim/autopilot.js` (`pursue(model, race, car, wet)`) returns
   `{ gas, turn, brake }` for the showrun demo; it reads only its arguments.
 
-### Traffic and world life (`src/world/traffic.js`, `fleet.js`)
+### Traffic and world life (`src/world/traffic.js`, `actor-traffic.js`, `src/sim/traffic-presentation.js`, `fleet.js`)
 
 - `fleet` pack: 5 body designs × 3 LODs, converted into shared indexed
   `BufferGeometry` per body/LOD by `loadFleet()`.
-- `createLife(scene)` simulates lane traffic on a closed loop around the street
-  grid (lane spacing, red-light stop lines, car-following, player avoidance) and
-  draws it through 15 instanced batches with capacity 112 cars, plus wheel spin,
-  light overlays, lens flares and contact shadows. Traffic simulation/minimap
-  data runs even outside the view cone.
-- `life.rivals` hosts the 3 race AI car meshes, driven by `race.ai`.
+- `src/sim/traffic-presentation.js` (PBI 312, pure) maps authoritative live
+  fleet actor snapshots to deterministic identity-derived design/paint
+  assignments, the 15 × 112 instanced pool draw plan with 31/83 m LODs (low:
+  18/48 m), padded view-cone/221 m culling, contact/lens FX ranges (163 m full;
+  90 m contact-only low) and the nearest-first compatibility view; it never
+  simulates or mutates actors.
+- `src/world/actor-traffic.js` (PBI 312) fills the shared 15 × 112 instanced
+  batches from `fleetActors.list()` snapshots with wheel spin/brake light data
+  and drives `traffic.js` optics; it owns no simulation state.
+- `createLife(scene, options?)` owns the shared fleet material/atlas, the
+  instanced pool, the 3 race-owned rival meshes and an explicit opt-in legacy
+  ambient lane fallback (`mode: 'ambient-fallback'` or standalone call with no
+  actor source). `src/main.js` passes `{ mode: 'actors' }` and attaches the
+  live fleet via `life.setFleetActors(fleetActors)`; the ambient closed-circuit
+  simulation (lane spacing, red-light stop lines, car-following, player
+  avoidance) is never initialized or stepped in actor mode.
+- `life.traffic` is the derived near-camera compatibility view of the
+  authoritative actors (<=221 m, nearest-first) fed to HUD minimap, player
+  contacts, race AI and road reflections; `life.syncActorView(camera)` refreshes
+  it at fixed 120 Hz ticks and `life.update(...)` refreshes rendering from the
+  same snapshots. Camera/visibility never changes actor state or fleet counts.
+- `life.rivals` hosts the 3 race AI car meshes in separate one-car batches,
+  driven by `race.ai`, excluded from fleet counts and fleet traffic entries.
 
 ## Rendering
 
@@ -627,6 +662,12 @@ All other textures, atlases, HUD art and audio are procedural (see
   `TAKE_MANUAL` to `K` through the dialog, checks reserved/duplicate refusal,
   mode action dispatch, preference application and load/save/reload through the
   IndexedDB `settings` store.
+- `tools/probe-traffic-adapter.mjs` — headless Chrome probe for PBI 312:
+  verifies the authoritative 24 + 40 fleet is rendered through the 15 × 112
+  instanced batches, the derived view matches live actors, no ambient fallback
+  steps run, low quality changes LOD/FX presentation only, race rivals remain
+  separate/functional/excluded from fleet counts, and zero console/shader
+  errors occur.
 - `tools/probe-learning-ui.mjs` — headless Chrome probe for PBI 346: opens the
   learning/profile dialog with `F2`, checks closed zero reads, focus
   trap/Escape/zero global listeners, submits a real closed eligible LEARNING
@@ -641,15 +682,19 @@ All other textures, atlases, HUD art and audio are procedural (see
 
 Under `?test`, `window.sim` is the same object as `runtime.sim` plus debug
 handles: `params, options, race, action, pause, notice, controls, keys, state,
-car, studio, cinema, started, autopilot, modes, ui, panels, settings,
-settingsPanel, learning, learningPanel, learningUi, learningNotifications,
-data()` and, attached on first paint: `studioControls, layers,
-train, wyrm, population, tidal, arcology, biome, props, scene, renderer,
-camera, resetAt, surface, life, city, streets, optics, driver, probeRT, envRT,
-advance, sync, atlas, hud, events, scheduler`.
+car, studio, cinema, started, autopilot, modes, fleetActors, trafficAdapter, ui,
+panels, settings, settingsPanel, learning, learningPanel, learningUi,
+learningNotifications, data()` and, attached on first paint: `studioControls,
+layers, train, wyrm, population, tidal, arcology, biome, props, scene,
+renderer, camera, resetAt, surface, life, city, streets, optics, driver,
+probeRT, envRT, advance, sync, atlas, hud, events, scheduler`.
 `sim.data()` returns frames, fps/p99, resolution, optics mode, draw
 calls/triangles, clock, authoritative simulation tick, player pose/speed,
-weather, race mode/rank and traffic count.
+weather, race mode/rank, derived traffic count, `trafficSource`,
+`trafficDrawn`, `trafficPresentation` and fleet counts/player id.
+`sim.life.stats()` reports `{ source, adapter, rivals, fallback }` and
+`sim.trafficAdapter.stats()` reports pool/draw/LOD/FX counters; both are
+read-only inspection views.
 
 ## Extension points
 

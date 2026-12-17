@@ -326,7 +326,16 @@ Telemetry foundation (PBI 291): 20 Hz fixed-tick sample recorder, artifact filte
 - Exports: `ticksToSeconds()`, `secondsToTicks()`, `isSampleTick()`, `createTickRecorder()`, `validateArtifact()`, `classifyArtifactWindow()`, `createArtifactFilter()`, `normalizeTelemetryWindow()`, `projectNormalizedDemand()`, `TELEMETRY_VERSION`, `TELEMETRY_SCHEMA_VERSION`, `TELEMETRY_UNITS`, `TELEMETRY_TICK_HZ`, `TELEMETRY_FIXED_DT`, `SAMPLE_CADENCE_TICKS`, `SAMPLE_HZ`, `SAMPLE_DENSE_BYTES`, `RECORDER_LIMITS`, `OVERFLOW_POLICIES`, `ROAD_KINDS`, `SIGNAL_PHASES`, `RIDE_PHASES`, `TELEMETRY_REASONS`, `ARTIFACT_KINDS`, `COMPLETENESS_DEGREES`, `ARTIFACT_LIMITS`, `ARTIFACT_REASONS`, `ARTIFACT_WINDOW_REASONS`, `ELIGIBILITY_CLASSES`, `ELIGIBILITY_LABELS`, `NORMALIZATION_CHANNELS`, `NORMALIZATION_STATUS`, `NORMALIZATION_REASONS`, `NORMALIZATION_DEFAULTS`
 - Imports: `./events.js`, `./segments.js`
 
+### `src/sim/traffic-presentation.js`
+Pure traffic presentation planner (PBI 312): converts authoritative live fleet actor snapshots into deterministic design/paint assignments, the 15 x 112 instanced fleet pool draw list (LODs at 31/83 m; low presentation a
+- Exports: `trafficPresentationMode()`, `trafficLodThresholds()`, `trafficViewCone()`, `trafficHash()`, `actorAppearance()`, `actorBrakeSignal()`, `actorInStartGrid()`, `nextTrafficHolds()`, `advanceWheelPhase()`, `planTrafficPresentation()`, `planTrafficView()`, `TRAFFIC_PRESENTATION_VERSION`, `TRAFFIC_PRESENTATION_LIMITS`, `TRAFFIC_PRESENTATION_MODES`, `TRAFFIC_PRESENTATION_SOURCES`, `TRAFFIC_START_GRID_BOXES`, `TRAFFIC_PAINTS`, `TRAFFIC_CLASS_DESIGNS`, `TRAFFIC_TAXI_DESIGN`, `TRAFFIC_DEFAULT_DIMENSIONS`
+
 ## World
+
+### `src/world/actor-traffic.js`
+Actor traffic rendering adapter (PBI 312): renders authoritative live fleet actors from `sim.fleetActors` through the existing 15 x 112 instanced fleet batches, shared fleet pack geometry/material, LOD thresholds, view-c
+- Exports: `createActorTrafficAdapter()`
+- Imports: `../core/three.js`, `../sim/traffic-presentation.js`
 
 ### `src/world/arcology.js`
 Kōsen elevated district: Senbon, Suiren, the three arcades and the Blender tower plots, drawn from the shared `Eden` instanced kit plus one patched MeshStandardMaterial.
@@ -374,9 +383,9 @@ Skywell gravity stations, the canal and the alpine watershed.
 - Imports: `../core/three.js`, `../core/geometry.js`, `../core/runtime.js`
 
 ### `src/world/traffic.js`
-Shuto / traffic: GPU-instanced fleet cars, lane simulation and light optics.
+Shuto / street life: instanced fleet presentation, race rivals and opt-in ambient fallback.
 - Exports: `createLife()`
-- Imports: `../core/three.js`, `./fleet.js`
+- Imports: `../core/three.js`, `./fleet.js`, `./actor-traffic.js`
 
 ### `src/world/train.js`
 Aoba Line | Series 06 rapid service.
