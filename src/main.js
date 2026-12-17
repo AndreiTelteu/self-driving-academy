@@ -44,6 +44,16 @@ import { createAtlas } from './ui/atlas.js';
 import { createPhotoStudio } from './ui/photo.js';
 import { createPanelHost, PANEL_CLOSE_REASONS } from './ui/panels.js';
 import { createSettingsPanel } from './ui/settings-panel.js';
+import { createProfileStore, validateProfileDelta } from './sim/profiles.js';
+import { createLiveLearningLoop } from './sim/learning.js';
+import { createManualTuningController } from './sim/manual-tuning.js';
+import {
+  createLearningNotificationView,
+  createLearningPanel,
+  createLearningUiService,
+  createProfileActivationRouter,
+  createProfileBarrierHost,
+} from './ui/learning-panel.js';
 
 const $ = (id) => document.getElementById(id);
 const url = new URLSearchParams(location.search);
@@ -158,6 +168,10 @@ const settings = createSettingsService({
   repository: createPersistenceRepository({ adapter: createIndexedDbAdapter() }),
 });
 let settingsPanel = null;
+let learningPanel = null;
+let learningService = null;
+let learningNotifications = null;
+let learning = null;
 let autopilot = false;
 let cinema = false;
 let tourStart = 0;
@@ -506,6 +520,10 @@ function action(a, dir = 1) {
     panelHost?.toggle('settings', { tick: simTick });
     return;
   }
+  if (a === 'learning') {
+    panelHost?.toggle('learning', { tick: simTick });
+    return;
+  }
   if (a === 'photo') {
     studio.enable(!studio.active);
     drag = null;
@@ -610,7 +628,7 @@ function onKey(e) {
   if (k === 'Escape' || k === 'KeyP') { pause(); return; }
   if (params.paused) { hud?.key(k); return; }
   keys.add(k);
-  const commands = { KeyI: 'photo', Home: 'home', KeyL: 'light', KeyJ: 'tour', KeyR: 'race', KeyY: 'demo', KeyQ: 'route', KeyT: 'weather', KeyC: 'cam', KeyO: 'settings', KeyG: 'vehicle', KeyV: 'color', KeyH: 'hud', KeyB: 'reset', KeyF: 'fullscreen', KeyM: 'muted', F3: 'fps', KeyX: 'free' };
+  const commands = { KeyI: 'photo', Home: 'home', KeyL: 'light', KeyJ: 'tour', KeyR: 'race', KeyY: 'demo', KeyQ: 'route', KeyT: 'weather', KeyC: 'cam', KeyO: 'settings', KeyG: 'vehicle', KeyV: 'color', KeyH: 'hud', KeyB: 'reset', KeyF: 'fullscreen', KeyM: 'muted', F3: 'fps', F2: 'learning', KeyX: 'free' };
   if (commands[k]) { action(commands[k]); return; }
   if (k === 'Enter') { action('race'); return; }
   const modeAction = settings.resolveAction(k);
@@ -799,6 +817,8 @@ function advance(dt) {
     if (autopilot && race.mode === 'racing') Object.assign(controls, pursue(params.vehicle, race, state, wet));
     if (!cinema && race.mode !== 'countdown' && race.mode !== 'finish') driver.step(step, controls, wet, opponents);
     race.update(step, state, life.traffic, wet);
+    if (learningService) learningService.tick(simTick);
+    if (learningNotifications) learningNotifications.sync(simTick);
     simTick += 1;
     if (panelHost?.active) panelHost.update(simTick);
     dtBank -= step;
@@ -928,6 +948,178 @@ api.panels = panelHost;
 settingsPanel = createSettingsPanel({ host: panelHost, settings });
 api.settings = settings;
 api.settingsPanel = settingsPanel;
+const learningEngineVersion = 'shuto-engine-v1';
+const learningProfileId = 'profile-academy-local';
+const learningStore = createProfileStore({
+  engineVersion: learningEngineVersion,
+  validateDelta: validateProfileDelta,
+});
+const learningBase = learningStore.createBase({
+  profileId: learningProfileId,
+  versionId: `${learningProfileId}-v1`,
+  reason: 'BASE',
+});
+if (!learningBase.ok) throw new Error('Profile base creation failed: ' + (learningBase.code || 'UNKNOWN'));
+const learningBaseVersionId = learningBase.versionId;
+const learningFleetStates = new Map([
+  ['vehicle:hero:0', { tick: 0, controlMode: 'AUTO', appliedProfileVersion: learningBaseVersionId }],
+  ['vehicle:hero:1', { tick: 0, controlMode: 'AUTO', appliedProfileVersion: learningBaseVersionId }],
+]);
+const learningFleetRegistry = {
+  list: () => [...learningFleetStates.keys()].sort(),
+  getState: (vehicleId) => {
+    const current = learningFleetStates.get(vehicleId);
+    return current ? { ...current } : undefined;
+  },
+  updateState: (vehicleId, patch) => {
+    const current = learningFleetStates.get(vehicleId);
+    if (!current) throw new Error('Unknown vehicle ' + vehicleId);
+    for (const name of Object.keys(patch)) {
+      if (name !== 'tick' && name !== 'controlMode' && name !== 'appliedProfileVersion') {
+        throw new Error('Unsupported activation patch field ' + name);
+      }
+    }
+    const nextTick = patch.tick === undefined ? current.tick : patch.tick;
+    if (!Number.isSafeInteger(nextTick) || nextTick < current.tick) throw new Error('Stale activation tick');
+    const next = { ...current, ...patch, tick: nextTick };
+    learningFleetStates.set(vehicleId, next);
+    return { ...next };
+  },
+};
+const learningActivation = createProfileActivationRouter({
+  engineVersion: learningEngineVersion,
+  registry: learningFleetRegistry,
+  initialProfileId: learningProfileId,
+  initialVersionId: learningBaseVersionId,
+  initialTick: 0,
+});
+const learningActivationBinding = {
+  runForProfile(profileId, tick, run) {
+    return learningActivation.runForProfile(profileId, tick, run);
+  },
+};
+let learningSegmentSequence = 1;
+let learningSegment = {
+  segmentId: 'segment:host:1',
+  tick: 0,
+  profileId: learningProfileId,
+  learningEpoch: 0,
+  baseVersionId: learningBaseVersionId,
+  state: 'OPEN',
+};
+const learningBarrierSegments = {
+  current: () => (learningSegment ? { ...learningSegment } : null),
+  close: (context) => {
+    if (!learningSegment || learningSegment.segmentId !== context.segmentId) {
+      return {
+        ok: false,
+        closed: false,
+        segmentId: context?.segmentId ?? null,
+        reason: context?.reason ?? null,
+        tick: context?.tick ?? null,
+      };
+    }
+    const closedId = learningSegment.segmentId;
+    learningSegment = null;
+    return { ok: true, closed: true, segmentId: closedId, reason: context.reason, tick: context.tick };
+  },
+  reopen: (segment) => {
+    learningSegment = { ...segment };
+    return { ...segment };
+  },
+  open: (context) => {
+    learningSegmentSequence += 1;
+    learningSegment = {
+      segmentId: `segment:host:${learningSegmentSequence}`,
+      tick: context.tick,
+      profileId: context.profileId,
+      learningEpoch: context.learningEpoch,
+      baseVersionId: context.baseVersionId,
+      state: 'OPEN',
+    };
+    return { ...learningSegment };
+  },
+};
+const learningBarrierPhysical = {
+  snapshot: () => ({
+    tick: simTick,
+    x: state.x,
+    z: state.z,
+    yaw: state.yaw,
+    speed: state.speed,
+  }),
+};
+let learningLoop = null;
+const learningBarrierJobs = {
+  cancelGeneration: (context) => {
+    if (!learningLoop) return { ok: true, cancelled: 0 };
+    return learningLoop.cancelGeneration({
+      profileId: context.profileId,
+      learningEpoch: context.learningEpoch,
+      baseVersionId: context.baseVersionId,
+    }, { tick: context.tick, reason: context.reason });
+  },
+};
+const learningBarrier = createProfileBarrierHost({
+  store: learningStore,
+  activation: learningActivation,
+  segments: learningBarrierSegments,
+  physical: learningBarrierPhysical,
+  jobs: learningBarrierJobs,
+  engineVersion: learningEngineVersion,
+  profileId: learningProfileId,
+  baseVersionId: learningBaseVersionId,
+  activeVersionId: learningBaseVersionId,
+  learningEpoch: 0,
+});
+learningLoop = createLiveLearningLoop({
+  store: learningStore,
+  activation: learningActivation,
+  context: {
+    playerId: 'player:local',
+    profileId: learningProfileId,
+    learningEpoch: 0,
+    baseVersionId: learningBaseVersionId,
+    sessionId: 'session:local',
+    worldEpoch: 0,
+  },
+  tick: 0,
+  activeVersionId: learningBaseVersionId,
+});
+const learningManualTuning = createManualTuningController({
+  store: learningStore,
+  barrier: learningBarrier,
+  engineVersion: learningEngineVersion,
+});
+learningService = createLearningUiService({
+  store: learningStore,
+  barrier: learningBarrier,
+  activation: learningActivation,
+  loop: learningLoop,
+  manualTuning: learningManualTuning,
+  getTick: () => simTick,
+  activationBinding: learningActivationBinding,
+});
+learningPanel = createLearningPanel({ host: panelHost, service: learningService });
+learningNotifications = createLearningNotificationView({
+  document,
+  parent: document.body,
+  learning: learningLoop,
+});
+learning = {
+  store: learningStore,
+  barrier: learningBarrier,
+  activation: learningActivation,
+  loop: learningLoop,
+  manualTuning: learningManualTuning,
+  service: learningService,
+  panel: learningPanel,
+  notifications: learningNotifications,
+};
+api.learning = learning;
+api.learningPanel = learningPanel;
+api.learningUi = learningService;
+api.learningNotifications = learningNotifications;
 settings.init().catch(() => {});
 await stage('CALCULATING REFLECTIONS', 0.81);
 weather(0);

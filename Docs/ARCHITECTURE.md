@@ -67,7 +67,7 @@ src/sim/                   driver physics, race director, demo autopilot, modes
 src/world/                 city, streets, arcology, tidal, biome, population,
                            fleet, traffic, car, wyrm, props, train
 src/fx/                    AudioWorklet synthesis, rain/spray/skid effects
-src/ui/                    canvas HUD, north-up atlas, photo studio, panel foundation, settings dialog, styles
+src/ui/                    canvas HUD, north-up atlas, photo studio, panel foundation, settings and learning/profile dialogs, styles
 tools/                     static server, manifest, code map, verify, smoke
 Docs/                      base architecture + target design docs (see Docs/README.md)
 artifacts/                 ignored smoke-test output (smoke.png)
@@ -272,7 +272,15 @@ reads the same overlay state.
 - **ui** — `hud` (instruments, minimap, menu/results), `atlas` (north-up map +
   fast travel), `photo` (still camera studio), `panels` (shared accessible
   read-only dialog foundation), `settings-panel` (persisted settings/remap
-  dialog on `panels.js`, intents only, zero global listeners).
+  dialog on `panels.js`, intents only, zero global listeners), `learning-panel`
+  (PBI 346: accessible learning/profile dialog on `panels.js` with real
+  explanation/profile-history/key-row read models, restore/new/style-reset
+  confirmation and real refusal codes, confirmed `MANUAL_TUNING` sliders,
+  transient `role="status"` notification view, pure projections, activation
+  router and barrier-adoption host; open-only 10 Hz refresh, zero global
+  listeners; composed in `src/main.js` over the in-memory store/loop/manual
+  controller for the UI flow, while live telemetry/fleet actors and persistence
+  remain planned).
 - **core** — `settings` (PBI 345: versioned `ControlPreferences`, documented
   defaults, remap validation/resolution via `src/sim/modes.js`, repository
   `settings` store service with explicit `DEFAULTS`/`REPOSITORY`/invalid/
@@ -503,6 +511,20 @@ fullscreen shader. `forceGL` (URL `?gl`) skips WebGPU.
   `src/core/persistence.js`, PBI 337); no-op/refused actions neither bump the
   monotonic preference version nor write, and storage/Web Locks failures keep
   the in-memory change while reporting `SETTINGS_APPLIED_NOT_SAVED`.
+- `src/ui/learning-panel.js` mounts the `learning` dialog (`F2` hotkey / pause
+  row) on the same host and the transient `#learning-notifications` status
+  region: real explanation frames/timeline with consumed keys/values/deltas/
+  contexts/episodes, base-to-head immutable profile history and 80 key rows,
+  confirmed restore/new-profile/style-reset controls with epoch/progression
+  warnings and real refusal codes, confirmed `MANUAL_TUNING` sliders with
+  `NO_DIFFERENCES`/`CANCEL_WITHOUT_DIFFERENCES`/`STALE_BASE` refusals, and
+  notifications where RESULT stays `candidate validat, nu publicat`
+  (`data-published="false"`) and PUBLISHED requires a real APPLIED activation
+  payload. `src/main.js` composes the in-memory profile store, activation
+  router, barrier host (adopting applied learning bases), live learning loop and
+  manual-tuning controller in the fixed 120 Hz loop for the UI read/write flow
+  over the two hero vehicles; live telemetry/fleet actors and persistence remain
+  planned.
 - `src/ui/styles.css` styles the boot overlay, touch controls, pause panel,
   photo studio and the `.panel-*` dialog/trigger classes.
 
@@ -515,9 +537,9 @@ fullscreen shader. `forceGL` (URL `?gl`) skips WebGPU.
 - Keyboard commands in `main.js`: `KeyI` photo, `Home` home gate, `KeyL` sky,
   `KeyJ` tour, `KeyR`/`Enter` race, `KeyY` demo, `KeyQ` route, `KeyT` weather,
   `KeyC` cam, `KeyG` vehicle, `KeyV` color, `KeyH` hud, `KeyB` recover, `KeyF`
-  fullscreen, `KeyM` muted, `F3` fps, `KeyX` free drive, `KeyO` settings,
-  `Escape`/`KeyP` pause, `Tab` atlas. The remapped mode action defaults
-  (`KeyE` take manual, `KeyU` request learning, `KeyZ` return to auto,
+  fullscreen, `KeyM` muted, `F2` learning/profile, `F3` fps, `KeyX` free drive,
+  `KeyO` settings, `Escape`/`KeyP` pause, `Tab` atlas. The remapped mode action
+  defaults (`KeyE` take manual, `KeyU` request learning, `KeyZ` return to auto,
   `LEAVE_LEARNING` unbound) resolve from persisted settings and submit intents
   to `sim.modes`. Gamepad buttons/axes and touch buttons feed the same bindings.
 - Camera modes `updateCamera(dt)` include orbit drag, look-back with Shift,
@@ -583,13 +605,23 @@ All other textures, atlases, HUD art and audio are procedural (see
   `TAKE_MANUAL` to `K` through the dialog, checks reserved/duplicate refusal,
   mode action dispatch, preference application and load/save/reload through the
   IndexedDB `settings` store.
+- `tools/probe-learning-ui.mjs` — headless Chrome probe for PBI 346: opens the
+  learning/profile dialog with `F2`, checks closed zero reads, focus
+  trap/Escape/zero global listeners, submits a real closed eligible LEARNING
+  segment to verify RESULT (`candidate validat, nu publicat`,
+  `data-published="false"`) before real APPLIED activation produces PUBLISHED,
+  verifies explanations use consumed keys/values, then drives confirmed
+  `MANUAL_TUNING` slider create/cancel/no-diff/stale flows, restore, style
+  reset and new-profile barrier transitions with real refusal codes and zero
+  progression/evidence/XP counters.
 
 ## `?test` API
 
 Under `?test`, `window.sim` is the same object as `runtime.sim` plus debug
 handles: `params, options, race, action, pause, notice, controls, keys, state,
 car, studio, cinema, started, autopilot, modes, ui, panels, settings,
-settingsPanel, data()` and, attached on first paint: `studioControls, layers,
+settingsPanel, learning, learningPanel, learningUi, learningNotifications,
+data()` and, attached on first paint: `studioControls, layers,
 train, wyrm, population, tidal, arcology, biome, props, scene, renderer,
 camera, resetAt, surface, life, city, streets, optics, driver, probeRT, envRT,
 advance, sync, atlas, hud, events, scheduler`.

@@ -12,9 +12,12 @@ gate, immutable profile store, common-tick activation/continuity and
 learning-epoch barrier in `src/sim/profiles.js`, and PBI 297 adds the pure
 serial job queue/worker, epoch-ledger recomposition, materialized
 closed-segment live adapter, activation publication coordination, persistent
-explanations and bounded notification feed in `src/sim/learning.js`; live
-main/telemetry/fleet actor wiring, UI explanations/notifications (PBI 346) and
-persistence remain planned.
+explanations and bounded notification feed in `src/sim/learning.js`; PBI 346
+adds the learning/profile panel, transient notification view, pure projections
+and host service/router/barrier adapters in `src/ui/learning-panel.js`
+composed by `src/main.js` over a real profile store, activation router, barrier,
+live loop and manual-tuning controller for the UI read/write flow. Live
+telemetry/fleet actor wiring and persistence remain planned.
 
 Related documents: [Architecture](ARCHITECTURE.md) for the composition root and
 120 Hz loop, [Data formats](DATA_FORMATS.md) for pack/manifest conventions,
@@ -52,18 +55,31 @@ serial recomposition, stale epoch/profile/base refusal with explanations,
 pause/resume and session-reset cleanup, deterministic cost/tick-timing
 counters, persistent explanation snapshots and a bounded transient notification
 feed whose RESULT label is `candidate validat, nu publicat` and whose PUBLISHED
-state requires a real APPLIED activation payload. Live `src/main.js`/
-telemetry-writer/fleet-actor wiring, PBI 346 UI explanations/notifications,
-the browser notification probe and persistence remain planned; the live loop
-consumes materialized segment reads and exposes a host `onActivationApplied`
-hook rather than mutating the PBI 296 barrier.
+state requires a real APPLIED activation payload. PBI 346 mounts the real
+persistent explanation panel and bounded transient notification view in
+`src/ui/learning-panel.js` (`tests/learning-ui.test.mjs`,
+`tools/probe-learning-ui.mjs`): RESULT stays `candidate validat, nu publicat`
+with `data-published="false"` until a real APPLIED activation payload produces
+PUBLISHED; explanations show consumed keys, values, deltas, episodes, contexts
+and source segments; the panel uses the shared `panels.js` host (open-only 10 Hz
+refresh, focus trap/Escape, zero global listeners) and the notification view
+keeps at most three `role="status"` rows with throttled writes; foreign or
+old-epoch/segment events are shown as STALE without replacing current results.
+`src/main.js` composes the in-memory store, activation router, barrier host
+(with applied-learning base adoption), live loop and manual-tuning controller
+for the UI flow over the two hero vehicles; live telemetry-writer/fleet-actor
+wiring and persistence remain planned. The live loop consumes materialized
+segment reads and exposes a host `onActivationApplied` hook rather than
+mutating the PBI 296 barrier.
 PBI 298 adds the pure `MANUAL_TUNING` slider foundation in
 `src/sim/manual-tuning.js` (`tests/manual-tuning.test.mjs`): drafts bound to
 `baseVersionId`, no-evidence deltas/versions, cancel/zero-difference/stale-base
 refusals and epoch invalidation through the shared barrier without XP, missions
-or evidence writes. Live telemetry/pipeline wiring, serial worker queue, live
-publication, explanations and notifications remain absent. The only other
-mode-like activity in the base is the sprint race state
+or evidence writes. PBI 346 adds the real slider UI and confirmation flow in
+`src/ui/learning-panel.js` (cancel/no-difference/stale refusals and zero
+evidence/XP counters surfaced in `tests/learning-ui.test.mjs` and the browser
+probe); live telemetry/pipeline wiring and persistence remain planned. The
+only other mode-like activity in the base is the sprint race state
 (`free → countdown → racing → finish → free`) and the `?test` demo autopilot;
 neither is a learning mode.
 
@@ -90,7 +106,7 @@ All proposed paths are new; existing files are marked.
 | `src/sim/evidence.js` (implemented foundation, PBI 294) | Bounded deterministic per-key evidence ledger from opportunities/windows/prefixes/episodes, sufficiency thresholds for estimators, effective observation count with frame/correlation folding, confidence states, quality, uncertainty and explicit contradictions; never publishes or creates jobs/profiles/versions; live wiring and full estimator/pipeline integration remain planned |
 | `src/sim/profiles.js` (implemented foundation, PBI 296) | Pure deterministic blend/composition, atomic profile-delta validation, immutable profile store/history, common-tick activation controller, continuity guard/memo and learning-epoch barrier (injected ports; live wiring remains planned) |
 | `src/sim/manual-tuning.js` (implemented foundation, PBI 298) | Pure immutable `MANUAL_TUNING` slider drafts bound to `baseVersionId`, atomic no-evidence delta/version creation, cancel/zero-difference/stale-base refusals and two-call epoch invalidation through the shared barrier (no XP/missions/evidence; UI wiring remains planned) |
-| `proposed: src/ui/learning.js` | Persistent explanation panel and transient learning notifications |
+| `src/ui/learning-panel.js` (implemented, PBI 346) | Accessible learning/profile dialog (explanations, profile history/key rows, restore/new/style reset, confirmed `MANUAL_TUNING` sliders), transient notification view, pure explanation/notification/profile/manual read-model projections, activation router and barrier adoption host over the shared `panels.js` host; zero global listeners and open-only refresh |
 | `src/main.js` (existing) | Only composition root: constructs modules, wires fixed tick, mode input and UI; exposes debug handles through the documented `sim` API |
 | `src/core/runtime.js` (existing) | Only sanctioned cross-domain mutable state (`sim`, `city`, `skywellSources`) |
 
@@ -794,7 +810,13 @@ Simulation determinism requires:
 
 ## Explanations and notifications
 
-`Status: Planned`
+`Status: Partial` — PBI 297 implements the persistent explanation snapshot
+builder and bounded transient notification feed in `src/sim/learning.js`, and
+PBI 346 implements the UI projections, accessible explanation/profile panel and
+notification view in `src/ui/learning-panel.js` (`tests/learning-ui.test.mjs`,
+`tools/probe-learning-ui.mjs`), fed only by real pipeline/publication results.
+The display rules below are verified in Node and in the headless browser probe;
+live telemetry producers/fleet actors and persistence wiring remain planned.
 
 ### Persistent explanation
 
@@ -940,11 +962,13 @@ upgrade a failure into success or fabricate a version id.
 `Status: Partial`
 
 Suggested implementation order (`src/sim/parameters.js`,
-`src/sim/evidence.js`, `src/sim/estimators.js` and `src/sim/profiles.js` now
-exist with the V1 24-key catalog, 80-key schema, sufficiency thresholds,
-evidence ledger, confidence layer, pure V1 per-key estimators/candidate
-validation, and pure blend/profile store/activation/barrier primitives; worker
-queue, live pipeline wiring and UI files remain proposed):
+`src/sim/evidence.js`, `src/sim/estimators.js`, `src/sim/profiles.js`,
+`src/sim/learning.js`, `src/sim/manual-tuning.js` and
+`src/ui/learning-panel.js` now exist with the V1 24-key catalog, 80-key schema,
+sufficiency thresholds, evidence ledger, confidence layer, pure V1 per-key
+estimators/candidate validation, pure blend/profile store/activation/barrier
+primitives, serial worker/live feedback feed, manual-tuning drafts and the
+learning/profile UI; live telemetry/fleet/persistence wiring remains planned):
 
 1. **Catalog + base adapters** (`src/sim/parameters.js`, existing): exposes the
    80-key schema from [Parameters](PARAMETERS.md) with 24 V1 M definitions, 56
@@ -970,29 +994,36 @@ queue, live pipeline wiring and UI files remain proposed):
    materialized closed-segment adapter and cost/determinism checks; live main/UI
    wiring remains planned.
 5. **Profile store + activation + barrier** (`src/sim/profiles.js` implemented
-   pure foundation PBI 296; live fleet/UI/persistence extension planned):
+   pure foundation PBI 296; live fleet/persistence extension planned):
    immutable versions, common-tick activation, continuity memo,
    restore/import/new/reset with two-call epoch barrier
    ([Profiles](PROFILES.md)); `src/sim/manual-tuning.js` (PBI 298) adds the
    pure `MANUAL_TUNING` slider draft/validation/version foundation bound to
-   `baseVersionId` with zero XP/mission/evidence side effects (UI wiring and
-   review UI remain planned).
-6. **UI feedback** (`proposed: src/ui/learning.js`): persistent explanation
-   panel and transient notifications fed only by real pipeline/publication
-   results.
+   `baseVersionId` with zero XP/mission/evidence side effects; PBI 346 wires
+   the confirmed slider UI and restore/new/style-reset controls in
+   `src/ui/learning-panel.js` over host activation-router and barrier-adoption
+   adapters (live fleet actors and persistence remain planned).
+6. **UI feedback** (`src/ui/learning-panel.js`, implemented PBI 346): persistent
+   explanation/profile panel and transient notifications fed only by real
+   pipeline/publication results, mounted on the shared `panels.js` host with
+   open-only 10 Hz refresh and zero global listeners.
 7. **Composition root**: construct all factories in `src/main.js` after the
    base world/vehicles/race pieces, run fixed-tick hooks in the existing
    120 Hz loop, expose debug handles through the documented `sim` API (under
    `?test` as `window.sim` only), and keep cross-domain state in
-   `src/core/runtime.js`. No module may build itself on import or use banned
-   globals.
+   `src/core/runtime.js`. PBI 346 composes the in-memory profile store,
+   activation router, barrier host, live loop and manual controller for the UI
+   flow and F2 panel; live telemetry/fleet actor wiring remains planned. No
+   module may build itself on import or use banned globals.
 8. **Verification**: unit/scenario tests for deterministic evidence, nominal and
    edge-case estimators, calibration/inverse recovery with known profiles,
    cross-class normalization, same/different-generation recomposition, store
    idempotency/checksum/limits, atomic activation/rollback/continuity, epoch
-   barrier/restore/import/new/reset, UI no-fake-version rules, and browser smoke
-   on `/?test` (frames advancing, no console/shader errors) plus `npm run
-   verify`. These are future acceptance steps; none is claimed as done now.
+   barrier/restore/import/new/reset and UI no-fake-version rules
+   (`tests/learning-ui.test.mjs`), plus browser smoke on `/?test` (frames
+   advancing, no console/shader errors), `tools/probe-learning-ui.mjs` and
+   `npm run verify`. Telemetry/fleet live producers and persistence acceptance
+   remain future steps.
 
 ## Open questions / ambiguities
 

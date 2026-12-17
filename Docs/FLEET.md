@@ -486,12 +486,15 @@ planned.
 
 ### 4.6 Proposed keys and current bindings
 
-`Status: Planned` — proposed, not bound in the base, except the mode actions
+`Status: Partial` — proposed, not bound in the base, except the mode actions
 `E`/`U`/`Z` now persisted and remappable through PBI 345 Settings
 (`src/core/settings.js`, `src/ui/settings-panel.js`): `E` takes manual control,
 `U` requests learning and `Z` returns to auto; `LEAVE_LEARNING` starts unbound.
-Current `src/main.js` `commands` already use `KeyI, Home, KeyL, KeyJ, KeyR, KeyY, KeyQ,
-KeyT, KeyC, KeyG, KeyV, KeyH, KeyB, KeyF, KeyM, KeyO, F3, KeyX, Escape, KeyP, Tab`.
+The learning/profile panel is opened by `F2` (PBI 346,
+`src/ui/learning-panel.js`, also reserved in `BASE_COMMAND_BINDINGS` and the
+Pit Lane menu). Current `src/main.js` `commands` already use `KeyI, Home, KeyL,
+KeyJ, KeyR, KeyY, KeyQ, KeyT, KeyC, KeyG, KeyV, KeyH, KeyB, KeyF, KeyM, KeyO,
+F2, F3, KeyX, Escape, KeyP, Tab`.
 In particular `M` is already mute, `L` is light, `G` is vehicle selection; the
 old notes' takeover keys cannot be reused unchanged. Remaining proposed unbound
 keys to validate when implementing:

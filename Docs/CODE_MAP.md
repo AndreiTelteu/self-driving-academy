@@ -366,6 +366,11 @@ Kōryū, the rain serpent.
 ### `src/ui/hud.js`
 - Exports: `createHud()`
 
+### `src/ui/learning-panel.js`
+Learning/profile UI (PBI 346): explanation/profile-history panel, transient notification view, manual tuning sliders and restore/new-profile/style-reset controls over the shared PBI 336 panel host.
+- Exports: `formatDisplayNumber()`, `formatUnitValue()`, `formatDelta()`, `sliderStepForDefinition()`, `projectExplanation()`, `aggregateExplanationFrame()`, `projectNotificationRows()`, `buildProfileReadModel()`, `buildManualReadModel()`, `createProfileActivationRouter()`, `createProfileBarrierHost()`, `createLearningUiService()`, `createLearningPanel()`, `createLearningNotificationView()`, `LEARNING_PANEL_ID`, `LEARNING_PANEL_HOTKEY`, `LEARNING_NOTIFICATION_CONTAINER_ID`, `LEARNING_UI_TICK_HZ`, `LEARNING_UI_REFRESH_HZ`, `LEARNING_UI_REFRESH_TICKS`, `LEARNING_UI_MAX_NOTIFICATIONS`, `LEARNING_UI_EXPLANATION_DISPLAY_LIMIT`, `NO_NEW_VERSION_TEXT`, `LEARNING_UI_CODES`, `createLearningNotifications`
+- Imports: `../sim/parameters.js`, `../sim/profiles.js`, `../sim/learning.js`, `../sim/manual-tuning.js`
+
 ### `src/ui/panels.js`
 SHUTO / EDENFALL — accessible read-only panel foundation.
 - Exports: `projectionSignature()`, `createNativeButton()`, `createPanelHost()`, `PANEL_TICK_HZ`, `PANEL_REFRESH_HZ`, `PANEL_REFRESH_TICKS`, `PANEL_REFRESH_INTERVAL_MS`, `PANEL_REFRESH_CODES`, `PANEL_HOST_CODES`, `PANEL_CLOSE_REASONS`, `PANEL_INTENT_CODES`
@@ -383,4 +388,4 @@ Accessible settings dialog (PBI 345).
 
 ### `src/main.js`
 SHUTO / EDENFALL — application composition root.
-- Imports: `./core/crash.js`, `./core/three.js`, `./core/packs.js`, `./core/runtime.js`, `./core/settings.js`, `./core/persistence.js`, `./render/surface.js`, `./render/optics.js`, `./render/sun.js`, `./sim/driver.js`, `./sim/race.js`, `./sim/autopilot.js`, `./sim/events.js`, `./sim/modes.js`, `./world/city.js`, `./world/arcology.js`, `./world/tidal.js`, `./world/biome.js`, `./world/streets.js`, `./world/train.js`, `./world/props.js`, `./world/population.js`, `./world/wyrm.js`, `./world/traffic.js`, `./world/car.js`, `./fx/sound.js`, `./fx/effects.js`, `./ui/hud.js`, `./ui/atlas.js`, `./ui/photo.js`, `./ui/panels.js`, `./ui/settings-panel.js`
+- Imports: `./core/crash.js`, `./core/three.js`, `./core/packs.js`, `./core/runtime.js`, `./core/settings.js`, `./core/persistence.js`, `./render/surface.js`, `./render/optics.js`, `./render/sun.js`, `./sim/driver.js`, `./sim/race.js`, `./sim/autopilot.js`, `./sim/events.js`, `./sim/modes.js`, `./world/city.js`, `./world/arcology.js`, `./world/tidal.js`, `./world/biome.js`, `./world/streets.js`, `./world/train.js`, `./world/props.js`, `./world/population.js`, `./world/wyrm.js`, `./world/traffic.js`, `./world/car.js`, `./fx/sound.js`, `./fx/effects.js`, `./ui/hud.js`, `./ui/atlas.js`, `./ui/photo.js`, `./ui/panels.js`, `./ui/settings-panel.js`, `./sim/profiles.js`, `./sim/learning.js`, `./sim/manual-tuning.js`, `./ui/learning-panel.js`
