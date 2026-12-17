@@ -20,7 +20,8 @@ for evidence capture, and [Learning](LEARNING.md) for estimation and validation.
 `Status: Implemented in base`
 
 The current base has the **V1 driving-style parameter registry** in
-`src/sim/parameters.js` (see below), but **no profile store, no learning
+`src/sim/parameters.js` and the PBI 294 evidence/confidence ledger in
+`src/sim/evidence.js` (see below), but **no profile store, no learning
 estimator and no policy consumer** of the catalog. The vehicle values used by
 the fixed-step dynamic bicycle model remain hard-coded constants in
 `src/sim/driver.js` for the two playable cars:
@@ -95,14 +96,16 @@ uses closed `PARAMETER_CATALOG_ERRORS` codes.
 ## Planned driving-style catalog
 
 `Status: Partial` — V1 registry/schema/validation implemented in
-`src/sim/parameters.js`; the 56 R definitions, estimators, profile store and
-policy consumer remain planned.
+`src/sim/parameters.js`, and PBI 294 adds the evidence ledger, sufficiency
+thresholds and confidence layer in `src/sim/evidence.js`; the 56 R definitions,
+estimators, profile store and policy consumer remain planned.
 
 The catalog defines **80 proposed driving-style parameters** in ten categories.
 They are policy and learning inputs for a future autonomy layer; they are not
-options of the base player physics and no current-base module consumes them.
-All 80 rows are `implemented: false` in the target data model until a real
-consumer, estimator, evidence path and validation exist.
+options of the base player physics and no current-base policy or profile
+consumer reads them (the evidence ledger exposes sufficiency thresholds from
+the catalog). All 80 rows are `implemented: false` in the target data model
+until a real consumer, estimator, evidence path and validation exist.
 
 ### Conventions
 
@@ -330,15 +333,17 @@ policy layer and do not alter the catalog ranges or initial values.
 ## Parameter lifecycle and implementation map
 
 `Status: Partial` — `src/sim/parameters.js` exists (V1 catalog, 80-key schema,
-validation and safety-cap metadata); the remaining modules are proposed and do
-not exist in the base yet:
+validation and safety-cap metadata) and `src/sim/evidence.js` exists (PBI 294
+evidence ledger, threshold exposure and confidence layer); the remaining
+modules are proposed and do not exist in the base yet:
 
 | Proposed module | Responsibility |
 | --- | --- |
 | `src/sim/parameters.js` (existing) | Versioned V1 catalog definitions (24 M) with units, ranges, defaults, roles, evidence semantics and safety caps; 80-key schema with 56 reserved R slots; lookup/validation helpers and read-only base physics boundary |
-| `proposed: src/sim/learning.js` | Evidence thresholds, estimator selection, candidate validation against the catalog |
+| `src/sim/evidence.js` (existing foundation, PBI 294) | Per-key evidence ledger and qualification, effective observation count, confidence/uncertainty/contradictions and read-only sufficiency thresholds for estimators; never publishes or creates profiles/jobs/versions |
+| `proposed: src/sim/learning.js` | Estimator selection, per-key estimators, blend and candidate validation against the catalog |
 | `proposed: src/sim/profiles.js` | Immutable profile versions and validation that every stored key exists in the catalog |
-| `proposed: src/sim/telemetry.js` | Capture of the facts from which future estimators derive values |
+| `src/sim/telemetry.js` (existing foundation, PBI 291) | Capture of the facts from which future estimators derive values (live wiring remains planned) |
 
 Integration rules:
 
