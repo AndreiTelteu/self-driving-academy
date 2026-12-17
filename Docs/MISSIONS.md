@@ -24,9 +24,18 @@ adds the pure V1 challenge catalog/evaluators foundation in
 families, closed objective vocabulary, fail-closed template/catalog/plan/fact
 validation, deterministic attempt planning, pure evaluators, named offer
 preflight feasibility refusals and the `challenge-daily-bridge-v1` constant.
-The base still has no campaign/tutorial, daily set, challenge
-director/offers/records/panels or live persistence wiring; those remain
-**Planned**. Proposed modules are marked `proposed: src/...`.
+PBI 333 adds the pure daily mission foundation in `src/sim/daily.js`
+(`tests/daily.test.mjs`): explicit IANA timezone/day descriptors with 23/24/25-hour
+DST windows, deterministic three-mission generation keyed by
+`(playerId, dailyDate, generatorVersion, templateCatalogVersion)` with a
+MANUAL-without-learning guarantee and realizable fallbacks, capability
+snapshot/drift, live progress/mode/window/incident evaluation,
+day-boundary expiry with no offline/backlog XP, rollback/forward rules,
+idempotent `dailyRewardId` rewards integrated with PBI 329 and the PBI 334
+daily bridge, and verified bounded snapshot/restore.
+The base still has no campaign/tutorial, challenge
+director/offers/records/panels, daily panel or live persistence wiring; those
+remain **Planned**. Proposed modules are marked `proposed: src/...`.
 
 Authoritative ticks are 120 Hz. All tick windows and cooldowns below are
 expressed at 120 Hz; real-time values are marked seconds/milliseconds.
@@ -41,7 +50,7 @@ Related: [PRODUCT.md](PRODUCT.md), [ROADMAP.md](ROADMAP.md),
 | --- | --- | --- |
 | Validated facts | `proposed: src/sim/events.js` | Events carry stable ID, authoritative tick, session/world/learning identity and entity IDs. Only validated simulation facts feed missions. |
 | Mission definitions/tracker/rewards | `src/sim/missions.js` (implemented foundation, PBI 328) and `src/sim/progress.js` (implemented foundation, PBI 329) | Stable definition IDs/versions, instances, objective progress, failure reasons, idempotency registries; mission reward settlement (`mission-rewards-v1`), additive unlocks and XP credit rows. |
-| Daily missions | `proposed: src/sim/daily.js` | Calendar, deterministic set generation, live daily progress, family/day reward identity. |
+| Daily missions | `src/sim/daily.js` (implemented foundation, PBI 333) | Calendar, deterministic set generation, live daily progress, family/day reward identity; panel/live wiring remain planned. |
 | XP and levels | `src/sim/progress.js` (implemented foundation, PBI 329) | Separate `PlayerProgress` micro-XP ledger, versioned levels, active-time accounting; never embedded in `DrivingProfile`. |
 | Challenges | `src/sim/challenges.js` (implemented catalog/evaluators/preflight foundation, PBI 334) | Catalog, objective vocabulary, pure evaluators, planning and named preflight refusals; director/offers/lifecycle, personal records and reactions remain planned. |
 | Free play/Chaos | `proposed: src/core/sessions.js` | Session kinds, profile copy, accounting isolation, recovery/reset coordination. |
@@ -698,6 +707,14 @@ read model reports `profileWrites: 0`.
   XP penalty.
 
 ## 7. Daily missions
+
+`Status: Implemented foundation (PBI 333)` — `src/sim/daily.js`
+(`tests/daily.test.mjs`) implements the pure daily calendar, deterministic
+three-mission generator, capability snapshot and realizable fallbacks, live
+daily progress/mode/window/incident evaluation, day-boundary expiry, rollback
+and forward-jump rules, idempotent reward identities and verified bounded
+snapshot/restore. The daily panel and live persistence/main wiring remain
+planned.
 
 ### 7.1 Daily set and calendar
 
