@@ -2,10 +2,14 @@
 
 Status: source of truth for the target mission and progression design. The
 current base implements only four sprint race routes and best-lap storage
-(`src/sim/race.js`); it has no mission tracker, tutorial, daily set, XP ledger,
-challenge director, destructible decor or mission panels. Everything in this
-document is **Planned** unless explicitly identified as a base feature.
-Proposed modules are marked `proposed: src/...`.
+(`src/sim/race.js`). PBI 328 adds the pure mission tracker foundation in
+`src/sim/missions.js` (versioned definitions, ACTIVE/COMPLETED/FAILED
+instances, objective vocabulary from validated events/ticks, authoritative
+tick windows, incident budget, bounded event/reward registries, replay and
+attempt identities and verified snapshot/restore; `tests/missions.test.mjs`).
+The base still has no campaign/tutorial, daily set, XP ledger, reward
+settlement, challenge director, destructible decor or mission panels; those
+remain **Planned**. Proposed modules are marked `proposed: src/...`.
 
 Authoritative ticks are 120 Hz. All tick windows and cooldowns below are
 expressed at 120 Hz; real-time values are marked seconds/milliseconds.
@@ -19,7 +23,7 @@ Related: [PRODUCT.md](PRODUCT.md), [ROADMAP.md](ROADMAP.md),
 | Concern | Proposed owner | Rule |
 | --- | --- | --- |
 | Validated facts | `proposed: src/sim/events.js` | Events carry stable ID, authoritative tick, session/world/learning identity and entity IDs. Only validated simulation facts feed missions. |
-| Mission definitions/tracker/rewards | `proposed: src/sim/missions.js` | Stable definition IDs/versions, instances, objective progress, failure reasons, idempotency registries. |
+| Mission definitions/tracker/rewards | `src/sim/missions.js` (implemented foundation, PBI 328; reward settlement remains planned PBI 329) | Stable definition IDs/versions, instances, objective progress, failure reasons, idempotency registries. |
 | Daily missions | `proposed: src/sim/daily.js` | Calendar, deterministic set generation, live daily progress, family/day reward identity. |
 | XP and levels | `proposed: src/sim/progress.js` | Separate `PlayerProgress` ledger; never embedded in `DrivingProfile`. |
 | Challenges | `proposed: src/sim/challenges.js` | Catalog, pure evaluators, director/offers/lifecycle, personal records, reactions. |
@@ -111,6 +115,20 @@ The tutorial is separate from the campaign and from learning.
   except immediate step/state changes.
 
 ## 3. Mission schema, lifecycle and idempotency
+
+`Status: Partial` — PBI 328 implements the pure foundation in
+`src/sim/missions.js` (`tests/missions.test.mjs`): versioned closed definition
+validation, `ACTIVE`/`COMPLETED`/`FAILED` instances with stable
+`(namespace, missionId, attempt)` identities, the eight objective types
+computed only from validated events/ticks (mode/learning eligibility/zone
+filters, strict FULL_STOP threshold, per-vehicle CLEAN_DROPOFF tracking),
+authoritative `advance(tick)` windows and expiry, incident budget from real
+`COLLISION` events, replay/attempt limits, bounded event-identity and reward
+registries (idempotent at most once, preserved across `reset`) and verified
+snapshot/restore rejecting forged identities, definition/catalog versions,
+skipped attempts and stale ticks. Campaign catalogs, specialised evaluators,
+reward settlement/unlocks, XP/daily/challenges, UI and persistence wiring
+remain planned.
 
 ### 3.1 Definition and instance
 
@@ -906,8 +924,9 @@ until a versioned schema explicitly renames it.
 
 - [ ] 8 campaign stages, 5-step tutorial, 8 stable mission IDs and standalone
       comfort catalog behave as specified; stage completion needs real facts.
-- [ ] Mission schema states/failures/windows/budgets and both idempotency
-      registries satisfy fixed limits and snapshot/restore rules.
+- [x] Mission schema states/failures/windows/budgets and both idempotency
+      registries satisfy fixed limits and snapshot/restore rules (PBI 328,
+      `src/sim/missions.js`, `tests/missions.test.mjs`).
 - [ ] Comfort, follow, signals, city-copy, habit and fleet evaluators pass
       their dedicated pass/fail/refusal cases with structural read-only
       counters and 120 Hz windows.
