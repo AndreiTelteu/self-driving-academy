@@ -20,7 +20,13 @@ profile-delta validation, the pure common-tick activation controller over an
 injected registry port, the continuity guard/decision memo, and the two-call
 learning-epoch barrier with restore/import/new-profile/reset paths. The module
 is not wired into `src/main.js`, the live fleet actors, UI, persistence or
-export/import flows yet. The only persistent game data in the base is still
+export/import flows yet. **Implemented persistence foundation (PBI 338):**
+`src/core/profile-store.js` persists immutable profile versions and their
+activations with checksums, monotonic sequence/learning epoch, atomic
+version+activation transactions and fail-closed restore over the repository
+stores `profiles` and `profileActivations`; it is a factory over the repository
+port, not yet wired live, and profile export/import documents remain planned.
+The only persistent game data in the base is still
 sprint best times stored under `localStorage` key
 `shuto.sprint.v1.<routeIndex>` for the four sprint routes in `src/sim/race.js`;
 that data is unrelated to driving profiles.
@@ -40,6 +46,7 @@ pure implemented foundation (PBI 296) and is not yet wired live.
 | Proposed module | Contract |
 | --- | --- |
 | `src/sim/profiles.js` (implemented foundation, PBI 296) | Immutable profile versions, checksum, history, delta application, blend/candidate gate, common-tick activation controller, continuity guard/memo and restore/import/new-profile barrier (pure over injected ports; live wiring remains planned) |
+| `src/core/profile-store.js` (implemented foundation, PBI 338) | Durable profile version and activation rows over the repository `profiles`/`profileActivations` stores: atomic version+activation transaction, checksum/chain verification on read, gap reporting, monotonic sequence/learning epoch, non-destructive import, explicit replace and fail-closed restore (not yet wired live) |
 | `proposed: src/sim/learning.js` | Evidence, validation, estimator queue, delta composition and profile pipeline |
 | `proposed: src/sim/telemetry.js` | Mode/segment lifecycle and telemetry facts referenced by profile provenance |
 | `proposed: src/world/fleet.js` (existing file, planned extension) | Fleet registry profile reference and atomic activation at a common tick |
@@ -415,13 +422,20 @@ Rules for each path:
 
 ## Persistence and integrity boundary
 
-`Status: Planned`
+`Status: Partial` — PBI 338 implements the durable profile/version/activation
+repository boundary in `src/core/profile-store.js` (not yet wired into
+`src/main.js`): atomic version+activation transaction, checksum re-verification
+on read, parent-chain gap reporting without filling, monotonic activation
+sequence and learning epoch, non-destructive import versus explicit replace and
+fail-closed restore of corrupt or missing-base state. Live composition, the
+profile export/import document (PBI 343) and V1→V2 document migration remain
+planned.
 
 In the target design the profile store, history, barrier journal and activation
 commands are **in-memory runtime state**; PBI 296 implements those pure
-in-memory store/barrier primitives in `src/sim/profiles.js` without any durable
-persistence. The base still uses local storage only for sprint best times. If
-profile persistence/export is added later, it must:
+in-memory store/barrier primitives in `src/sim/profiles.js` and PBI 338 adds the
+durable repository boundary. The base still uses local storage only for sprint
+best times. Profile persistence/export must:
 
 - serialize a versioned document with explicit schema, catalog and engine
   version plus checksum;

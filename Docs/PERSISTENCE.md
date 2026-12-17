@@ -16,9 +16,17 @@ reset/version changes only on real differences, writes only on real changes).
 When IndexedDB or the Web Locks writer role is unavailable, changes apply in
 memory and report `SETTINGS_APPLIED_NOT_SAVED` with the real reason rather than
 pretending durability; `src/ui/settings-panel.js` exposes the accessible
-Settings dialog. Profile/segment/checkpoint domain writes, bounded autosave,
-retention, `.sdasave`, profile export/import and their UI are **Planned** and
-use proposed modules marked `proposed: src/...`.
+Settings dialog. **Implemented profile persistence (PBI 338):**
+`src/core/profile-store.js` persists immutable profile versions and their
+activations in the dedicated `profiles` and `profileActivations` stores through
+one checksum-verified transaction, with monotonic activation sequence and
+learning epoch, deterministic `beforeCommit`/`afterCommit` crash injection,
+read-time checksum/chain verification with gap reporting, fail-closed restore,
+non-destructive import and explicit replace; it is a factory over the
+repository port and is not yet wired live. Segment/checkpoint domain writes,
+bounded autosave, retention, `.sdasave`, profile export/import and their UI
+(plus live composition of profile persistence) are **Planned** and use proposed
+modules marked `proposed: src/...`.
 
 Numeric sizes, quotas and budgets are calibration/target proposals unless
 explicitly stated as existing base facts. Related documents:
@@ -77,6 +85,7 @@ economy or world state there; those use the repository and file formats below.
 | Module | Responsibility |
 | --- | --- |
 | `src/core/persistence.js` | Implemented foundation (PBI 337): IndexedDB repository/ports, single-writer lock, schema steps, record validation, transactions and migration export/recovery. Planned here: segment/checkpoint helpers, bounded autosave pipeline, retention. |
+| `src/core/profile-store.js` | Implemented foundation (PBI 338): immutable profile version/activation rows, atomic version+activation transaction with checksum/chain verification and deterministic crash injection, monotonic sequence/learning epoch, gap-reporting reads, fail-closed restore, non-destructive import and explicit replace over the repository port. |
 | `src/core/settings.js` | Implemented (PBI 345): versioned settings/`ControlPreferences`, key remap validation/resolution and repository `settings` row service with `DEFAULTS`/`REPOSITORY`/invalid/unavailable sources and honest applied-not-saved fallback. |
 | `src/ui/settings-panel.js` | Implemented (PBI 345): native accessible Settings dialog on `panels.js`; sends remap/preference/reset intents to the settings service and renders real save/refusal status. |
 | `proposed: src/core/savefile.js` | Canonical JSON, SHA-256 envelope, `.sdasave` build/read/preview/staged atomic import. |
@@ -168,6 +177,33 @@ Migration rules are in §10.
   import never rewrites learned values as manual tuning or vice versa.
 - Profile history reconstructs base→tip through stored parent links and reports
   missing versions explicitly instead of filling gaps.
+
+Implemented (PBI 338, `src/core/profile-store.js`): `profiles` rows are
+`{ versionId, profileId, body }` with the sealed version from
+`src/sim/profiles.js` in `body`; `profileActivations` rows are
+`{ profileId, body }` where `body` stores `schemaVersion: 1`, `profileId`,
+`activeVersionId`, `baseVersionId`, `sequence`, `learningEpoch`, `tick`,
+`activatedAt`, `playerId`, `sessionId`, `origin`, `engineVersion` and an
+FNV-1a 64-bit `checksum`. `createProfilePersistence({ repository,
+engineVersion?, limits? })` exports pure validators
+(`validateProfileVersionRecord`, `validateActivationRecord`,
+`deriveProfileSourceCategory`, activation checksum/seal helpers) and async
+operations: `commitProfileActivation` (one version + activation transaction,
+optional `crashAt`), `activateVersion` (explicit activation of an already
+stored version), `importProfileVersions` (profiles-only, additive, never
+activates or deletes), `replaceProfileHistory` (explicit replace of one
+profile's versions and activation), `readVersion`, `readActivation`,
+`listProfileVersions`, `listActivations`, `readProfileHistory` (checksum/chain
+report with gaps, no fills) and `restoreProfile` (fail-closed read/restore with
+zero writes). Domain codes added here: `PROFILE_CHECKSUM_MISMATCH`,
+`ACTIVATION_CHECKSUM_MISMATCH`, `IMMUTABLE_RECORD`, `STALE_REVISION`,
+`STALE_EPOCH`, `STALE_TICK`, `DUPLICATE_ACTIVATION`, `REFERENCE_MISSING`,
+`SOURCE_CATEGORY_MISMATCH`, `HISTORY_INCOMPLETE`, `HISTORY_CYCLE`,
+`HISTORY_TOO_DEEP`, `HISTORY_LIMIT`, `VERSION_LIMIT`, `PROFILE_EXISTS`,
+`CHAIN_INVALID`, `BASE_NOT_FOUND`, `BASE_VERSION_MISSING`, `VERSION_NOT_FOUND`
+and `ACTIVATION_MISSING`; repository codes such as `WRITER_REQUIRED`,
+`BODY_TOO_LARGE`, `STORAGE_FULL`, `CRASH_BEFORE_COMMIT` and
+`CRASHED_AFTER_COMMIT` propagate unchanged.
 
 ### 4.5 Segments, queue and checkpoints
 

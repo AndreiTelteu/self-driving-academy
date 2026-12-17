@@ -56,7 +56,8 @@ vendor/three.min.js        Three.js r160 UMD (MIT)
 public/assets/packs/       10 binary Blender packs + manifest.json
 src/main.js                composition root, frame loop, input, camera, sim API
 src/core/                  three boundary, pack loader, runtime, persistence,
-                           versioned settings/remap, Eden geometry, crash
+                           profile version/activation persistence, versioned
+                           settings/remap, Eden geometry, crash
 src/render/                surface, HDR optics (+ optional WebGPU), sun study
 src/sim/                   driver physics, race director, demo autopilot, modes
 src/world/                 city, streets, arcology, tidal, biome, population,
@@ -198,7 +199,11 @@ reads the same overlay state.
   defaults, remap validation/resolution via `src/sim/modes.js`, repository
   `settings` store service with explicit `DEFAULTS`/`REPOSITORY`/invalid/
   unavailable sources and applied-not-saved fallback), `persistence` (PBI 337
-  local IndexedDB repository foundation).
+  local IndexedDB repository foundation), `profile-store` (PBI 338: durable
+  immutable profile version and activation rows over the repository
+  `profiles`/`profileActivations` stores with checksum/chain verification, gap
+  reporting, atomic version+activation transaction, fail-closed restore and
+  non-destructive import versus explicit replace; factory-only, not wired live).
 
 ## Coordinate and unit conventions
 

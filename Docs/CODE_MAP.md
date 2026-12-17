@@ -22,6 +22,11 @@ Asset pack loader.
 Local IndexedDB persistence repository (PBI 337).
 - Exports: `PersistenceError()`, `validateRecord()`, `applySchemaUpgrade()`, `verifyMigrationExport()`, `recoverMigrationExport()`, `createMemoryLockManager()`, `createMemoryStorageAdapter()`, `createIndexedDbAdapter()`, `createPersistenceRepository()`, `DB_NAME`, `LOCAL_FORMAT`, `SCHEMA_VERSION`, `WRITER_LOCK_NAME`, `MIGRATION_EXPORT_FORMAT`, `DEFAULT_OPEN_TIMEOUT_MS`, `STORES`, `STORE_NAMES`, `STORE_DEFINITIONS`, `RECORD_LIMITS`, `REPOSITORY_STATES`, `REPOSITORY_ROLES`, `TRANSACTION_STATUSES`, `ERROR_CODES`, `SCHEMA_STEPS`
 
+### `src/core/profile-store.js`
+Durable driving-profile version and activation persistence (PBI 338).
+- Exports: `deriveProfileSourceCategory()`, `computeActivationChecksum()`, `verifyActivationChecksum()`, `sealActivationBody()`, `buildProfileVersionRow()`, `buildActivationRow()`, `validateProfileVersionRecord()`, `validateActivationRecord()`, `createProfilePersistence()`, `PROFILE_PERSISTENCE_VERSION`, `PROFILE_ACTIVATION_SCHEMA_VERSION`, `PROFILE_VERSIONS_STORE`, `PROFILE_ACTIVATIONS_STORE`, `PROFILE_PERSISTENCE_STATUSES`, `PROFILE_PERSISTENCE_REASONS`, `PROFILE_PERSISTENCE_DEFAULT_LIMITS`
+- Imports: `../sim/profiles.js`, `./persistence.js`
+
 ### `src/core/runtime.js`
 Cross-domain runtime state.
 - Exports: `runtime`
