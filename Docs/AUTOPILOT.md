@@ -248,7 +248,14 @@ Formulas and rules:
 
 ### 4.2 Road context
 
-Status: Planned
+Status: Partial
+
+- Implemented in PBI 301 as pure CPU module `src/sim/autonomy/road-context.js`
+  (validated tick-tagged frame canonicalization, cached per-actor lane/leader/
+  neighbor/signal/priority/obstacle context, 6-tick decision cache,
+  identity/epoch/map/blockage/stale invalidation and closed missing-data
+  reasons), covered by `tests/road-context.test.mjs`. Live actor/frame-loop
+  wiring remains planned.
 
 Factory contract:
 `createRoadContext(map, { priorityPolicy, decisionPeriodTicks, queryRadiusM })`.
@@ -304,7 +311,8 @@ Status: Partial
   deterministic 120 m grid generator) and `src/sim/autonomy/lane-graph.js`
   (immutable directed graph, access-filtered adjacency, projection/locate and
   bounded 32 m spatial index), covered by `tests/route-planner.test.mjs`.
-  Live road-context/actor integration remains planned (PBI 301).
+  Road context (PBI 301) consumes the graph; live actor/frame-loop integration
+  remains planned.
 
 `createLaneGraph` owns the directed lane graph built from a validated map.
 Lanes are the union of segment corridors with finite longitudinal ends; a
@@ -384,7 +392,13 @@ Statuses and outputs:
 
 ### 4.5 Semantic spatial index
 
-Status: Planned
+Status: Partial
+
+- Implemented in PBI 301 as pure CPU module
+  `src/sim/autonomy/spatial-index.js` (mutable 3D sphere/zone-prism index with
+  exact intersection tests, grid fallback, identity-aware removal, bounded
+  queries and stats), covered by `tests/road-context.test.mjs`. Live actor/
+  rules consumption remains planned.
 
 The semantic index is mutable and separate from the lane graph's cell index.
 

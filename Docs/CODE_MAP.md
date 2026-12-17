@@ -50,6 +50,11 @@ Directed lane graph over validated semantic map data.
 - Exports: `createLaneGraph()`, `LANE_INDEX_LIMITS`, `LANE_QUERY_DEFAULTS`
 - Imports: `./semantic-map.js`
 
+### `src/sim/autonomy/road-context.js`
+Authoritative tick-tagged road context built from validated snapshots.
+- Exports: `normalizeHeading()`, `baseYawToMapHeading()`, `mapHeadingToBaseYaw()`, `createRoadContext()`, `ROAD_CONTEXT_DEFAULTS`, `ROAD_CONTEXT_LIMITS`, `CONTEXT_REASON`, `CONTEXT_LANE_STATUS`, `CONTEXT_NEIGHBOR_STATUS`, `CONTEXT_LEADER_STATUS`, `CONTEXT_SIGNAL_STATE`, `CONTEXT_PRIORITY_RELATION`, `CONTEXT_COVERAGE`
+- Imports: `./semantic-map.js`, `./lane-graph.js`, `./spatial-index.js`, `../events.js`
+
 ### `src/sim/autonomy/route-planner.js`
 Deterministic A* route planner over the directed lane graph.
 - Exports: `createRoutePlanner()`, `createRouteTask()`, `resolveDestination()`, `ROUTE_COST_MODEL`, `ROUTE_PLANNER_LIMITS`, `ROUTE_STATUS`, `TASK_STATUS`
@@ -58,6 +63,10 @@ Deterministic A* route planner over the directed lane graph.
 ### `src/sim/autonomy/semantic-map.js`
 Semantic map data: validation, immutable normalization and deterministic 120 m grid generation.
 - Exports: `deterministicHash()`, `validateMapData()`, `createGridMap()`, `MAP_SCHEMA_VERSION`, `ACCESS_CLASSES`, `MAP_LIMITS`
+
+### `src/sim/autonomy/spatial-index.js`
+Mutable semantic 3D spatial index for vehicles, obstacles and zones.
+- Exports: `createSpatialIndex()`, `SPATIAL_INDEX_LIMITS`, `SPATIAL_KINDS`
 
 ### `src/sim/autopilot.js`
 Demo autopilot: converts a race/car pair into player-style inputs.

@@ -119,8 +119,11 @@ reads the same overlay state.
   counts/report/dispose; not wired into live traffic yet), and `autonomy/` pure
   foundations not yet wired to the frame loop: `semantic-map` (`autonomy-map-v1`
   validation and 120 m grid builder), `lane-graph` (immutable directed graph,
-  projection and bounded spatial index) and `route-planner` (deterministic A*
-  with versioned cache and cooperative tasks).
+  projection and bounded spatial index), `route-planner` (deterministic A*
+  with versioned cache and cooperative tasks), `spatial-index` (mutable 3D
+  sphere/zone-prism semantic index with exact intersection and bounded
+  fallbacks) and `road-context` (validated tick-tagged road context with
+  cache, closed missing-data reasons and invalidation).
 - **world** — `city` (retail fabric, 4096² procedural atlas, plots), `streets`
   (kerbs, sidewalks, signals, vending, viaduct, 2048² street atlas), `arcology`
   (Senbon/Suiren towers, arcades, skybridges), `tidal` (cliffs, canal, cascades,
