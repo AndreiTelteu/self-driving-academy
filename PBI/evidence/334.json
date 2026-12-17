@@ -1,0 +1,11 @@
+{
+  "id": "334",
+  "criteriaSatisfied": true,
+  "result": "Pure V1 challenge catalog in src/sim/challenges.js: validated V1_CHALLENGE_CATALOG with 12 templates across 6 families, unique titles/objective signatures, closed objective/zone/capability/observation vocabulary and CHALLENGE_DAILY_BRIDGE constant; fail-closed template/catalog/plan/observation validation; deterministic planChallengeAttempt; preflightChallenge with closed reasons and named gaps (capability/session/control/vehicle class/learning key/campaign/zone/route/deadline); pure deterministic evaluateChallenge with frozen verdicts, real observation-linked explanations and order-independent fingerprints; composeChallengeCatalogs collision-free composition. 43 deterministic tests (positive/negative per template) and updated docs/CODE_MAP.",
+  "limitations": "Covers catalog, pure evaluators, planning, validation and preflight only. Challenge director offers/lifecycle/records/rewards/retry/reactions, panels and live wiring remain PBI 335/357. Typed templates (HOSPITAL/TOILET/DEMOLITION_ALLEY etc.) require caller-supplied typed zone descriptors; default service-zone adapter exposes generic SERVICE zones. Drift/comfort threshold floors are documented calibration proposals. No browser smoke run because no runtime/UI changes.",
+  "checks": [
+    ["node", "tools/test.mjs", "challenge-catalog"],
+    ["node", "tools/test.mjs"],
+    ["node", "tools/verify.mjs"]
+  ]
+}
