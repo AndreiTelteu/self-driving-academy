@@ -1,0 +1,11 @@
+{
+  "id": "298",
+  "criteriaSatisfied": true,
+  "result": "Pure MANUAL_TUNING domain in src/sim/manual-tuning.js: immutable slider drafts bound to baseVersionId/checksum, atomic delta validation via shared catalog gate and immutable MANUAL_TUNING-provenance versions with no fabricated observations/evidence, explicit refusals for cancel-without-differences, zero delta, invalid keys/values and stale base, idempotent replay of matching intervention, epoch invalidation and open-segment close (PROFILE_CHANGE) through shared two-call barrier (PENDING at tick+1, resolvePending commits epoch rotation/cancels old jobs/publishes activation), zero effects on XP/missions/evidence ledger/learning jobs with rejected side-effect ports. 10 deterministic tests and updated docs/CODE_MAP.",
+  "limitations": "Pure domain module over shared store/barrier ports; slider UI (PBI 346), live main.js/learning-loop composition and persistence remain planned. Apply uses existing two-call epoch barrier: applyDraft returns PENDING for tick+1 and resolvePending commits epoch invalidation at next tick boundary. No browser smoke run because no UI/runtime wiring changed.",
+  "checks": [
+    ["node", "tools/test.mjs", "manual-tuning"],
+    ["node", "tools/test.mjs"],
+    ["node", "tools/verify.mjs"]
+  ]
+}
