@@ -90,7 +90,9 @@ architecture, data formats, assets, conventions and the generated module map.
 Target design docs (product, roadmap, missions, persistence, learning,
 parameters, profiles, telemetry, autopilot, traffic, taxi, fleet, economy)
 describe the desired final state with `Implemented in base`, `Partial` and
-`Planned` status markers; `proposed:` paths do not exist yet.
+`Planned` status markers; `proposed:` paths do not exist yet. The delivery
+backlog and dependencies are in [PBI/README.md](PBI/README.md) and the board
+rules are in [PBI/AGENTS.md](PBI/AGENTS.md).
 
 ## Credits
 

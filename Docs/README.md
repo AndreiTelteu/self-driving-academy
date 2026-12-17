@@ -153,3 +153,10 @@ de status, iar căile propuse sunt `proposed:`.
 
 Documentele istorice Babylon.js/TypeScript/PBI și dovezile vechi au fost
 șterse din folder; istoricul rămâne în Git dacă este nevoie de recuperare.
+
+## Backlog de implementare
+
+Boardul de taskuri pentru starea finală descrisă aici este în
+[PBI/README.md](../PBI/README.md), cu regulile de lucru în
+[PBI/AGENTS.md](../PBI/AGENTS.md). Boardul curent începe la ID-ul 288; fazele
+A–G și dependențele dintre PBI-uri urmează `ROADMAP.md`.

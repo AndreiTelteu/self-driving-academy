@@ -13,7 +13,8 @@ and feature designs for future systems live in `Docs/PRODUCT.md`,
 `Docs/ROADMAP.md`, `Docs/AUTOPILOT.md`, `Docs/LEARNING.md`, `Docs/TAXI.md`,
 `Docs/ECONOMY.md`, `Docs/MISSIONS.md` and `Docs/PERSISTENCE.md` (every
 capability is marked Implemented/Partial/Planned; `proposed:` paths do not
-exist yet).
+exist yet). The implementation backlog and delivery order are in
+`PBI/README.md` (`PBI/AGENTS.md` holds the board rules).
 
 ## Start here
 
