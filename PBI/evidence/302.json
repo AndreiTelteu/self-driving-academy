@@ -1,0 +1,11 @@
+{
+  "id": "302",
+  "criteriaSatisfied": true,
+  "result": "Pure behavior FSM and blocked recovery modules in src/sim/autonomy/: closed FOLLOW/STOP/YIELD/SERVICE/CHANGE_LANE/BLOCKED states, reasons and transition table over strictly validated canonical road context and versioned policy facts; deterministic priority, same-tick idempotence, authority clearing, bounded 110 actors/1024 identities per epoch with no decision history; pure latched blocked-recovery escalation, proven-progress detection via speed and real locateLane projection, 24-tick release, max 2 reroutes with 600-tick cooldown, road-proof REQUEST_RECOVERY with teleportsVehicle false and authority re-entry evaluation. 18 deterministic tests and updated docs/CODE_MAP.",
+  "limitations": "Pure CPU domain modules not wired into main.js, live actors, frame loop, planner/scheduler or live rules adapter (later PBIs 303-307, 310-311, 320-321). Explicit 120 Hz tick domain: stagnation 240 ticks (2 s), reroute wait 240 ticks, release 24 ticks, reroute cooldown 600 ticks inclusive. No browser/smoke changes required because no renderer/DOM/main.js wiring was touched.",
+  "checks": [
+    ["node", "tools/test.mjs", "behavior-fsm"],
+    ["node", "tools/test.mjs"],
+    ["node", "tools/verify.mjs"]
+  ]
+}
