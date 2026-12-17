@@ -1,0 +1,11 @@
+{
+  "id": "294",
+  "criteriaSatisfied": true,
+  "result": "Pure bounded per-key evidence ledger in src/sim/evidence.js: qualification from resolved learning-eligible opportunities and ELIGIBLE free-traffic windows, identity/key requirements, (opportunityId, occurrence) dedup with max exposure, effective episode count folding frames and correlated groups with 120 Hz exposure floors, read-only sufficiency thresholds for all 24 V1 keys, confidence states UNOBSERVED/WEAK/ZERO/OBSERVED with quality/uncertainty and explicit moderate/severe contradictions (never hidden averages), bounded maxEpisodes and closed refusals, idempotent dispose, no jobs/profiles/versions/publication. 26 deterministic tests (27 selected by filter) and updated docs/CODE_MAP.",
+  "limitations": "Pure domain module; live telemetry producer/learning wiring, per-key estimators, blend, candidate validation, worker queue, profile store and publication remain planned (PBI 295+). Ledger has no snapshot/restore API (not required by PBI 294; deterministic replay supported by replaying inputs). No browser smoke run because no runtime/UI changes.",
+  "checks": [
+    ["node", "tools/test.mjs", "evidence"],
+    ["node", "tools/test.mjs"],
+    ["node", "tools/verify.mjs"]
+  ]
+}
