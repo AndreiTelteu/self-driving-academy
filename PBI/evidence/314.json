@@ -1,0 +1,11 @@
+{
+  "id": "314",
+  "criteriaSatisfied": true,
+  "result": "Pure ride-demand-v1 module in src/sim/ride-demand.js over service zones and route planner: deterministic schedule/default 8x8 live plan with semantic request IDs, LOW/NORMAL/HIGH priority metadata preserving FIFO, deterministic pickup/dropoff zone selection, pre-admission validation with closed statuses and frozen creation snapshot, bounded 64-entry FIFO queue with REJECT_NEWEST overflow, explicit INVALID_REQUEST/QUEUE_OVERFLOW rejections and counters, monotonic advance(tick), peek/dequeue/stats/snapshot/reset/dispose; never selects taxis or creates rides. 14 deterministic tests and updated docs/CODE_MAP.",
+  "limitations": "Pure domain module not wired into main.js or live frame loop (per PBI 314 scope); dispatcher, ride lifecycle FSM and live composition remain PBI 315, 316 and 321. Default live schedule/level cycle values are documented proposed calibration defaults.",
+  "checks": [
+    ["node", "tools/test.mjs", "ride-demand"],
+    ["node", "tools/test.mjs"],
+    ["node", "tools/verify.mjs"]
+  ]
+}
