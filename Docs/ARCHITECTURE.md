@@ -259,7 +259,12 @@ reads the same overlay state.
   307: browser-free deterministic `056-auto-scenarios-v1` suite with positive
   and negative fixtures for every policy, mutation probes and cost/memory
   bounds; live rules/fleet scenarios remain planned), plus
-  `service-zones` (PBI 313:
+  `live-rules` (PBI 311: pure live traffic rules adapter composing one signal
+  controller, stop-rules producer, validated priority sidecar, yield/all-way
+  queue, lane-change planner route updates, blocked recovery, player violation
+  events, deadlock/stagnation release accounting and bounded 600-sample
+  deterministic cost reporting; consumed through the fleet `rules` port in
+  tests, `src/main.js` composition remains planned), `service-zones` (PBI 313:
   deterministic grid-aligned taxi service zones with exclusions, lane anchors,
   pairwise/circulation routes, caller-owned `createPlanner()` and explicit
   closed no-access reports as frozen pure data; not yet wired into the frame

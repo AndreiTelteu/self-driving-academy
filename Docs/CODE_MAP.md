@@ -104,6 +104,11 @@ Route geometry compilation and pure 120 Hz lateral control (PBI 304, AUTOPILOT.m
 - Exports: `compileLateralRoute()`, `evaluateLateralControl()`, `createLateralController()`, `LATERAL_VERSION`, `LATERAL_DEFAULTS`, `LATERAL_LIMITS`, `LATERAL_STATUS`, `LATERAL_REASON`
 - Imports: `../events.js`, `./semantic-map.js`
 
+### `src/sim/autonomy/live-rules.js`
+Authoritative live traffic rules adapter (PBI 311, TRAFFIC.md §3, AUTOPILOT.md §7).
+- Exports: `liveRulesCostBudget()`, `deriveLaneChangeRouteUpdate()`, `createLiveRules()`, `LIVE_RULES_VERSION`, `LIVE_RULES_TICK_HZ`, `LIVE_RULES_FIXED_DT`, `LIVE_RULES_DECISION_TICKS`, `LIVE_RULES_CHANNELS`, `LIVE_RULES_VIOLATION_TYPES`, `LIVE_RULES_COST`, `LIVE_RULES_DEFAULTS`, `LIVE_RULES_LIMITS`, `LIVE_RULES_REASONS`, `createLiveRulesAdapter`
+- Imports: `../events.js`, `./behavior-fsm.js`, `./semantic-map.js`, `./lane-graph.js`, `./route-planner.js`, `./signals.js`, `./signal-policy.js`, `./stop-rules.js`, `./stop-policy.js`, `./priority-sidecar.js`, `./yield-policy.js`, `./lane-change.js`, `./blocked-recovery.js`, `./road-context.js`
+
 ### `src/sim/autonomy/longitudinal.js`
 Pure longitudinal controller at the fixed 120 Hz tick (PBI 303, AUTOPILOT.md §6.2).
 - Exports: `readLongitudinalParameters()`, `createLongitudinalController()`, `LONGITUDINAL_VERSION`, `LONGITUDINAL_DEFAULTS`, `LONGITUDINAL_LIMITS`, `LONGITUDINAL_CONTROL_PARAMETER_KEYS`, `LONGITUDINAL_PARAMETER_KEYS`, `LONGITUDINAL_VEHICLE_CLASSES`, `LONGITUDINAL_SERVICE_BRAKE_MPS2`, `LONGITUDINAL_REASON`, `LONGITUDINAL_DIAGNOSTIC`

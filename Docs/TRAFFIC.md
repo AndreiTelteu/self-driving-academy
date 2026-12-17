@@ -141,10 +141,12 @@ Status: Partial
 
 Status: Partial — PBI 310 implements the canonical live fleet actor record and
 single-ownership model for taxis/civilians in `src/sim/fleet-actors.js`
-(composed in `src/main.js` on the fixed tick; render presentation and the live
-rules adapter remain planned). The base `src/world/traffic.js` instanced traffic
-remains a separate temporary ambient implementation until PBI 311/312 migrate
-it; no second simulation of the same fleet actor exists.
+(composed in `src/main.js` on the fixed tick). PBI 311 implements the pure live
+rules adapter `src/sim/autonomy/live-rules.js` consumed through the fleet
+`rules` port in tests; `src/main.js` live rules composition and render
+presentation remain planned. The base `src/world/traffic.js` instanced traffic
+remains a separate temporary ambient implementation until PBI 312 migrates it;
+no second simulation of the same fleet actor exists.
 
 ### 2.1 Actor categories and single ownership
 
@@ -206,11 +208,18 @@ leader and a yield candidate; ownership stays with the calling domain.
 
 ## 3. Live Traffic Rules Adapter
 
-Status: Planned
+Status: Partial — PBI 311 implements the pure CPU adapter
+`src/sim/autonomy/live-rules.js` (`createLiveRules` / `createLiveRulesAdapter`,
+`deriveLaneChangeRouteUpdate`, `liveRulesCostBudget`) with deterministic
+coverage in `tests/traffic-rules.test.mjs`: one signal controller, one stop
+producer, priority/yield/queue, lane-change route updates, blocked recovery,
+player violations, deadlock/stagnation reporting and bounded cost. The adapter
+is consumed through the fleet-actors `rules` port and is ready for live
+composition; `src/main.js` frame-loop wiring remains planned (PBI 312/321).
 
-The live rules adapter (`proposed: src/sim/autonomy/live-rules.js`) connects
-the autonomy contracts to live actors. There is exactly one signal controller
-per map/intersection system and one authoritative rules pass per tick.
+The live rules adapter connects the autonomy contracts to live actors. There
+is exactly one signal controller per map/intersection system and one
+authoritative rules pass per tick.
 
 ### 3.1 Signals and published context
 
@@ -230,8 +239,12 @@ per map/intersection system and one authoritative rules pass per tick.
   queues. The adapter MUST NOT invent green extensions, shorten phases or force
   a release while the signal is red.
 - Pure signal controller and road-context publication foundation implemented in
-  PBI 305 (`src/sim/autonomy/signals.js`, `tests/signals-stops.test.mjs`); the
-  live rules adapter remains planned.
+  PBI 305 (`src/sim/autonomy/signals.js`, `tests/signals-stops.test.mjs`). PBI
+  311 composes it once per authoritative tick in
+  `src/sim/autonomy/live-rules.js`, publishes `contextFrame()`/
+  `getSignalPublication()` with `completeness.signals`, and exposes
+  `getMovementSignal(intersectionId, movementId)` for own-movement reads;
+  `src/main.js` live composition remains planned.
 
 ### 3.2 Stop rules producer
 
@@ -245,8 +258,11 @@ per map/intersection system and one authoritative rules pass per tick.
 - A release latch per opportunity prevents micro-movement jitter from
   restarting full-stop proof or re-emitting events.
 - Pure stop-rules producer implemented in PBI 305
-  (`src/sim/autonomy/stop-rules.js`, `tests/signals-stops.test.mjs`); the live
-  rules adapter remains planned.
+  (`src/sim/autonomy/stop-rules.js`, `tests/signals-stops.test.mjs`). PBI 311
+  observes live actors and the player through that producer each 120 Hz tick
+  (`getStopOpportunity(vehicleId)`), passes the resulting window to the stop
+  policy without any second dwell proof, and publishes `FULL_STOP`/
+  `STOP_LINE_CROSSED` events once per opportunity.
 
 ### 3.3 Priority sidecar from the real map
 
@@ -265,8 +281,11 @@ Priority rules MUST be authored/built explicitly from the real map:
   before live traffic starts.
 - Pure map-derived conflict derivation, strict sidecar validation, explicit
   order queries and observation evaluation implemented in PBI 306
-  (`src/sim/autonomy/priority-sidecar.js`, `tests/priority-yield.test.mjs`); the
-  live rules adapter remains planned.
+  (`src/sim/autonomy/priority-sidecar.js`, `tests/priority-yield.test.mjs`).
+  PBI 311 requires a validated `priorityPolicy` whenever the map has geometric
+  conflicts, rejects EQUAL rules without a signal program, and derives real
+  conflict distances/clearances from map movement geometry; signalized
+  intersections leave right-of-way to the signal controller.
 
 ### 3.4 Yield and queue behavior
 
@@ -281,8 +300,12 @@ Priority rules MUST be authored/built explicitly from the real map:
   must not invent conflicts.
 - Pure yield accept/refuse policy, all-way queue arrival-order and 8 s breaker
   evaluation and deadlock/stagnation recovery reporting implemented in PBI 306
-  (`src/sim/autonomy/yield-policy.js`, `tests/priority-yield.test.mjs`); the
-  live rules adapter remains planned.
+  (`src/sim/autonomy/yield-policy.js`, `tests/priority-yield.test.mjs`). PBI
+  311 builds same-tick complete-registry yield packets from live frames
+  (constant-speed approaching predictions plus an explicit 5 m/s
+  stationary-subject launch prediction), fails closed to `LOCAL_QUERY`/
+  `UNKNOWN` without a complete frame, applies the 8 s queue breaker and
+  deadlock designation, and keeps signal holds protected.
 
 ### 3.5 Lane change and blocked recovery
 
@@ -296,6 +319,13 @@ Priority rules MUST be authored/built explicitly from the real map:
 - A `REQUEST_REROUTE` decision is forwarded in the `BLOCKED` command and
   executed by civil traffic through the real planner from the current lane.
   The rules adapter never performs a second physical placement.
+- PBI 311 implements this channel: a validated lane change calls the real
+  route planner (`deriveLaneChangeRouteUpdate`) with the target lane as the
+  new origin and the preserved destination, projects longitude onto the target
+  lane without backward motion and returns literal `teleportsVehicle: false`;
+  blocked recovery is consulted every fixed 120 Hz tick only for stopped actors
+  without a leader and without an intersection approach, and carries
+  `teleportsVehicle: false` plus the planner reroute request.
 
 ### 3.6 Player observation and violations
 
@@ -311,6 +341,18 @@ before/after distances. There is no event without a prior observed red signal
 and stop line, and no event for crossing on green. Violations are diagnostic
 events, not silently rewound physics.
 
+PBI 311 implements this pure observation: the player is projected onto the
+directed lane graph from supplied real pose/speed, reads only its own movement
+lamp, and emits at most one `RED_SIGNAL_CROSSING` event per signal opportunity
+(phase start tick) or one `STOP_SIGN_RUN` event per STOP-line opportunity from
+real `STOP_LINE_CROSSED` events. The frozen event carries
+`{ version: 1, type: 'LiveTrafficViolationEvent', eventId, tick, sessionId,
+worldEpoch, vehicleId, incarnation, violation, reason, intersectionId,
+movementId, signalId, signalState, phaseId, phaseStartedTick, stopLineId,
+speedMps, distanceBeforeM, distanceAfterM, opportunityKey, opportunityId }`.
+No camera, visibility, HUD, renderer or wall-clock fact participates; the
+adapter never modifies physics or survives as a hidden global.
+
 ### 3.7 Timing, cost and deadlock handling
 
 - Legacy rules cadence: signals/stop observations/violations every 60 Hz tick,
@@ -318,19 +360,38 @@ events, not silently rewound physics.
   declare one tick domain: either keep a dedicated 60 Hz rules sub-tick (every
   two 120 Hz ticks) for signal/stop legacy contracts or convert all thresholds
   consistently to 120 Hz. Mixing domains is forbidden.
+- **PBI 311 adopted tick domain: 120 Hz throughout.** Signals/stop
+  observations, blocked recovery advancement and player violations run every
+  fixed 120 Hz tick; signal durations use `ceil(durationS * 120 - 1e-9)`; stop
+  dwell uses real seconds at 120 Hz; decisions use the 10 Hz cadence (12
+  ticks); blocked-network hold is 45 s = 5400 ticks; queue breaker is 8 s =
+  960 ticks; blocked recovery stagnation is 240 ticks (2 s). No 60 Hz
+  sub-tick is mixed into the rules adapter.
 - Cost reporting is separate from behavior: `report().cost` holds a bounded
   sample window of 600 samples. Legacy benchmark targets were p95 rules cost
   `0.89 ms/tick` for 40 actors and `1.28 ms/tick` for 56 actors, with
   `deadlockStalls: 0` across legacy 5/10-minute runs. These are performance
   targets, not correctness substitutes.
+- **PBI 311 cost measurement:** because deterministic tests cannot use wall
+  clock, `report().cost` counts deterministic per-tick work units in a bounded
+  600-sample ring with `lastWorkUnits`, `meanWorkUnits`, `p95WorkUnits`,
+  `maxWorkUnits`, `overBudgetSamples` and `withinBudget` against
+  `liveRulesCostBudget(actorCount) = 400 + 80 * actors` (3600 for 40 actors,
+  4880 for 56 actors). The legacy millisecond targets above remain reference
+  benchmarks, not a correctness substitute; `tests/traffic-rules.test.mjs`
+  covers 5/10-minute 40/56-actor simulations with `deadlockStalls: 0` and cost
+  within the deterministic budget.
 - A `STOP`, `YIELD` or `BLOCKED` hold with no leader that lasts stationary for
   `45 s` is treated as a blocked network condition: apply the explicit release
   path and increment `blocked.stalledRecoveries`. A signal hold is not released
   by this breaker.
 - Pure 45 s blocked-network, 8 s deadlock-cycle breaker and signal-protection
   detection implemented in PBI 306 (`evaluateYieldStagnation` in
-  `src/sim/autonomy/yield-policy.js`, `tests/priority-yield.test.mjs`); live
-  adapter application and `blocked.stalledRecoveries` accounting remain planned.
+  `src/sim/autonomy/yield-policy.js`, `tests/priority-yield.test.mjs`); PBI 311
+  applies the releases on the fixed tick, increments
+  `report().blocked.stalledRecoveries` once per episode (plus `queueBreakers`,
+  `deadlockCycles`, `deadlockStalls` and bounded release records with tick/actor
+  identity), and never releases a signal hold.
 - The host owns physical stop/recovery placement and takeover/resume. The
   adapter only returns decisions/facts and never mutates transforms.
 
@@ -487,11 +548,13 @@ Base integration points exist; the full actor/rules adapter is Planned.
 
 ### 5.1 Proposed module layout
 
-All target modules are design targets, not existing files:
+Target modules: `live-rules.js` is implemented in PBI 311; the remaining paths
+below are design targets, not existing files:
 
-- `proposed: src/sim/autonomy/live-rules.js` — single signal controller, stop
-  producer, priority/yield/lane-change/blocked routing, player observation and
-  violation events.
+- `src/sim/autonomy/live-rules.js` (implemented pure adapter, PBI 311) — single
+  signal controller, stop producer, priority/yield/lane-change/blocked routing,
+  player observation and violation events; `src/main.js` composition remains
+  planned.
 - `proposed: src/sim/autonomy/civil-traffic.js` — civil/taxi fleet adapter,
   deterministic spawn/routing/style and cinematic lane plant.
 - `proposed: src/sim/autonomy/traffic-registry.js` — canonical owned/external
@@ -572,7 +635,9 @@ Target expectations (Planned):
 
 ## 7. Verification and Acceptance
 
-Status: Planned
+Status: Partial — PBI 311 implements and verifies the pure live rules adapter
+checks (`npm test -- traffic-rules`, `tests/traffic-rules.test.mjs`); civil
+traffic migration and `src/main.js` live composition checks remain planned.
 
 These are target checks; existing base checks remain `npm run verify`,
 `npm run docs:map`, `npm run test:smoke`.
@@ -594,10 +659,14 @@ These are target checks; existing base checks remain `npm run verify`,
   reporting, 45 s blocked-network release accounting, 8 s queue breaker
   boundaries, no signal-hold release by breaker, lane-change origin/destination
   update, player red-crossing event with prior observation, and no event on
-  green.
+  green. PBI 311 implements these in `tests/traffic-rules.test.mjs` (pure
+  fixture/fleet rules-port integration; `src/main.js` wiring remains planned).
 - Legacy performance/fixture targets (adapted to the declared tick domain):
   40-actor p95 rules cost ≤ `0.89 ms/tick`, 56-actor stress p95 ≤
   `1.28 ms/tick`, `deadlockStalls = 0` over 5- and 10-minute simulated runs.
+  PBI 311 verifies deterministic work-unit budgets in a bounded 600-sample
+  window and zero deadlock stalls over 5/10-minute 40/56-actor runs without
+  wall-clock timing.
 - Base regression: with no autonomy/live-rules wiring, `src/world/traffic.js`
   still boots, simulates outside the view cone, populates the minimap and passes
   `npm run verify` and `npm run test:smoke`.
@@ -628,7 +697,9 @@ silently copying legacy numbers:
   ticks) OR convert all durations/thresholds consistently to 120 Hz (decisions
   every 12 ticks, 2 s = 240 ticks, 5 s = 600 ticks, `ceil(seconds*120)`).
   Never mix 60 Hz and 120 Hz tick counts in one rule. Whichever is chosen must
-  be documented here and covered by boundary tests.
+  be documented here and covered by boundary tests. **Resolved for the live
+  rules adapter by PBI 311:** 120 Hz throughout as declared in §3.7 and
+  covered by `tests/traffic-rules.test.mjs` boundary/dwell/breaker tests.
 - **Authored map data:** speed limits/road categories, lane graph, service
   zones, stop lines, movement geometry, signal programs and priority sidecar
   must be supplied as validated data for the procedural grid (or an explicit
