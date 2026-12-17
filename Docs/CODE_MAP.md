@@ -231,6 +231,11 @@ Pure mission definitions, tracker, FSM and bounded idempotency (PBI 328).
 - Exports: `missionInstanceId()`, `missionRewardId()`, `validateMissionDefinition()`, `createMissionDefinition()`, `validateMissionEvent()`, `createMissionTracker()`, `validateMissionSnapshot()`, `MISSIONS_VERSION`, `MISSIONS_SCHEMA_VERSION`, `MISSIONS_UNITS`, `MISSIONS_TICK_HZ`, `MISSIONS_FIXED_DT`, `MISSION_STATES`, `MISSION_FAILURE_REASONS`, `MISSION_OBJECTIVE_TYPES`, `REPLAY_PROFILE_SOURCES`, `MISSION_CONTROL_MODES`, `OBJECTIVE_MODE_FILTERS`, `MISSION_EVENT_TYPES`, `MISSION_EVENT_STATUS`, `MISSION_REASONS`, `MISSION_LIMITS`, `MISSION_FAILURE_REASON_VALUES`, `MISSION_EVENT_TYPE_VALUES`, `MISSION_CONTROL_MODE_VALUES`, `MISSION_OBJECTIVE_MODE_VALUES`
 - Imports: `./events.js`
 
+### `src/sim/missions/city-objective.js`
+City copies you mission evaluator — schema `city-objective-v1` (PBI 331, Docs/MISSIONS.md §4.4).
+- Exports: `evaluateCityObjective()`, `cityObjectiveGate()`, `CITY_OBJECTIVE_SCHEMA`, `CITY_OBJECTIVE_SCHEMA_VERSION`, `CITY_OBJECTIVE_MISSION_ID`, `CITY_SCHEMA_VERSION`, `CITY_MISSION_ID`, `CITY_OBJECTIVE_LIMITS`, `CITY_FIDELITY_VERDICTS`, `CITY_OBJECTIVE_FIDELITY_VERDICTS`, `cityFidelityVerdicts`, `CITY_CONSEQUENCE_VERDICTS`, `CITY_OBJECTIVE_CONSEQUENCE_VERDICTS`, `cityConsequenceVerdicts`, `CITY_OBJECTIVE_STATES`, `CITY_OBJECTIVE_OUTCOMES`, `cityMissionOutcomes`, `CITY_OBJECTIVE_MISSION_REASONS`, `cityMissionReasons`, `CITY_OBJECTIVE_ATTRIBUTABLE_FAILURE_REASONS`, `CITY_ATTRIBUTABLE_FAILURE_REASONS`, `CITY_OBJECTIVE_REFUSAL_REASONS`, `evaluateCityMission`, `cityMissionGate`
+- Imports: `../parameters.js`, `../profiles.js`, `../fleet-registry.js`, `../metrics.js`, `./common.js`
+
 ### `src/sim/missions/comfort-objective.js`
 Comfort mission evaluator — schema `comfort-objective-v1` (PBI 330, Docs/MISSIONS.md §4.1).
 - Exports: `evaluateComfortObjective()`, `comfortObjectiveGate()`, `COMFORT_OBJECTIVE_SCHEMA`, `COMFORT_OBJECTIVE_TOLERANCE_MPS2`, `COMFORT_OBJECTIVE_MIN_INTERVALS`, `COMFORT_OBJECTIVE_MAX_WINDOW_TICKS`, `COMFORT_OBJECTIVE_DEFAULT_TICK_HZ`, `COMFORT_ARTIFACT_KINDS`, `COMFORT_OBJECTIVE_STATES`, `COMFORT_OBJECTIVE_FAILURE_REASONS`, `COMFORT_OBJECTIVE_LIMITS`, `COMFORT_OBJECTIVE_REFUSAL_REASONS`, `COMFORT_OBJECTIVE_THRESHOLDS`
@@ -241,10 +246,20 @@ Shared pure helpers for specialised mission evaluators (PBI 330).
 - Exports: `isPlainObject()`, `inspectPlainRecord()`, `validateInputRecord()`, `validateSubRecord()`, `rejectForbiddenScoreFields()`, `deepFreeze()`, `cleanZero()`, `hasOwn()`, `isFiniteNumber()`, `isNonNegativeSafeInteger()`, `isPositiveSafeInteger()`, `isIntegerWithin()`, `isBoundedId()`, `compareIds()`, `readOnlyFields()`, `makeObservationLink()`, `refusalResult()`, `MISSION_EVALUATORS_VERSION`, `MISSION_EVALUATORS_SCHEMA_VERSION`, `MISSION_EVALUATORS_TICK_HZ`, `MISSION_EVALUATORS_FIXED_DT`, `EVALUATOR_SIDE_EFFECTS`, `MISSION_OBSERVATION_EVENT_TYPES`, `EVALUATOR_FORBIDDEN_SCORE_FIELDS`, `EVALUATOR_DISPLAY_FIELDS`, `COMMON_EVALUATOR_REASONS`
 - Imports: `../events.js`
 
+### `src/sim/missions/fleet-challenge-objective.js`
+Fleet challenge mission evaluator — schema `fleet-objective-v1` (PBI 331, Docs/MISSIONS.md §4.6).
+- Exports: `missionTargetFor()`, `createFleetChallengeBriefing()`, `evaluateFleetChallenge()`, `fleetMissionGate()`, `FLEET_OBJECTIVE_SCHEMA`, `FLEET_OBJECTIVE_SCHEMA_VERSION`, `FLEET_OBJECTIVE_MISSION_ID`, `FLEET_SCHEMA_VERSION`, `FLEET_MISSION_ID`, `FLEET_OBJECTIVE_ID`, `FLEET_NAMESPACE`, `FLEET_OBJECTIVE_DEFAULT_WINDOW_TICKS`, `FLEET_OBJECTIVE_MAX_WINDOW_TICKS`, `FLEET_OBJECTIVE_LIMITS`, `FLEET_LIMITS`, `MISSION_DIFFICULTY_TARGETS`, `FLEET_SERVICE_TARGETS`, `FLEET_COMFORT_TARGETS`, `FLEET_FIDELITY_TARGETS`, `FLEET_COMFORT_THRESHOLDS`, `ALL_DIMENSIONS_WITHIN_BUDGET`, `FLEET_COMPOSITE_RULE`, `fleetCompositeRule`, `FLEET_DIMENSIONS`, `fleetDimensionIds`, `FLEET_SERVICE_VERDICTS`, `fleetServiceVerdicts`, `FLEET_COMFORT_VERDICTS`, `fleetComfortVerdicts`, `FLEET_FIDELITY_VERDICTS`, `fleetFidelityVerdicts`, `FLEET_INCIDENT_VERDICTS`, `FLEET_OBJECTIVE_STATES`, `fleetCompositeVerdicts`, `FLEET_OBJECTIVE_OUTCOMES`, `fleetMissionOutcomes`, `FLEET_REQUEST_STATUSES`, `fleetRequestStatuses`, `FLEET_OBJECTIVE_REASONS`, `fleetMissionReasons`, `FLEET_OBJECTIVE_REFUSAL_REASONS`, `fleetChallengeBriefing`, `evaluateFleetMission`
+- Imports: `../missions.js`, `./comfort-objective.js`, `./city-objective.js`, `./common.js`
+
 ### `src/sim/missions/follow-objective.js`
 Following-style comparison mission evaluator — schema `follow-objective-v1` (PBI 330, Docs/MISSIONS.md §4.2).
 - Exports: `evaluateFollowObjective()`, `followObjectiveGate()`, `FOLLOW_OBJECTIVE_SCHEMA`, `FOLLOW_DEFAULT_OBSERVED_TICKS`, `FOLLOW_AUTHORED_SCENARIOS`, `FOLLOW_OBJECTIVE_STATES`, `FOLLOW_OBJECTIVE_SEPARATIONS`, `FOLLOW_OBJECTIVE_REASONS`, `FOLLOW_OBJECTIVE_TOLERANCES`, `FOLLOW_OBJECTIVE_LIMITS`, `FOLLOW_OBJECTIVE_REFUSAL_REASONS`
 - Imports: `../estimators.js`, `../autonomy/following.js`, `./common.js`
+
+### `src/sim/missions/habit-objective.js`
+Changing a habit mission evaluator — schema `habit-objective-v1` (PBI 331, Docs/MISSIONS.md §4.5).
+- Exports: `evaluateHabitObjective()`, `habitObjectiveGate()`, `HABIT_OBJECTIVE_SCHEMA`, `HABIT_OBJECTIVE_SCHEMA_VERSION`, `HABIT_SCHEMA_VERSION`, `HABIT_MISSION_ID`, `HABIT_OBJECTIVE`, `HABIT_LIMITS`, `HABIT_POLICY`, `HABIT_DIRECTIONS`, `habitDirections`, `HABIT_STATUSES`, `habitStatuses`, `HABIT_OBJECTIVE_STATES`, `habitRejectionCodes`, `HABIT_OBJECTIVE_REFUSAL_REASONS`, `HABIT_REFUSAL_REASONS`, `habitMissionReasons`, `HABIT_OBJECTIVE_MISSION_REASONS`, `habitMissionOutcomes`, `HABIT_OBJECTIVE_OUTCOMES`, `evaluateHabitMission`, `habitMissionGate`
+- Imports: `../parameters.js`, `../profiles.js`, `./common.js`
 
 ### `src/sim/missions/signals-objective.js`
 STOP and traffic-signal mission evaluator — schema `signals-objective-v1` (PBI 330, Docs/MISSIONS.md §4.3).

@@ -15,16 +15,17 @@ unlocks/base capabilities, bounded registries and verified snapshot/restore.
 PBI 330 adds the pure specialised evaluators for comfort, following-style
 comparison and STOP/signals in `src/sim/missions/` (`common.js`,
 `comfort-objective.js`, `follow-objective.js`, `signals-objective.js`;
-`tests/mission-evaluators-1.test.mjs`). PBI 334 adds the pure V1 challenge
-catalog/evaluators foundation in `src/sim/challenges.js`
-(`tests/challenge-catalog.test.mjs`): 12 templates in 6 families, closed
-objective vocabulary, fail-closed template/catalog/plan/fact validation,
-deterministic attempt planning, pure evaluators, named offer preflight
-feasibility refusals and the `challenge-daily-bridge-v1` constant. The base
-still has no campaign/tutorial, daily set, challenge director/offers/records/
-panels or live persistence wiring; the remaining specialised evaluators
-(4.4-4.6, PBI 331) also remain **Planned**. Proposed modules are marked
-`proposed: src/...`.
+`tests/mission-evaluators-1.test.mjs`). PBI 331 adds the remaining pure
+specialised evaluators for city-copies-you, changing-a-habit and the fleet
+challenge in `src/sim/missions/` (`city-objective.js`, `habit-objective.js`,
+`fleet-challenge-objective.js`; `tests/mission-evaluators-2.test.mjs`). PBI 334
+adds the pure V1 challenge catalog/evaluators foundation in
+`src/sim/challenges.js` (`tests/challenge-catalog.test.mjs`): 12 templates in 6
+families, closed objective vocabulary, fail-closed template/catalog/plan/fact
+validation, deterministic attempt planning, pure evaluators, named offer
+preflight feasibility refusals and the `challenge-daily-bridge-v1` constant.
+The base still has no campaign/tutorial, daily set, challenge
+director/offers/records/panels or live persistence wiring; those remain
 **Planned**. Proposed modules are marked `proposed: src/...`.
 
 Authoritative ticks are 120 Hz. All tick windows and cooldowns below are
@@ -144,7 +145,8 @@ registries (idempotent at most once, preserved across `reset`) and verified
 snapshot/restore rejecting forged identities, definition/catalog versions,
 skipped attempts and stale ticks. PBI 329 implements reward settlement and
 additive unlocks in `src/sim/progress.js` (`createMissionRewards`,
-`validateMissionRewardsSnapshot`). Campaign catalogs, specialised evaluators,
+`validateMissionRewardsSnapshot`). Specialised evaluators for §4 exist as pure
+modules in `src/sim/missions/` (PBI 330 and PBI 331); campaign catalogs,
 daily/challenges, UI and live persistence wiring remain planned.
 
 ### 3.1 Definition and instance
@@ -226,14 +228,17 @@ All evaluators below are structurally read-only: `profileWrites: 0`,
 
 `Status: Partial` — PBI 330 implements the pure evaluator contracts for
 §4.1–4.3 in `src/sim/missions/` (`common.js`, `comfort-objective.js`,
-`follow-objective.js`, `signals-objective.js`; `tests/mission-evaluators-1.test.mjs`).
-Every result is deeply frozen with `readOnly: true`, `profileWrites: 0`,
-`learningJobs: 0`, `xpWrites: 0`, `sideEffects` and a `gate`/`gateReason`;
-style/HUD/score and camera/renderer input fields are refused. Results carry
-`observationLinks` over the closed observation-event vocabulary (including
-`CHECKPOINT_REACHED`, `FULL_STOP` and `COMFORT_SAMPLE`) and link only to real
-consumed facts. Live mission wiring (PBI 332) and the remaining evaluators
-(PBI 331) remain planned.
+`follow-objective.js`, `signals-objective.js`; `tests/mission-evaluators-1.test.mjs`),
+and PBI 331 implements §4.4–4.6 in `src/sim/missions/`
+(`city-objective.js`, `habit-objective.js`, `fleet-challenge-objective.js`;
+`tests/mission-evaluators-2.test.mjs`). Every result is deeply frozen with
+`readOnly: true`, `profileWrites: 0`, `learningJobs: 0`, `xpWrites: 0`,
+`fleetWrites: 0`, `sideEffects` and a `gate`/`gateReason`; style/HUD/score and
+camera/renderer input fields are refused. Results carry `observationLinks` over
+the closed observation-event vocabulary (including `CHECKPOINT_REACHED`,
+`FULL_STOP`, `DROPOFF`, `INCIDENT`, `PROFILE_ACTIVATE` and `COMFORT_SAMPLE`)
+and link only to real consumed facts. Live mission wiring (PBI 332) remains
+planned.
 
 ### 4.1 Comfort objective — schema `comfort-objective-v1`
 
@@ -394,6 +399,30 @@ consumed facts. Live mission wiring (PBI 332) and the remaining evaluators
   an extra visible ID is not in the fleet.
 - Limits: 70 vehicles, 1,024 rides, 96 parameters per version, evaluation
   window 10,368,000 ticks = 24 h at 120 Hz.
+- **Implemented contract (PBI 331):**
+  `evaluateCityObjective({ context, profile, versions, fleet, observation,
+  activation, rides })` returns the frozen `city-objective-v1` result. `context`
+  (`sessionId`, `worldEpoch`, `learningEpoch`) binds the activation and optional
+  ride epoch/tick facts; profile/version facts may be minimal
+  `{ profileId, versionId, parameters }` or full checksum-verified immutable
+  store records. `fleet` carries declared `taxis`/`civilians` counts and every
+  vehicle (`vehicleId`, `driverKind`, `classId`, `controlMode`,
+  `appliedProfileVersion`); `observation` carries `windowTicks` (max
+  10,368,000) and the camera-only `visibleVehicleIds`; `activation` requires
+  the player's exact profile/version, complete `vehiclesUpdated` count and
+  matching epoch context; `rides` are terminal (`COMPLETED`/`FAILED`/
+  `CANCELLED`) facts with `totalCostSeconds` and optional epoch/tick context.
+  The result reports `coverage`, `fidelity` (`EXACT`/`PARTIAL`/`NONE`,
+  `matchedFraction`, per-parameter deviations, version adoption),
+  `exposure` (visible/invisible seconds and ride fractions, invisible served
+  taxis), `consequences` (`CLEAN`/`HARMFUL`/`NO_SERVICE` with attributed
+  `TAXI_DAMAGED`/`TAXI_BLOCKED` counts and visible/invisible splits), per-vehicle
+  facts, `observationLinks` and `gate`; `cityObjectiveGate(result)` returns
+  `PROGRESS` only for a complete full-fleet evaluation with at least one
+  terminal ride and real activation (`NO_RIDES` otherwise). Foreign profile
+  versions/key sets, bad activation identity/count, epoch/session mismatches,
+  out-of-window observations, fleet/ride hiding and style/HUD/camera inputs
+  return `ok: false` with closed refusal codes.
 
 ### 4.5 Changing a habit — schema `habit-objective-v1`
 
@@ -425,6 +454,24 @@ consumed facts. Live mission wiring (PBI 332) and the remaining evaluators
   result has `trend: null`, zero steps and structural read-only counters.
 - Limits: 128 versions per profile, identity/token ≤ 256 UTF-16 code units,
   value tolerance `1e-9`.
+- **Implemented contract (PBI 331):**
+  `evaluateHabitObjective({ profileId, key, history })` reads the real
+  base-to-head immutable profile history (accepted as returned by the profile
+  store) and returns the frozen `habit-objective-v1` result with `state`/`status`
+  (`REPLACED`/`BUILDING`/`NO_DEMONSTRATIONS`/`REJECTED`), `trend`
+  (`direction` `INCREASE`/`DECREASE`/`NONE`, consecutive steps, longest run,
+  progress, replaced, contradictions, absorbed contradictions, reversals),
+  `base`/`head` facts, `comparison` (base/head values, checksums, `change`/
+  `signedChange`, version and demonstration counts), per-step facts
+  (`order`/`depth`, `versionId`, `parentVersionId`, verified `checksum`,
+  accumulated `sourceSegmentIds`, `segmentId`/`interventionId`,
+  `previousValue`/`newValue`/`change`/`totalChange`, `direction`,
+  `trendDirection`, `consecutiveSteps`, `absorbed`, `reversal`) and `gate`.
+  `habitObjectiveGate(result)` returns `PROGRESS` only for `REPLACED` with at
+  least two compared versions; `BUILDING` reports `TENDENCY_NOT_REPLACED` and an
+  empty history reports `NO_DEMONSTRATIONS`. Every refused input returns
+  `ok: false`, `state: 'REJECTED'`, `trend: null`, zero steps and one of the
+  closed refusal codes above.
 
 ### 4.6 Fleet challenge — schema `fleet-objective-v1`
 
@@ -463,6 +510,31 @@ consumed facts. Live mission wiring (PBI 332) and the remaining evaluators
   for `SUCCESS`.
 - Limits: 70 taxis, 1,024 requests/rides/incidents, 64 comfort rides, window
   max 10,368,000 ticks, identity ≤ 256 UTF-16 code units.
+- **Implemented contract (PBI 331):**
+  `createFleetChallengeBriefing({ context, difficulty, startTick, profile,
+  incidentBudget?, windowTicks?, definition? })` returns the frozen pre-start
+  briefing (`ok: true`, `status: 'BEFORE_START'`, `evaluated: { rides: 0,
+  incidents: 0 }`, immutable `evaluationWindow`, four `conditions`,
+  `serviceTargets`/`comfortTargets`/`fidelityTargets`, composite rule,
+  `briefingDigest`, and read-only counters). A real stage-8 mission definition
+  (`campaign-8-fleet-challenge`) supplies definition version, title key, window
+  and incident budget; direct `incidentBudget`/`windowTicks` are accepted when no
+  definition is supplied. Any result field returns `RESULT_FIELD_NOT_ALLOWED`.
+  `evaluateFleetChallenge({ briefing, context, attempt?, endedAtTick, fleet,
+  requests, comfort?, incidents?, city })` validates the exact briefing digest
+  and context and returns the frozen result with `service` (request rows, counts,
+  late rides, fraction, documented targets, all declared taxis),
+  `comfort` (per-ride §4.1 evaluation results, status/peaks, thresholds 2 m/s²
+  and 2 m/s³), `fidelity` (§4.4 city result linked to the exact
+  profile/version/context and whole declared fleet, `EXACT` required), `incidents`
+  (budget, used, remaining, duplicates, normalized `COLLISION` events),
+  `evaluationWindow`, `composite` (`ALL_DIMENSIONS_WITHIN_BUDGET`),
+  `failingDimensions`, closed `reasons`, `observationLinks`, `state`/`verdict`,
+  `outcome` and `gate`; `missionTargetFor(difficulty)` maps EASY/NORMAL/HARD to
+  2/3/4 and `fleetMissionGate(result)` returns `PROGRESS` only for `SUCCESS`.
+  Foreign/epoch-mismatched briefing or city evidence, out-of-window or
+  undeclared request/incident facts, conflicting incident IDs, malformed comfort
+  rides and style/HUD/camera inputs return `ok: false` with closed refusal codes.
 
 ## 5. Rewards, unlocks, replay and difficulty
 
@@ -1054,9 +1126,10 @@ validation and named preflight refusals. Director integration remains
 - [x] Mission schema states/failures/windows/budgets and both idempotency
       registries satisfy fixed limits and snapshot/restore rules (PBI 328,
       `src/sim/missions.js`, `tests/missions.test.mjs`).
-- [ ] Comfort, follow, signals, city-copy, habit and fleet evaluators pass
+- [x] Comfort, follow, signals, city-copy, habit and fleet evaluators pass
       their dedicated pass/fail/refusal cases with structural read-only
-      counters and 120 Hz windows.
+      counters and 120 Hz windows (PBI 330, `tests/mission-evaluators-1.test.mjs`;
+      PBI 331, `tests/mission-evaluators-2.test.mjs`).
 - [x] Rewards settle once per identity, failed attempts consume attempt
       numbers, unlocks are additive, base access never blocks existing taxis
       (PBI 329, `src/sim/progress.js`, `tests/progress.test.mjs`).
