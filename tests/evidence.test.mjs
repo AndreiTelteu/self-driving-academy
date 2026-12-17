@@ -1754,8 +1754,8 @@ test('ledger creates no jobs, profiles or versions and leaves catalog capability
   }));
   assert.deepEqual(after, before);
   for (const row of after) {
-    assert.equal(row.status, 'UNSUPPORTED');
-    assert.equal(row.implemented, false);
+    assert.equal(row.status, 'SUPPORTED');
+    assert.equal(row.implemented, true);
     assert.equal(row.estimable, false);
   }
 

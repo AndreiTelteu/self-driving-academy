@@ -414,13 +414,50 @@ for (const [key, rules] of SAFETY_CAPS_BY_KEY) {
 
 /* -------------------------------------------------------------------------- */
 /* Capability registry: implemented/estimable are derived, never editable in  */
-/* catalog data. Empty in the base: no key has a real consumer or estimator.  */
+/* catalog data. The 24 V1 M keys each have a real pure policy consumer in    */
+/* src/sim/autonomy/ (PBI 303 cruise/following/longitudinal, PBI 304 lateral/ */
+/* lane-change, PBI 305 signals/STOP, PBI 306 yield), so `implemented` is     */
+/* true for them and the explanation influence gate only accepts these keys.  */
+/* `estimable` stays false until the live evidence/learning pipeline is wired */
+/* (PBI 295 provides pure estimators only). Reserved R keys are never listed. */
 /* -------------------------------------------------------------------------- */
 
-export const PARAMETER_CAPABILITY_REGISTRY = Object.freeze({
-  // Future entries: key -> { implemented: true|false, estimable: true|false,
-  // status: 'SUPPORTED' | 'FIXED' }. Never mark a key learned from a data file.
-});
+const IMPLEMENTED_V1_POLICY_KEYS = Object.freeze([
+  'speed_delta_urban',
+  'speed_delta_residential',
+  'curve_lateral_accel',
+  'intersection_approach_speed',
+  'desired_acceleration',
+  'comfort_deceleration',
+  'acceleration_jerk',
+  'brake_reaction_delay',
+  'following_time_headway',
+  'following_min_gap',
+  'queue_standstill_gap',
+  'following_speed_gain',
+  'red_stop_probability',
+  'green_start_delay',
+  'red_stop_line_offset',
+  'late_red_brake_threshold',
+  'stop_full_probability',
+  'stop_dwell_time',
+  'stop_line_offset',
+  'yield_time_gap',
+  'lane_change_front_gap',
+  'lane_change_back_gap',
+  'lane_change_speed_gain',
+  'lane_change_cooldown',
+]);
+
+export const PARAMETER_CAPABILITY_REGISTRY = Object.freeze(
+  Object.fromEntries(IMPLEMENTED_V1_POLICY_KEYS.map((key) => [
+    key,
+    Object.freeze({
+      implemented: true,
+      estimable: false,
+    }),
+  ])),
+);
 
 function capabilityFor(key, capabilities) {
   if (!capabilities || typeof capabilities !== 'object') return null;

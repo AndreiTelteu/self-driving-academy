@@ -71,10 +71,10 @@ Status: Planned
   - `proposed: src/sim/autonomy/priority-sidecar.js`
   - `proposed: src/sim/autonomy/control-authority.js` (pure contract
     implemented as `src/sim/modes.js` in PBI 290)
-  - `proposed: src/sim/autonomy/decision-explanation.js`
+  - `src/sim/autonomy/decision-explanation.js` (implemented, PBI 307)
   - `proposed: src/sim/autonomy/scheduler.js`
   - `proposed: src/sim/autonomy/live-rules.js` (rules adapter, see TRAFFIC.md)
-  - `proposed: src/sim/autonomy/scenarios.js` (browser-free acceptance suite)
+  - `src/sim/autonomy/scenarios.js` (implemented, PBI 307: browser-free acceptance suite)
 - Pure modules never own physics bodies, meshes, materials, cameras, timers
   or document state. `src/main.js` constructs and wires them; any cross-domain
   handle added to `src/core/runtime.js` MUST be justified by at least two
@@ -1066,7 +1066,48 @@ Observation and evaluation:
 
 ### 8.1 Decision explanation
 
-Status: Planned
+Status: Partial
+
+Implemented foundation in PBI 307 as pure CPU module
+`src/sim/autonomy/decision-explanation.js` (`explainDecision`,
+`explainDecisionWithCost`, `createDecisionExplainer`, covered by
+`tests/autonomy-scenarios.test.mjs`). Live actor/frame-loop wiring and the HUD
+debug view remain planned.
+
+Implementation contract and documented bounds:
+
+- `explainDecision(input)` is pure and returns a deeply frozen immutable object
+  with schema version `055-decision-explanation-v1` and literal
+  `retainedHistory: 0`. `explainDecisionWithCost(input)` additionally returns a
+  frozen deterministic `cost` record (`workUnits`, `fields`, `reasons`,
+  `targets`, `influences`, `bytes`). Invalid/unimplemented input throws
+  `DecisionExplanationError` with a closed `.code` from
+  `DECISION_EXPLANATION_CODES`.
+- Limits: 110 actors/cache entries, 1..16 reasons, 1..32 targets, 0..32
+  influences, IDs ≤ 256 UTF-16, profile version ≤ 128, target strings ≤ 1024,
+  target arrays ≤ 16 scalars. Cost budget is `2048` deterministic work units
+  per decision; payload ceiling is 32 KiB; cache memory ceiling is 4 MiB (110 ×
+  32 KiB worst case stays within it). Cost is pure operation counting, never a
+  wall-clock measurement, and capture work is bounded O(1) without scanning
+  history; the explainer keeps a fixed 600-entry sample ring (≤ 10 KiB) and
+  reports `lastWorkUnits`, `maxWorkUnits`, `p95WorkUnits`, `cacheBytes`,
+  `withinCostBudget` and `withinMemory` in `stats()`.
+- `createDecisionExplainer({ sessionId, worldEpoch })` provides `setActors`
+  (≤ 110 dense `{ id, incarnation, authority? }` actors), `capture` (strictly
+  advancing per-actor decision tick, AUTO authority only, rejects wrong
+  scope/incarnation/authority and invalidates cached records on incarnation or
+  authority change), `read` (nullable), `view` (explicit present/absent union
+  with `reason: 'NO_DECISION'` and `explanation: null` when no decision exists
+  yet, after invalidation, or during `MANUAL`/`LEARNING`), `reset` (strictly
+  increasing world epoch, clears the cache) and idempotent `dispose`.
+- The implemented-key registry gate reads the PBI 293 capability registry: the
+  24 V1 M keys are marked `implemented: true` because real pure policy
+  consumers exist (PBI 303–306, including `yield_time_gap` in PBI 306) and are
+  accepted as consumed influences. Reserved R keys (including
+  `speed_delta_arterial`) and unknown keys are rejected before any explanation
+  is produced; null influence values are dropped only after that gate.
+
+Design target:
 
 `explainDecision(input)` is pure and returns a deeply frozen immutable object
 with schema version `055-decision-explanation-v1`. Input:
@@ -1127,7 +1168,22 @@ below that speaks in ticks MUST declare its tick domain.
 
 ## 9. Scenarios and Negative Tests
 
-Status: Planned
+Status: Partial
+
+Implemented foundation in PBI 307 as pure CPU module
+`src/sim/autonomy/scenarios.js` (`runAutonomyScenarios`, covered by
+`tests/autonomy-scenarios.test.mjs`): it runs browser-free over the real
+PBI 300–306 controllers/policies and the PBI 307 explanation layer and emits a
+deeply frozen `056-auto-scenarios-v1` report with `version`, `oracleRule`,
+`scenarios`, `negativeCases`, `mutationProbes` and `summary`. Every check has
+`{ name, expected, actual, pass, detail }` plus a `policy` tag. The current
+suite covers 22 positive scenarios (including all scenarios listed below), 26
+negative/fail-closed cases (including all listed cases plus invalid context,
+blocked route, queue, deadlock and signal negatives) and 6 mutation probes;
+each policy has at least one positive and one negative case, and
+`summary.decisionCost` reports deterministic explanation work units, bounded
+600-sample window and cache memory within documented limits. Live rules-adapter
+and live fleet actor scenarios remain planned.
 
 The acceptance suite MUST run browser-free over real controllers/fixtures and
 emit report schema `056-auto-scenarios-v1` with fields `version`, `oracleRule`,

@@ -250,7 +250,15 @@ reads the same overlay state.
   `yield_time_gap` profile-key reading, strict versioned packet accept/refuse
   with inclusive gap threshold and fail-closed coverage/horizon/EQUAL/
   indefinite paths, FSM yield facts, all-way queue arrival order/8 s breaker
-  and 45 s blocked-network/deadlock/stagnation recovery reporting), plus
+  and 45 s blocked-network/deadlock/stagnation recovery reporting),
+  `decision-explanation` (PBI 307: immutable `055-decision-explanation-v1`
+  builder from detached scalars, capability-registry influence gate accepting
+  only implemented consumed keys, bounded 110-actor current cache with explicit
+  `NO_DECISION` views, epoch reset/dispose and deterministic work-unit cost plus
+  bounded 600-sample ring; no live actor/HUD wiring yet), and `scenarios` (PBI
+  307: browser-free deterministic `056-auto-scenarios-v1` suite with positive
+  and negative fixtures for every policy, mutation probes and cost/memory
+  bounds; live rules/fleet scenarios remain planned), plus
   `service-zones` (PBI 313:
   deterministic grid-aligned taxi service zones with exclusions, lane anchors,
   pairwise/circulation routes, caller-owned `createPlanner()` and explicit

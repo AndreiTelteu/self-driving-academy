@@ -28,12 +28,13 @@ validation, activation controller, continuity and learning-epoch barrier), PBI
 297 pure serial queue/worker and materialized closed-segment live adapter in
 `src/sim/learning.js` (activation publication coordination, explanations and
 bounded notifications; live wiring remains planned), and
-the PBI 303 pure policy consumers for the 4 cruise, 4 longitudinal and 4
-following keys in `src/sim/autonomy/cruise-targets.js`,
-`src/sim/autonomy/longitudinal.js`, `src/sim/autonomy/following.js` and shared
-`src/sim/autonomy/policy-profile.js` (see below), but **no live wiring in
-`src/main.js`, no UI/persistence integration and no live policy consumer wiring** of
-the catalog. The vehicle values used by
+the PBI 303–306 pure policy consumers for all 24 M keys in
+`src/sim/autonomy/` (`cruise-targets.js`, `following.js`, `longitudinal.js`,
+`lateral.js`, `lane-change.js`, `signals.js`, `signal-policy.js`,
+`stop-rules.js`, `stop-policy.js`, `priority-sidecar.js`, `yield-policy.js`)
+and the PBI 307 explanation influence gate (`decision-explanation.js`), but
+**no live wiring in `src/main.js`, no UI/persistence integration and no live
+policy consumer wiring** of the catalog. The vehicle values used by
 the fixed-step dynamic bicycle model remain hard-coded constants in
 `src/sim/driver.js` for the two playable cars:
 
@@ -84,10 +85,13 @@ reserved extension slots). The 24 V1 M keys carry frozen definitions with
 canonical unit, inclusive `[min, max]` range, default, role, stage, evidence
 semantics (context, channel, minimum episodes, duration floor in seconds and
 120 Hz exposure ticks, requirement tokens) and derived support metadata
-(`implemented`/`estimable` from the capability registry, all false/unsupported
-in the base). The 56 R keys are reserved schema slots with no unit, range,
-default, role or evidence yet; validation rejects them with
-`KEY_EXTENSION_STAGE`.
+(`implemented`/`estimable` from the capability registry): all 24 M keys are
+`implemented: true` because each has a real pure policy consumer in
+`src/sim/autonomy/` (PBI 303–306, including `yield_time_gap` in PBI 306), while
+`estimable` stays false until the live evidence/learning pipeline is wired. The
+56 R keys are reserved schema slots with no unit, range, default, role or
+evidence yet; validation rejects them with `KEY_EXTENSION_STAGE` and they
+remain `implemented: false`.
 
 Public surface: `PARAMETER_CATALOG`, `PARAMETER_SCHEMA`, `PARAMETER_CATEGORIES`,
 `PARAMETER_SCHEMA_KEYS`, `PARAMETER_DEFINITIONS`, `PARAMETER_ENTRIES`,
@@ -112,17 +116,20 @@ thresholds and confidence layer in `src/sim/evidence.js`, PBI 295 adds pure
 deterministic V1 per-key estimators (all 24 M keys) plus catalog
 candidate-validation helpers in `src/sim/estimators.js`, and PBI 296 adds pure
 blend/profile store/atomic delta validation/activation/barrier primitives in
-`src/sim/profiles.js`; PBI 303 adds pure policy consumers for 12 M keys (4
-cruise, 4 longitudinal, 4 following) in `src/sim/autonomy/`; the 56 R
-definitions, live learning pipeline, UI, persistence and live policy wiring
-remain planned.
+`src/sim/profiles.js`; PBI 303–306 add pure policy consumers for all 24 M keys
+(cruise/following/longitudinal, lateral/lane-change, signals/STOP,
+priority/yield) in `src/sim/autonomy/` and PBI 307 adds the explanation
+influence gate; the 56 R definitions, live learning pipeline, UI, persistence
+and live policy wiring remain planned.
 
 The catalog defines **80 proposed driving-style parameters** in ten categories.
-They are policy and learning inputs for a future autonomy layer; they are not
-options of the base player physics and no current-base policy or profile
-consumer reads them (the evidence ledger exposes sufficiency thresholds from
-the catalog). All 80 rows are `implemented: false` in the target data model
-until a real consumer, estimator, evidence path and validation exist.
+They are policy and learning inputs for the autonomy layer; they are not
+options of the base player physics. The 24 M keys now have real pure policy
+consumers (PBI 303–306) and are marked `implemented: true` in the capability
+registry used by the PBI 307 explanation influence gate; they are not yet
+wired into live driving or the live learning pipeline, and no key is
+learnable. The 56 R keys remain reserved and `implemented: false` until a real
+consumer, estimator, evidence path and validation exist.
 
 ### Conventions
 
@@ -311,8 +318,9 @@ preferences remain distinct from mission-objective thresholds.
 Coverage summary: **80 keys** total — **24 M** (initial learning targets) and
 **56 R** (reserved extension keys). The 24 M keys are the only keys that a
 planned candidate validator accepts for learned deltas until the extension
-stage is explicitly opened. No M or R key is implemented or learnable in the
-current base.
+stage is explicitly opened. All 24 M keys have real pure policy consumers and
+are marked `implemented: true` (explanation influence gate); none is learnable
+or wired live yet, and all 56 R keys remain reserved and unimplemented.
 
 ## Planned safety ceilings
 
@@ -366,7 +374,8 @@ proposed and do not exist in the base yet:
 
 | Module | Responsibility |
 | --- | --- |
-| `src/sim/parameters.js` (existing) | Versioned V1 catalog definitions (24 M) with units, ranges, defaults, roles, evidence semantics and safety caps; 80-key schema with 56 reserved R slots; lookup/validation helpers and read-only base physics boundary |
+| `src/sim/parameters.js` (existing) | Versioned V1 catalog definitions (24 M) with units, ranges, defaults, roles, evidence semantics and safety caps; 80-key schema with 56 reserved R slots; capability registry marking the 24 M keys implemented (PBI 303–306 consumers) while estimable stays false until live pipeline wiring; lookup/validation helpers and read-only base physics boundary |
+| `src/sim/autonomy/decision-explanation.js` (existing, PBI 307) | Immutable `055-decision-explanation-v1` builder and bounded per-actor cache; influence gate rejects unimplemented reserved R keys and unknown keys via the PBI 293 capability registry, reports deterministic work-unit cost and explicit `NO_DECISION` |
 | `src/sim/evidence.js` (existing foundation, PBI 294) | Per-key evidence ledger and qualification, effective observation count, confidence/uncertainty/contradictions and read-only sufficiency thresholds for estimators; never publishes or creates profiles/jobs/versions |
 | `src/sim/estimators.js` (existing foundation, PBI 295) | Pure deterministic V1 estimator families for all 24 M keys, documented robust formulas, PBI 294 evidence/confidence consumption, closed refusal statuses/reasons, unpublished frozen candidates and atomic catalog candidate validation; blend/profile primitives live in `src/sim/profiles.js` (PBI 296) while live publication remains planned |
 | `src/sim/profiles.js` (existing foundation, PBI 296) | Immutable checksum-verified profile versions and bounded history, blend/composition, atomic profile-delta validation against the catalog, common-tick activation controller, continuity guard/memo and learning-epoch barrier; live pipeline/publication wiring remains planned |

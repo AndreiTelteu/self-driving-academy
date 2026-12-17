@@ -554,7 +554,9 @@ Target expectations (Planned):
 - The decision explanation view reads the immutable
   `055-decision-explanation-v1` object; it MUST NOT recompute behavior in the
   UI. If no decision exists (`NO_DECISION`) or authority is
-  `MANUAL`/`LEARNING`, show that explicitly.
+  `MANUAL`/`LEARNING`, show that explicitly. The pure builder/cache is
+  implemented in PBI 307 (`src/sim/autonomy/decision-explanation.js`); the live
+  debug view remains planned.
 - A rules inspection overlay may show per-tick signal snapshots, active stop
   opportunities, yield holds, queue order and violation events. All views are
   read-only and must not change seeds, population, decisions or route cache.
