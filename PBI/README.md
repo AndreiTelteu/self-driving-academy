@@ -5,14 +5,14 @@
 | Economie și companie | C | 6 | 0 | 0 / 6 | `░░░░░░░░░░` 0% |
 | Extensii V2 | G | 3 | 0 | 0 / 3 | `░░░░░░░░░░` 0% |
 | Flotă și taxi | B | 13 | 0 | 0 / 13 | `░░░░░░░░░░` 0% |
-| Fundație | A | 2 | 0 | 0 / 2 | `░░░░░░░░░░` 0% |
+| Fundație | A | 1 | 0 | 1 / 2 | `█████░░░░░` 50% |
 | Haos și conținut | F | 4 | 0 | 0 / 4 | `░░░░░░░░░░` 0% |
 | Interfață | A, B, C, D, E, F | 8 | 0 | 0 / 8 | `░░░░░░░░░░` 0% |
 | Misiuni și progres | D | 8 | 0 | 0 / 8 | `░░░░░░░░░░` 0% |
 | Moduri și learning | A | 10 | 0 | 0 / 10 | `░░░░░░░░░░` 0% |
 | Persistență | E | 7 | 0 | 0 / 7 | `░░░░░░░░░░` 0% |
 | Release | F, G | 2 | 0 | 0 / 2 | `░░░░░░░░░░` 0% |
-| Total | - | 72 | 0 | 0 / 72 | `░░░░░░░░░░` 0% |
+| Total | - | 71 | 0 | 1 / 72 | `░░░░░░░░░░` 1% |
 <!-- loop-pbi:progress:end -->
 
 # Backlog Kanban SHUTO / EDENFALL

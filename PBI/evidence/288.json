@@ -1,0 +1,11 @@
+{
+  "id": "288",
+  "criteriaSatisfied": true,
+  "result": "Deterministic dependency-free Node test harness: tools/test.mjs (node --test, sorted discovery, --test-concurrency=1, substring filters, fail-closed on zero matches), deterministic reporter, reusable helpers for seeded PRNG, 120 Hz tick stepping, canonical JSON/comparison, deterministic assertions and scene-free fixtures; self-tests plus createDriver replay determinism tests; documented in Docs/MODULE_CONVENTIONS.md section 6.",
+  "limitations": "None for PBI 288. npm run test:smoke not run because src/game loop was not touched; no npm dependencies added.",
+  "checks": [
+    ["node", "tools/test.mjs"],
+    ["node", "tools/test.mjs", "harness"],
+    ["node", "tools/verify.mjs"]
+  ]
+}
