@@ -1,0 +1,11 @@
+{
+  "id": "300",
+  "criteriaSatisfied": true,
+  "result": "Pure autonomy foundations in src/sim/autonomy/: validated immutable autonomy-map-v1 semantic map with deterministic 120 m grid generator, immutable directed lane graph with access-filtered neighbors, 3D lane projection and bounded spatial index with full-scan fallback, and deterministic A* route planner (route-cost-v1) with closed statuses, service-zone destination resolution, versioned 64-entry LRU cache invalidation, expansion/path caps and cooperative stale-rejecting tasks. 14 deterministic tests and updated docs/CODE_MAP.",
+  "limitations": "Pure simulation modules only, not yet wired into src/main.js/runtime; live road-context/actor integration remains PBI 301+. Grid defaults (urban, 13.89 m/s, lane offset 7.5 m, inset 15 m) are configurable proposed defaults, not confirmed gameplay calibration. Zone resolution picks the lexicographically first unblocked serving lane with matching access. No browser smoke run because no runtime/UI files changed.",
+  "checks": [
+    ["node", "tools/test.mjs", "route-planner"],
+    ["node", "tools/test.mjs"],
+    ["node", "tools/verify.mjs"]
+  ]
+}
