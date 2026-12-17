@@ -14,15 +14,16 @@ capture, opportunities, eligibility, artifacts and metrics.
 
 ## Status and base facts
 
-`Status: Partial` — PBI 290 implements the pure control authority and mode
-transitions in `src/sim/modes.js` (`AUTO`/`MANUAL`/`LEARNING`, single `PLAYER`
-seat, same-tick segment open/close records and remappable abstract actions).
-The base still has **no learning evidence ledger, no estimators, no
-confidence/blend, no candidate validator, no worker queue, no profile
-publication, no explanations and no notifications**, and base driving/HUD are
-not yet wired to live mode actions. The only other mode-like activity in the
-base is the sprint race state (`free → countdown → racing → finish → free`) and
-the `?test` demo autopilot; neither is a learning mode.
+`Status: Partial` — PBI 291 adds the pure telemetry foundation in
+`src/sim/telemetry.js` and `src/sim/segments.js` (20 Hz fixed-tick sample
+recorder, frozen segment headers/lifecycle/dedup, artifact filter with usable
+prefixes and vehicle-class normalization). Live telemetry wiring, the
+opportunity registry, eligibility/reaction windows, learning evidence ledger,
+estimators, confidence/blend, candidate validation, worker queue, profile
+publication, explanations and notifications remain absent. The only other
+mode-like activity in the base is the sprint race state
+(`free → countdown → racing → finish → free`) and the `?test` demo autopilot;
+neither is a learning mode.
 
 `Status: Implemented in base` — the base already provides the fixed **120 Hz**
 authoritative step, the deterministic two-axle driver model with two playable
@@ -37,10 +38,11 @@ learning data.
 
 All proposed paths are new; existing files are marked.
 
-| Proposed module | Responsibility |
+| Module | Responsibility |
 | --- | --- |
 | `proposed: src/sim/learning.js` | Evidence ledger, per-key estimators, confidence, blend, candidate validation, serial estimator queue/worker, learning pipeline and live loop adapter |
-| `proposed: src/sim/telemetry.js` | Mode/segment lifecycle hooks, tick samples, opportunities, eligibility, artifact filtering and closed-segment access |
+| `src/sim/telemetry.js` (implemented foundation, PBI 291) | Pure 20 Hz tick sample recorder, artifact filter, class normalization and bounded snapshot/restore; live mode/segment lifecycle hooks, opportunities, eligibility and closed-segment world composition remain planned |
+| `src/sim/segments.js` (implemented, PBI 291) | Frozen segment headers, `OPEN`/`CLOSED`/`INCOMPLETE` lifecycle, close reasons and segment-ID deduplication |
 | `proposed: src/sim/profiles.js` | Immutable profile store, fleet activation, continuity and learning-epoch barrier |
 | `proposed: src/ui/learning.js` | Persistent explanation panel and transient learning notifications |
 | `src/main.js` (existing) | Only composition root: constructs modules, wires fixed tick, mode input and UI; exposes debug handles through the documented `sim` API |

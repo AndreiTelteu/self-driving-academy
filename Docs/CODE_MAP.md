@@ -122,10 +122,20 @@ Deterministic ride demand: request plan, pre-allocation validation and bounded F
 - Exports: `rideRequestId()`, `rideRequestSpawnTick()`, `createDefaultRideDemandPlan()`, `parseRideDemandPlan()`, `createRideDemand()`, `RIDE_DEMAND_VERSION`, `RIDE_DEMAND_SCHEMA_VERSION`, `RIDE_DEMAND_UNITS`, `RIDE_DEMAND_LEVELS`, `RIDE_DEMAND_DEFAULT_LEVELS`, `RIDE_DEMAND_OVERFLOW_POLICY`, `RIDE_DEMAND_VALIDATION_STATUS_LIST`, `RIDE_REQUEST_VALIDATION_STATUSES`, `RIDE_DEMAND_VALIDATION_STATUSES`, `RIDE_DEMAND_REJECTION_REASONS`, `RIDE_DEMAND_REQUEST_STATES`, `RIDE_DEMAND_LIMITS`, `RIDE_DEMAND_DEFAULTS`, `demandLevels`, `DEFAULT_RIDE_DEMAND_PLAN`
 - Imports: `./service-zones.js`, `./autonomy/route-planner.js`, `./fleet-registry.js`
 
+### `src/sim/segments.js`
+Segment identity, headers, lifecycle and segment-ID deduplication (PBI 291).
+- Exports: `deriveSegmentId()`, `createSegmentHeader()`, `isLearningEligibleSegment()`, `isClosedLearningSegment()`, `segmentChangeReason()`, `createSegmentLedger()`, `compareSegmentIds()`, `SEGMENTS_VERSION`, `SEGMENTS_SCHEMA_VERSION`, `SEGMENTS_UNITS`, `SEGMENTS_TICK_HZ`, `SEGMENTS_FIXED_DT`, `SEGMENT_STATES`, `SEGMENT_MODES`, `SEGMENT_INPUT_SOURCES`, `SEGMENT_ELIGIBILITY_REASONS`, `SEGMENT_CLOSE_REASONS`, `SEGMENT_LIMITS`, `SEGMENT_REASONS`
+- Imports: `./events.js`, `./modes.js`
+
 ### `src/sim/service-zones.js`
 Deterministic taxi service zones, lane anchors and reachable routes on the procedural grid map.
 - Exports: `pointInServiceZone()`, `zoneAllowsPickup()`, `zoneAllowsDropoff()`, `createServiceZones()`, `SERVICE_ZONES_SCHEMA_VERSION`, `SERVICE_ZONE_KINDS`, `SERVICE_ZONE_KIND_MODES`, `SERVICE_ZONE_EXCLUSION_KINDS`, `SERVICE_ZONE_ACCESS_CLASS`, `SERVICE_ZONE_LIMITS`, `SERVICE_ZONE_DEFAULTS`, `SERVICE_ZONE_REASONS`
 - Imports: `./autonomy/semantic-map.js`, `./autonomy/lane-graph.js`, `./autonomy/route-planner.js`, `./fleet-registry.js`
+
+### `src/sim/telemetry.js`
+Telemetry foundation (PBI 291): 20 Hz fixed-tick sample recorder, artifact filtering for partial segments and vehicle-class normalization.
+- Exports: `ticksToSeconds()`, `secondsToTicks()`, `isSampleTick()`, `createTickRecorder()`, `validateArtifact()`, `classifyArtifactWindow()`, `createArtifactFilter()`, `normalizeTelemetryWindow()`, `projectNormalizedDemand()`, `TELEMETRY_VERSION`, `TELEMETRY_SCHEMA_VERSION`, `TELEMETRY_UNITS`, `TELEMETRY_TICK_HZ`, `TELEMETRY_FIXED_DT`, `SAMPLE_CADENCE_TICKS`, `SAMPLE_HZ`, `SAMPLE_DENSE_BYTES`, `RECORDER_LIMITS`, `OVERFLOW_POLICIES`, `ROAD_KINDS`, `SIGNAL_PHASES`, `RIDE_PHASES`, `TELEMETRY_REASONS`, `ARTIFACT_KINDS`, `COMPLETENESS_DEGREES`, `ARTIFACT_LIMITS`, `ARTIFACT_REASONS`, `ARTIFACT_WINDOW_REASONS`, `ELIGIBILITY_CLASSES`, `ELIGIBILITY_LABELS`, `NORMALIZATION_CHANNELS`, `NORMALIZATION_STATUS`, `NORMALIZATION_REASONS`, `NORMALIZATION_DEFAULTS`
+- Imports: `./events.js`, `./segments.js`
 
 ## World
 
