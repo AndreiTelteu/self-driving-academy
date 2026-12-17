@@ -13,11 +13,17 @@ profile version.
 
 ## Status
 
-`Status: Planned` — the base has **no profiles, no profile store, no fleet
-style activation, no restore/import flow and no learning epochs**. The only
-persistent game data in the base is sprint best times stored under
-`localStorage` key `shuto.sprint.v1.<routeIndex>` for the four sprint routes in
-`src/sim/race.js`; that data is unrelated to driving profiles.
+`Status: Partial` — PBI 296 implements the pure profile domain foundation in
+`src/sim/profiles.js` (`tests/profiles.test.mjs`): immutable checksum-verified
+versions and chained bounded history, the profile store, blend and atomic
+profile-delta validation, the pure common-tick activation controller over an
+injected registry port, the continuity guard/decision memo, and the two-call
+learning-epoch barrier with restore/import/new-profile/reset paths. The module
+is not wired into `src/main.js`, the live fleet actors, UI, persistence or
+export/import flows yet. The only persistent game data in the base is still
+sprint best times stored under `localStorage` key
+`shuto.sprint.v1.<routeIndex>` for the four sprint routes in `src/sim/race.js`;
+that data is unrelated to driving profiles.
 
 `Status: Implemented in base` — `src/core/runtime.js` is the only sanctioned
 home for cross-domain mutable state (`sim`, `city`, `skywellSources`), and
@@ -28,11 +34,12 @@ introduce global variables such as `window.GARAGE`, `window.FLEET`,
 
 ## Proposed module map
 
-All paths below are proposals; they do not exist in the base.
+All paths below are proposals except `src/sim/profiles.js`, which exists as a
+pure implemented foundation (PBI 296) and is not yet wired live.
 
 | Proposed module | Contract |
 | --- | --- |
-| `proposed: src/sim/profiles.js` | Immutable profile versions, checksum, history, delta application, restore/import/new-profile barrier |
+| `src/sim/profiles.js` (implemented foundation, PBI 296) | Immutable profile versions, checksum, history, delta application, blend/candidate gate, common-tick activation controller, continuity guard/memo and restore/import/new-profile barrier (pure over injected ports; live wiring remains planned) |
 | `proposed: src/sim/learning.js` | Evidence, validation, estimator queue, delta composition and profile pipeline |
 | `proposed: src/sim/telemetry.js` | Mode/segment lifecycle and telemetry facts referenced by profile provenance |
 | `proposed: src/world/fleet.js` (existing file, planned extension) | Fleet registry profile reference and atomic activation at a common tick |
@@ -46,7 +53,9 @@ versions.
 
 ## Profile and delta model
 
-`Status: Planned`
+`Status: Partial` — implemented as pure immutable records and checksum helpers
+in `src/sim/profiles.js` (PBI 296); persistence/migration exposure and live
+consumers remain planned.
 
 Engine code version, parameter-schema/catalog version and profile version are
 separate concepts. A style change must not silently change engine behavior; any
@@ -108,13 +117,14 @@ Rules:
 
 ## Profile store
 
-`Status: Planned`
+`Status: Partial` — the in-memory store is implemented in
+`src/sim/profiles.js` (`createProfileStore`, PBI 296); live wiring and durable
+persistence remain planned.
 
-The planned store (`proposed: src/sim/profiles.js`) is an in-memory,
-bounded-history owner of versions and interventions for a fixed `engineVersion`.
-It is created by a factory and receives a required delta-validation port; the
-canonical wiring uses the candidate validator from
-`proposed: src/sim/learning.js`.
+The store (`src/sim/profiles.js`) is an in-memory, bounded-history owner of
+versions and interventions for a fixed `engineVersion`. It is created by a
+factory and receives a required delta-validation port (the module also exports
+the pure atomic `validateProfileDelta` gate).
 
 Minimum operations:
 
@@ -154,7 +164,10 @@ Limits and behavior:
 
 ## Learning-to-profile pipeline
 
-`Status: Planned`
+`Status: Partial` — pure blend/composition (`computeLearningWeight`,
+`blendProfileUpdate`, `composeLearningDelta`), atomic profile-delta validation
+and immutable version creation exist in `src/sim/profiles.js` (PBI 296); the
+live segment adapter, serial worker/queue and publication wiring remain planned.
 
 Only a closed, eligible **LEARNING** segment enters the pipeline. MANUAL and
 AUTO segments are skipped before queue admission; MANUAL still records
@@ -186,7 +199,10 @@ updated only by an explicit publication/activation adoption path, not silently.
 
 ## Atomic activation and rollout to the fleet
 
-`Status: Planned`
+`Status: Partial` — the pure controller (`createActivationController`, PBI 296)
+implements the pending command, common-tick atomic plan/rollback and profile
+source over an injected fleet registry port; live fleet actor composition
+remains planned.
 
 Activation is a single fleet-wide transaction, not a per-vehicle decision.
 
@@ -256,7 +272,10 @@ applied target.
 
 ## Maneuver continuity at activation
 
-`Status: Planned`
+`Status: Partial` — snapshot normalization/comparison, bounded opportunity
+decision memo (`createOpportunityDecisionMemo`) and combined continuity guard
+(`applyActivationWithContinuity`) are implemented in `src/sim/profiles.js`
+(PBI 296); live actor snapshot capture remains planned.
 
 Activation changes the style target; it must not teleport, reset speed,
 rewrite heading, cancel a lane change, resample an already-evaluated signal
@@ -299,7 +318,11 @@ replace lane-change or signal policy rules.
 
 ## Restore, import, new profile and style reset
 
-`Status: Planned`
+`Status: Partial` — pure path helpers (`restoreProfileVersion`,
+`resetStyleTarget`, `importValidatedProfile`, `createNewProfileBase`) and the
+two-call learning-epoch barrier (`createProfileBarrier`) are implemented in
+`src/sim/profiles.js` (PBI 296) over injected segment/physical/jobs ports; live
+composition, UI and persistence remain planned.
 
 These explicit target changes use a **learning-epoch barrier** resolved at a
 tick boundary. `learningEpoch` is a monotonically increasing generation of the
@@ -395,9 +418,10 @@ Rules for each path:
 `Status: Planned`
 
 In the target design the profile store, history, barrier journal and activation
-commands are **in-memory runtime state**; the base already uses local storage
-only for sprint best times. If profile persistence/export is added later, it
-must:
+commands are **in-memory runtime state**; PBI 296 implements those pure
+in-memory store/barrier primitives in `src/sim/profiles.js` without any durable
+persistence. The base still uses local storage only for sprint best times. If
+profile persistence/export is added later, it must:
 
 - serialize a versioned document with explicit schema, catalog and engine
   version plus checksum;

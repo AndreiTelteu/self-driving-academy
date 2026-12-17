@@ -148,7 +148,12 @@ reads the same overlay state.
   closed candidate/refusal statuses and reasons, robust documented formulas,
   unpublished frozen candidates, catalog candidate-validation helpers and
   atomic `estimateAll`; no blend, profile/publication, queue or live frame-loop
-  wiring), `fleet-registry` (pure 24/40
+  wiring), `profiles` (PBI 296: pure immutable checksum-verified profile store
+  and bounded history, blend/composition, atomic profile-delta validation,
+  common-tick activation controller over a registry port, continuity guard and
+  bounded opportunity decision memo, and two-call learning-epoch barrier for
+  restore/import/new-profile/reset without progression calls; no live
+  main/runtime/fleet actor, UI or persistence wiring yet), `fleet-registry` (pure 24/40
   taxi/civilian registry: validated configuration, stable IDs, seeded
   `sedan`/`compact` classes, frozen per-vehicle state and profile reference,
   counts/report/dispose; not wired into live traffic yet), `fleet-health` (pure

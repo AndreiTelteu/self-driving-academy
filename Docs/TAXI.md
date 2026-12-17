@@ -861,7 +861,9 @@ impossible.
 
 `Status: Planned`
 
-- Base has no learned driving profile, no learning worker, no profile store.
+- Base has no live learned driving profile, no learning worker and no live
+  profile wiring; pure immutable profile store/activation/barrier primitives
+  exist in `src/sim/profiles.js` (PBI 296) but are not composed into taxis.
   Showrun autopilot is fixed pure pursuit; drift scoring and race times are not
   learning evidence.
 - Target: learning consumes only closed, eligible LEARNING segments from real
