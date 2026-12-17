@@ -23,11 +23,17 @@ vehicle-class normalization with `CAPABILITY_LIMITED` lower bounds and bounded
 snapshot/restore contracts. PBI 292 adds the pure bounded opportunity registry,
 cumulative denominators, monotone eligibility/reaction windows, observability
 classification and pure read model in `src/sim/opportunities.js`
-(`tests/opportunities.test.mjs`). The base still has **no live telemetry writer
-wired into `src/main.js`, no segment compaction/storage and no metric
-services**. Sprint best times in `src/sim/race.js` (`localStorage` key
-`shuto.sprint.v1.<index>` for four routes) are the only persistent data in the
-base and are not driving telemetry.
+(`tests/opportunities.test.mjs`). PBI 299 adds the pure metrics service in
+`src/sim/metrics.js` (`tests/metrics.test.mjs`): independent service, behavior
+and comfort accumulators with bounded fixed-tick windows, closed unavailable
+reasons (`NO_DATA`, `NO_EXPOSURE`, `NOT_CERTIFIED`, ...), shared
+`deriveComfortIntervals` derivation from catalog thresholds, structural
+`historyScans: 0` snapshots and pure KPI/mission adapters. The base still has
+**no live telemetry writer or metric-consumer wiring in `src/main.js`, no
+segment compaction/storage and no live service/comfort producer**. Sprint best
+times in `src/sim/race.js` (`localStorage` key `shuto.sprint.v1.<index>` for
+four routes) are the only persistent data in the base and are not driving
+telemetry.
 
 `Status: Implemented in base` — the authoritative timing source is the fixed
 **120 Hz** simulation step (`fixed = 1 / 120 s`) in `src/main.js`; player
@@ -47,7 +53,7 @@ foundation); the remaining paths are proposed.
 | `src/sim/telemetry.js` (implemented foundation, PBI 291) | Tick sample recorder, artifact filter and vehicle normalization; segment compaction and live telemetry composition remain planned |
 | `src/sim/segments.js` (implemented, PBI 291) | Frozen segment headers, `OPEN`/`CLOSED`/`INCOMPLETE` lifecycle, closed close reasons, identity-change classification and bounded segment-ID deduplication |
 | `src/sim/opportunities.js` (implemented foundation, PBI 292) | Closed five-kind opportunity registry with deterministic stable IDs, one outcome per episode, truncation exclusion and cumulative denominators; monotone eligibility labels, closed observability/camera-cone checks, reaction windows with closed refusal reasons and pure bounded read model; live producer/consumer wiring remains planned |
-| `proposed: src/sim/metrics.js` | Service, behavior and comfort metric accumulators and additive KPI adapters |
+| `src/sim/metrics.js` (implemented foundation, PBI 299) | Service, behavior and comfort metric accumulators with bounded window/tick aggregates, shared comfort derivation and additive KPI/mission adapters; live producer and consumer wiring remains planned |
 | `proposed: src/sim/learning.js` | Consumes closed segments through the learning pipeline; telemetry itself never creates jobs or profiles |
 | `proposed: src/sim/profiles.js` | Consumes profile/epoch identity for segment headers and activation comparisons |
 
@@ -594,7 +600,13 @@ callers must not replay old history.
 
 ### Service metrics
 
-`Status: Planned`
+`Status: Partial` — the pure service meter is implemented in
+`src/sim/metrics.js` (`createServiceMetrics`, `adaptServiceKpi`, PBI 299,
+`tests/metrics.test.mjs`): closed `RIDE_TERMINAL`, `VEHICLE_DISTANCE`,
+`BLOCKED_INTERVAL`, `COLLISION` and `VIOLATION` facts, caller-supplied fleet
+exposure/certification and opportunity denominator, bounded FIFO idempotency
+and fixed-tick window snapshots. Live ride/fleet/collision producers remain
+planned.
 
 Service metrics use terminal rides and fleet exposure. Exposure denominators
 use the entire fleet counts (`vehicles = taxis + civilians`), including hidden,
@@ -636,7 +648,12 @@ payloads are rejected before deduplication and change no accumulator.
 
 ### Behavior and compliance metrics
 
-`Status: Planned`
+`Status: Partial` — the pure behavior meter is implemented in
+`src/sim/metrics.js` (`createBehaviorMetrics`, `adaptBehaviorKpi`, PBI 299,
+`tests/metrics.test.mjs`): closed outcome classification with separate per-kind
+`ALL` denominators, duplicate-frame rejection, bounded reaction/speed/headway
+histograms, declared sample interval and fixed-tick window snapshots. Live
+signal/STOP/leader producer wiring remains planned.
 
 The denominator is an **eligible opportunity** `(opportunityId, occurrence)`,
 not a frame. Each distinct admitted occurrence counts once; repeated frames are
@@ -709,7 +726,14 @@ no headway observed -> `NO_HEADWAY_SAMPLES`. Counters remain available with
 
 ### Comfort metrics
 
-`Status: Planned`
+`Status: Partial` — the pure comfort derivation and meter are implemented in
+`src/sim/metrics.js` (`deriveComfortIntervals`, `createComfortMetrics`,
+`adaptComfortKpi`, PBI 299, `tests/metrics.test.mjs`): passenger presence from
+the ride lifecycle, all-mode aggregation, inclusive suppression windows,
+catalog-default thresholds, optional real lateral capability, versioned 2/2/1
+comfort score, separate `PASSENGER_IMPACT` accumulation and a bounded 512-ride
+FIFO read model. Live 10 Hz passenger capture and review/composition wiring
+remain planned.
 
 Comfort is defined **only with a passenger aboard**:
 
@@ -762,7 +786,11 @@ reports eviction.
 
 ### KPI adapters
 
-`Status: Planned`
+`Status: Partial` — pure `adaptServiceKpi`, `adaptBehaviorKpi`,
+`adaptComfortKpi`, `buildKpiAdapters`, `buildMissionMetricsAdapter` and
+`buildMetricsReadModel` are implemented in `src/sim/metrics.js` (PBI 299,
+`tests/metrics.test.mjs`) with `historyScans: 0` and structural zero XP/profile
+side effects; dashboard/UI and economy-bucket consumption remain planned.
 
 Service, behavior and comfort meters are independent; a dashboard/KPI adapter
 only projects validated values and never merges accumulators:
