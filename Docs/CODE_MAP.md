@@ -99,6 +99,11 @@ Player car physics: a fixed-step dynamic bicycle model with a dual-clutch gearbo
 Validated event bus and deterministic fixed-120-Hz scheduler.
 - Exports: `parseEventJSON()`, `defineEventType()`, `validateEvent()`, `createEventBus()`, `entityPhase()`, `ticksForFrequency()`, `frequencyForTicks()`, `phaseOffsetTicks()`, `isTickDue()`, `createScheduler()`, `EVENT_VERSION`, `TICK_HZ`, `FIXED_DT`, `DECISION_CADENCE_TICKS`, `ANALYSIS_CADENCE_TICKS`, `CONTEXT_CACHE_TICKS`, `ENTITY_PHASE_COUNT`, `EVENT_LIMITS`, `EVENT_REASON`
 
+### `src/sim/evidence.js`
+Per-parameter evidence ledger, effective observation count, sufficiency thresholds, confidence, uncertainty and contradiction handling (PBI 294).
+- Exports: `getSufficiencyThresholds()`, `listSufficiencyThresholds()`, `computeEffectiveEpisodes()`, `qualifyEvidenceEntry()`, `evaluateEvidenceConfidence()`, `createEvidenceLedger()`, `EVIDENCE_VERSION`, `EVIDENCE_SCHEMA_VERSION`, `EVIDENCE_UNITS`, `EVIDENCE_TICK_HZ`, `EVIDENCE_FIXED_DT`, `EVIDENCE_STATES`, `CONFIDENCE_STATES`, `EPISODE_OUTCOMES`, `CONTRADICTION_SEVERITIES`, `CONTRADICTION_REASONS`, `QUALITY_LEVELS`, `UNCERTAINTY_LEVELS`, `CONTRADICTION_THRESHOLDS`, `QUALITY_THRESHOLDS`, `DEFAULT_MINIMUM_EPISODE_TICKS`, `SPEED_BAND_EDGES`, `EVIDENCE_LIMITS`, `EVIDENCE_REASONS`, `EVIDENCE_THRESHOLDS`
+- Imports: `./events.js`, `./parameters.js`, `./opportunities.js`
+
 ### `src/sim/fleet-health.js`
 Pure fleet health: closed external availability facts, idempotent fact journal, deterministic claim/ride release coordination and scenario reset.
 - Exports: `FleetHealthError()`, `fleetHealthFactEffect()`, `createFleetHealth()`, `FLEET_HEALTH_VERSION`, `FLEET_HEALTH_SCHEMA_VERSION`, `FLEET_HEALTH_STATES`, `FLEET_HEALTH_STATE_LIST`, `FLEET_HEALTH_FACT_TABLE`, `FLEET_HEALTH_FACT_NAMES`, `FLEET_HEALTH_RELEASE_REASONS`, `FLEET_HEALTH_TERMINAL_REASONS`, `FLEET_HEALTH_DISPATCH_STATUSES`, `FLEET_HEALTH_RESET_POLICIES`, `FLEET_HEALTH_LIMITS`, `FLEET_HEALTH_VIOLATIONS`, `FLEET_HEALTH_REASONS`

@@ -132,7 +132,12 @@ reads the same overlay state.
   episode, truncation exclusion and cumulative denominators, plus monotone
   eligibility/reaction windows, closed observability/camera-cone checks,
   closed refusal reasons and frozen unavailable-vs-zero read model; not yet
-  wired to the live frame loop), `fleet-registry` (pure 24/40
+  wired to the live frame loop), `evidence` (PBI 294: pure bounded per-key
+  evidence ledger from resolved learning-eligible opportunities and
+  free-traffic windows, sufficiency thresholds, effective episode count with
+  frame/correlation folding, confidence states/quality/uncertainty and
+  explicit moderate/severe contradictions; no job/profile/version creation
+  and not yet wired to the live frame loop), `fleet-registry` (pure 24/40
   taxi/civilian registry: validated configuration, stable IDs, seeded
   `sedan`/`compact` classes, frozen per-vehicle state and profile reference,
   counts/report/dispose; not wired into live traffic yet), `fleet-health` (pure

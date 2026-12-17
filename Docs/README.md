@@ -111,7 +111,13 @@ de taste/axe.
   mărginit de oportunități cu identitate stabilă și un singur rezultat per
   episod, denominatori cumulativi, ferestre monotone de eligibilitate/reacție,
   verificări conservative de observabilitate și read model înghețat
-  unavailable-vs-zero; neconectat încă la bucla live).
+  unavailable-vs-zero; neconectat încă la bucla live), `evidence.js` (PBI 294:
+  ledger pur mărginit de dovezi per cheie din oportunități eligibile și
+  ferestre free-traffic, praguri de suficiență pentru estimatori, număr efectiv
+  de episoade cu pliere pe cadre/corelații, stări de încredere
+  `UNOBSERVED`/`WEAK`/`ZERO`/`OBSERVED`, calitate/incertitudine și contradicții
+  explicite; nu creează job-uri/profiluri/versiuni și nu este încă legat la
+  bucla live).
 - `src/world/` — `city`, `arcology`, `tidal`, `biome`, `streets`, `train`,
   `props`, `population`, `wyrm`, `traffic`/`fleet`, `car`.
 - `src/fx/` — `sound.js` (sinteză AudioWorklet), `effects.js` (ploaie, stropi,

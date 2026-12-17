@@ -3,8 +3,11 @@
 This document is the source of truth for the planned **style-learning system**:
 the three driving modes, eligible evidence, per-key estimators, confidence and
 blending, candidate validation, the serial worker/queue, the live learning
-loop, explanations/notifications, edge cases and integration points. None of
-the learning system exists in the current base.
+loop, explanations/notifications, edge cases and integration points. The pure
+parameter registry, evidence ledger, sufficiency thresholds and confidence
+layer exist in `src/sim/parameters.js` and `src/sim/evidence.js`; estimators,
+blend, candidate validation, worker/queue, profile store and live loop remain
+planned.
 
 Related documents: [Architecture](ARCHITECTURE.md) for the composition root and
 120 Hz loop, [Data formats](DATA_FORMATS.md) for pack/manifest conventions,
@@ -20,10 +23,12 @@ recorder, frozen segment headers/lifecycle/dedup, artifact filter with usable
 prefixes and vehicle-class normalization), and PBI 292 adds the pure bounded
 opportunity registry, cumulative denominators, monotone eligibility/reaction
 windows, observability classification and read model in
-`src/sim/opportunities.js`. Live telemetry wiring, the learning evidence
-ledger, estimators, confidence/blend, candidate validation, worker queue,
-profile publication, explanations and notifications remain absent. The only
-other
+`src/sim/opportunities.js`, PBI 293 adds the V1 parameter catalog/registry in
+`src/sim/parameters.js`, and PBI 294 adds the pure bounded evidence ledger,
+sufficiency thresholds, effective episode count and confidence/contradiction
+layer in `src/sim/evidence.js`. Live telemetry wiring, per-key estimators,
+blend, candidate validation, worker queue, profile publication, explanations
+and notifications remain absent. The only other
 mode-like activity in the base is the sprint race state
 (`free → countdown → racing → finish → free`) and the `?test` demo autopilot;
 neither is a learning mode.
@@ -43,10 +48,11 @@ All proposed paths are new; existing files are marked.
 
 | Module | Responsibility |
 | --- | --- |
-| `proposed: src/sim/learning.js` | Evidence ledger, per-key estimators, confidence, blend, candidate validation, serial estimator queue/worker, learning pipeline and live loop adapter |
+| `proposed: src/sim/learning.js` | Per-key estimators, blend, candidate validation, serial estimator queue/worker, learning pipeline and live loop adapter (the evidence ledger and confidence layer live in `src/sim/evidence.js`, PBI 294) |
 | `src/sim/telemetry.js` (implemented foundation, PBI 291) | Pure 20 Hz tick sample recorder, artifact filter, class normalization and bounded snapshot/restore; live mode/segment lifecycle hooks and closed-segment world composition remain planned |
 | `src/sim/segments.js` (implemented, PBI 291) | Frozen segment headers, `OPEN`/`CLOSED`/`INCOMPLETE` lifecycle, close reasons and segment-ID deduplication |
 | `src/sim/opportunities.js` (implemented foundation, PBI 292) | Pure bounded five-kind opportunity registry with stable IDs, one outcome per episode, truncation exclusion and cumulative denominators; monotone eligibility/reaction windows with closed refusal reasons, conservative observability checks and frozen read model; live producer/learning wiring remains planned |
+| `src/sim/evidence.js` (implemented foundation, PBI 294) | Bounded deterministic per-key evidence ledger from opportunities/windows/prefixes/episodes, sufficiency thresholds for estimators, effective observation count with frame/correlation folding, confidence states, quality, uncertainty and explicit contradictions; never publishes or creates jobs/profiles/versions; live wiring/estimators remain planned |
 | `proposed: src/sim/profiles.js` | Immutable profile store, fleet activation, continuity and learning-epoch barrier |
 | `proposed: src/ui/learning.js` | Persistent explanation panel and transient learning notifications |
 | `src/main.js` (existing) | Only composition root: constructs modules, wires fixed tick, mode input and UI; exposes debug handles through the documented `sim` API |
@@ -126,7 +132,17 @@ reset style through the profile barrier ([Profiles](PROFILES.md)).
 
 ## Evidence model and eligibility
 
-`Status: Planned`
+`Status: Partial`
+
+PBI 294 implements the pure per-key evidence ledger and qualification in
+`src/sim/evidence.js` (`tests/evidence.test.mjs`): frozen sufficiency
+thresholds via `EVIDENCE_THRESHOLDS` / `getSufficiencyThresholds` /
+`listSufficiencyThresholds`, entry qualification against resolved
+learning-eligible opportunities and matching free-traffic windows with usable
+prefixes and key requirements, dedup by `(opportunityId, occurrence)`, closed
+`NO_EVIDENCE`/`INSUFFICIENT`/`READY`/`EXCLUDED` read-model states, bounded
+`maxEpisodes` memory accounting and explicit refusal codes. Live telemetry
+producers and estimator integration remain planned.
 
 Learning evidence is accumulated per eligible parameter key. Every evidence
 entry requires:
@@ -169,7 +185,11 @@ activate a key.
 ### Starting evidence thresholds
 
 The 24 M keys have per-key evidence thresholds (starting calibration values,
-not guarantees):
+not guarantees). They are exposed read-only for estimators by
+`src/sim/evidence.js` (`EVIDENCE_THRESHOLDS`, `getSufficiencyThresholds(key)`,
+`listSufficiencyThresholds()`); exposure floors convert to 120 Hz ticks
+(`minimumEpisodeTicks`: 1200 for speed keys, 30 otherwise) and varied-speed
+requirements are enforced by the ledger and confidence layer:
 
 | Key | Evidence context | Channel | Min episodes | Extra threshold |
 | --- | --- | --- | ---: | --- |
@@ -327,7 +347,18 @@ computation; risky-but-valid values are not coerced toward a safe default.
 
 ## Confidence, effective sample count and contradictions
 
-`Status: Planned`
+`Status: Partial`
+
+PBI 294 implements the pure confidence layer in `src/sim/evidence.js`
+(`tests/evidence.test.mjs`): `computeEffectiveEpisodes`,
+`evaluateEvidenceConfidence` and `ledger.evaluateConfidence(key, candidate)`
+with frame/correlation folding, exposure floors, `UNOBSERVED`/`WEAK`/`ZERO`/
+`OBSERVED` states, quality-derived confidence levels and uncertainty,
+episode-detail coverage checks (`MISSING_EPISODE_EXPOSURE`,
+`EPISODE_DETAIL_MISMATCH`), and moderate/severe contradiction handling
+(`DISPERSED_EPISODE_VALUES`, `CONTRADICTORY_EPISODE_VALUES`,
+`ACCEPTED_AND_REFUSED_OVERLAP`, `INVERTED_ESTIMATOR_INTERVAL`). Blend,
+estimators and pipeline integration remain planned.
 
 The confidence layer turns a candidate plus evidence read model into explicit
 quality, threshold, contradiction and uncertainty indicators. It never
@@ -773,10 +804,12 @@ upgrade a failure into success or fabricate a version id.
 
 ## Implementation map and integration points
 
-`Status: Planned`
+`Status: Partial`
 
-Suggested implementation order (`src/sim/parameters.js` now exists with the V1
-24-key catalog and 80-key schema; all other listed files do not exist in base):
+Suggested implementation order (`src/sim/parameters.js` and `src/sim/evidence.js`
+now exist with the V1 24-key catalog, 80-key schema, sufficiency thresholds,
+evidence ledger and confidence layer; the remaining listed files do not exist
+in base yet):
 
 1. **Catalog + base adapters** (`src/sim/parameters.js`, existing): exposes the
    80-key schema from [Parameters](PARAMETERS.md) with 24 V1 M definitions, 56
@@ -786,10 +819,11 @@ Suggested implementation order (`src/sim/parameters.js` now exists with the V1
    120 Hz tick samples, opportunity registry, eligibility windows, artifact
    filter, normalization, compaction and mode/segment events. Wire segment
    open/close from accepted mode transitions in `src/main.js`.
-3. **Evidence + estimators** (`proposed: src/sim/learning.js`): evidence ledger,
-   six estimator families (speed/pacing, longitudinal, following, signals,
-   stop/yield, lane), effective count/confidence/blend and atomic candidate
-   validation.
+3. **Evidence + estimators** (`src/sim/evidence.js` implemented foundation for
+   the evidence ledger, sufficiency thresholds, effective count/confidence and
+   contradictions, PBI 294; `proposed: src/sim/learning.js` for six estimator
+   families — speed/pacing, longitudinal, following, signals, stop/yield, lane —
+   blend and atomic candidate validation).
 4. **Worker queue + pipeline** (`proposed: src/sim/learning.js` + a worker entry
    module): bounded serial queue/governor, same-generation recomposition,
    closed pipeline statuses, live closed-segment adapter and cost/determinism
