@@ -224,6 +224,9 @@ per map/intersection system and one authoritative rules pass per tick.
 - Long authored cycles (33–59 phases per intersection) can create multi-minute
   queues. The adapter MUST NOT invent green extensions, shorten phases or force
   a release while the signal is red.
+- Pure signal controller and road-context publication foundation implemented in
+  PBI 305 (`src/sim/autonomy/signals.js`, `tests/signals-stops.test.mjs`); the
+  live rules adapter remains planned.
 
 ### 3.2 Stop rules producer
 
@@ -236,6 +239,9 @@ per map/intersection system and one authoritative rules pass per tick.
   on the real crossing segment.
 - A release latch per opportunity prevents micro-movement jitter from
   restarting full-stop proof or re-emitting events.
+- Pure stop-rules producer implemented in PBI 305
+  (`src/sim/autonomy/stop-rules.js`, `tests/signals-stops.test.mjs`); the live
+  rules adapter remains planned.
 
 ### 3.3 Priority sidecar from the real map
 

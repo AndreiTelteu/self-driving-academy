@@ -722,7 +722,19 @@ Cooldown and commitment:
 
 ### 7.1 Signal controller
 
-Status: Planned
+Status: Partial
+
+- Implemented in PBI 305 as pure CPU module `src/sim/autonomy/signals.js`
+  (`createSignalController`, `durationSecondsToTicks`, `SIGNAL_STATES`,
+  `SIGNAL_LIMITS`, `SIGNAL_REASON`): whole-program validation including
+  geometric movement conflict pairs on GREEN phases, `ceil(durationS * 120 -
+  1e-9)` ticks on the declared 120 Hz base, consecutive-tick `step(tick)` with
+  exact `nextChangeTick` phase changes, idempotent repeats, ordered
+  `SIGNAL_PHASE_CHANGED` events carrying changed movement states, listener
+  failure suspension with remaining-batch retry and no rollback, per-movement
+  queries, 120 Hz context publication snapshots and idempotent disposal,
+  covered by `tests/signals-stops.test.mjs`. Live rules-adapter wiring and
+  actor consumption remain planned.
 
 The signal controller is a pure CPU state machine owning only the authored
 program and phase state; it holds no vehicle list.
@@ -752,7 +764,19 @@ program and phase state; it holds no vehicle list.
 
 ### 7.2 Signal policy
 
-Status: Planned
+Status: Partial
+
+- Implemented in PBI 305 as pure CPU module `src/sim/autonomy/signal-policy.js`
+  (`createSignalPolicy`, `readSignalPolicyParameters`,
+  `deriveSignalOpportunityKey`) plus deterministic sampling helpers in
+  `src/sim/autonomy/opportunity-sampling.js` (`deriveOpportunitySeed`,
+  `randomUnit`): profile-key reading with fail-closed diagnostics, green
+  release and stationary start-delay hold, per-opportunity compliance sampling
+  and latching (`red-compliance`, sample index 0), compliant approach/hold
+  commands, non-compliant late-red brake horizon vs `CROSS_RED_BY_PROFILE`,
+  explicit `NO_AUTHORED_STOP_LINE` limitation, `NO_SIGNAL` and
+  `UNKNOWN`/`UNAVAILABLE` fail-closed paths, covered by
+  `tests/signals-stops.test.mjs`. Live rules-adapter wiring remains planned.
 
 Consumed keys:
 
@@ -789,7 +813,19 @@ Deterministic sampling and decisions:
 
 ### 7.3 Stop rules and stop proof
 
-Status: Planned
+Status: Partial
+
+- Implemented in PBI 305 as pure CPU module `src/sim/autonomy/stop-rules.js`
+  (`createStopRules`, `deriveStopOpportunityId`): authored finite transversal
+  line validation with `SIGNAL`/`CROSSWALK` exclusion, nearest-ahead selection
+  in the same lane with lexical tie-break, stable opportunity IDs,
+  `STOP_APPROACH`/`FULL_STOP`/`STOP_LINE_CROSSED` events, 120 Hz stationary
+  dwell proof with cumulative displacement, missing-tick/discontinuity/
+  incarnation invalidation and full-stop release latch, finite-line crossing
+  geometry, idempotent same-tick repeats, stale/conflict rejection, bounded
+  live vehicles/identities with tombstones and epoch reset, covered by
+  `tests/signals-stops.test.mjs`. Live rules-adapter consumption remains
+  planned.
 
 Only authored lines with `kind = STOP` become stop zones; `SIGNAL` and
 `CROSSWALK` lines are excluded. A line is finite, transversal to the lane, with
@@ -829,7 +865,17 @@ Selection and proof defaults:
 
 ### 7.4 Stop policy
 
-Status: Planned
+Status: Partial
+
+- Implemented in PBI 305 as pure CPU module `src/sim/autonomy/stop-policy.js`
+  (`createStopPolicy`, `readStopPolicyParameters`, `stopBehaviorFacts`):
+  per-opportunity `full-stop` sampling and role latch (`FULL`/`ROLLING`),
+  approach/hold/dwell-progress/inclusive dwell-satisfied release, roll-through
+  reason, crossed reporting, leader/queue stop isolation from STOP intent,
+  compressed `stopRule: STOP_RULE_BY_PROFILE` behavior facts preserving the
+  red-signal fact and profile-version fencing, fail-closed bounds and
+  diagnostics, covered by `tests/signals-stops.test.mjs`. Live actor and
+  rules-adapter wiring remains planned.
 
 Consumed keys:
 

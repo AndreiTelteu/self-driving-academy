@@ -84,6 +84,10 @@ Pure longitudinal controller at the fixed 120 Hz tick (PBI 303, AUTOPILOT.md §6
 - Exports: `readLongitudinalParameters()`, `createLongitudinalController()`, `LONGITUDINAL_VERSION`, `LONGITUDINAL_DEFAULTS`, `LONGITUDINAL_LIMITS`, `LONGITUDINAL_CONTROL_PARAMETER_KEYS`, `LONGITUDINAL_PARAMETER_KEYS`, `LONGITUDINAL_VEHICLE_CLASSES`, `LONGITUDINAL_SERVICE_BRAKE_MPS2`, `LONGITUDINAL_REASON`, `LONGITUDINAL_DIAGNOSTIC`
 - Imports: `../events.js`, `./cruise-targets.js`, `./policy-profile.js`
 
+### `src/sim/autonomy/opportunity-sampling.js`
+Deterministic per-opportunity sampling helpers for traffic policies (PBI 305).
+- Exports: `deriveOpportunitySeed()`, `randomUnit()`, `OPPORTUNITY_SAMPLING_VERSION`, `OPPORTUNITY_SAMPLING_LIMITS`
+
 ### `src/sim/autonomy/policy-profile.js`
 Pure policy-profile compilation for autonomy policy consumers (PBI 303).
 - Exports: `compilePolicyProfile()`, `readRequiredProfileParameters()`, `POLICY_PROFILE_VERSION`, `POLICY_PROFILE_LIMITS`, `POLICY_PROFILE_REASONS`
@@ -103,9 +107,29 @@ Deterministic A* route planner over the directed lane graph.
 Semantic map data: validation, immutable normalization and deterministic 120 m grid generation.
 - Exports: `deterministicHash()`, `validateMapData()`, `createGridMap()`, `MAP_SCHEMA_VERSION`, `ACCESS_CLASSES`, `MAP_LIMITS`
 
+### `src/sim/autonomy/signal-policy.js`
+Pure deterministic traffic-signal policy (PBI 305, AUTOPILOT.md §7.2).
+- Exports: `deriveSignalOpportunityKey()`, `readSignalPolicyParameters()`, `createSignalPolicy()`, `SIGNAL_POLICY_VERSION`, `SIGNAL_PARAMETER_KEYS`, `SIGNAL_POLICY_DEFAULTS`, `SIGNAL_POLICY_LIMITS`, `SIGNAL_POLICY_STATUS`, `SIGNAL_POLICY_ACTION`, `SIGNAL_POLICY_REASON`, `SIGNAL_POLICY_DIAGNOSTIC`
+- Imports: `../events.js`, `./policy-profile.js`, `./opportunity-sampling.js`
+
+### `src/sim/autonomy/signals.js`
+Pure deterministic traffic signal controller and context publication (PBI 305, AUTOPILOT.md §7.1).
+- Exports: `durationSecondsToTicks()`, `createSignalController()`, `SIGNALS_VERSION`, `SIGNAL_TICK_HZ`, `SIGNAL_FIXED_DT`, `SIGNAL_STATES`, `SIGNAL_LIMITS`, `SIGNAL_REASON`
+- Imports: `../events.js`
+
 ### `src/sim/autonomy/spatial-index.js`
 Mutable semantic 3D spatial index for vehicles, obstacles and zones.
 - Exports: `createSpatialIndex()`, `SPATIAL_INDEX_LIMITS`, `SPATIAL_KINDS`
+
+### `src/sim/autonomy/stop-policy.js`
+Pure deterministic STOP-line policy and behavior-fact helper (PBI 305, AUTOPILOT.md §7.4).
+- Exports: `readStopPolicyParameters()`, `createStopPolicy()`, `stopBehaviorFacts()`, `STOP_POLICY_VERSION`, `STOP_POLICY_PARAMETER_KEYS`, `STOP_POLICY_DEFAULTS`, `STOP_POLICY_LIMITS`, `STOP_POLICY_STATUS`, `STOP_POLICY_ACTION`, `STOP_POLICY_REASON`, `STOP_POLICY_ROLE`, `STOP_POLICY_LEADER_STOP`, `STOP_POLICY_DIAGNOSTIC`
+- Imports: `../events.js`, `./behavior-fsm.js`, `./policy-profile.js`, `./opportunity-sampling.js`
+
+### `src/sim/autonomy/stop-rules.js`
+Authored STOP lines, approach/opportunity selection and stop-proof producer (PBI 305, AUTOPILOT.md §7.3 and TRAFFIC.md §3.2).
+- Exports: `deriveStopOpportunityId()`, `createStopRules()`, `STOP_RULES_VERSION`, `STOP_RULES_DEFAULTS`, `STOP_RULES_LIMITS`, `STOP_LINE_KINDS`, `STOP_RULE_EVENT_TYPES`, `STOP_RULES_STATUS`, `STOP_RULES_REASON`
+- Imports: `../events.js`, `./semantic-map.js`, `./lane-graph.js`
 
 ### `src/sim/autopilot.js`
 Demo autopilot: converts a race/car pair into player-style inputs.
