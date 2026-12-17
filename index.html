@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <meta name="description" content="SHUTO / EDENFALL — a procedural, single-page Three.js street-racing scene. Local, agent-friendly copy.">
+  <title>SHUTO / EDENFALL</title>
+  <link rel="stylesheet" href="/src/ui/styles.css">
+  <!-- Three.js r160 UMD build. Must execute before the module graph. -->
+  <script src="/vendor/three.min.js"></script>
+</head>
+<body>
+  <!-- WebGL presentation surface (post stack), optional WebGPU preview, and 2D HUD. -->
+  <canvas id="gl" class="screen"></canvas>
+  <canvas id="gpu" class="screen" hidden></canvas>
+  <canvas id="hud"></canvas>
+
+  <!-- Touch controls: pointer events feed the same key set as the keyboard. -->
+  <div id="touch">
+    <div><button data-code="KeyA">◀</button><button data-code="KeyD">▶</button></div>
+    <div><button data-code="Space">DRIFT</button><button data-code="KeyS">BRK</button><button data-code="KeyW">GAS</button></div>
+  </div>
+  <button id="mobileMenu" aria-label="Menu">☰</button>
+
+  <!-- Pause / options panel. Populated by src/ui/hud.js. -->
+  <div id="pause" hidden>
+    <div id="panel">
+      <div class="eyebrow">SHUTO &nbsp; / &nbsp; EDENFALL</div>
+      <h1>PIT LANE</h1>
+      <div id="options"></div>
+      <p id="help"></p>
+    </div>
+  </div>
+
+  <!-- Photo studio overlay. Driven by src/ui/photo.js. -->
+  <div id="studio" hidden>
+    <div>
+      <b>SHUTO　/　STUDIO</b>
+      <span id="readout"></span>
+      <button data-studio="KeyU">U　 SAVE PNG</button>
+      <button data-studio="KeyI">ESC　 EXIT</button>
+    </div>
+    <i id="reticle"></i>
+    <div>
+      <span>WASD　 MOVE　　 Q E　 HEIGHT　　 SHIFT　 FAST　　 DRAG　 LOOK　　 SCROLL　 ZOOM<br><em>CLICK　 FOCUS　　 B　 LENS　　 + / −　 EXPOSURE　　 R　 RESET　　 H　 HIDE CONTROLS</em></span>
+    </div>
+  </div>
+
+  <!-- Boot screen. Updated by src/main.js through #stage / #bar. -->
+  <div id="loading">
+    <section>
+      <div class="logohead"><span>//</span>SHUTO</div>
+      <div class="sub">EDENFALL</div>
+      <div class="progress"><div id="bar"></div></div>
+      <div id="stage">STARTING ENGINE</div>
+    </section>
+  </div>
+
+  <script type="module" src="/src/main.js"></script>
+</body>
+</html>

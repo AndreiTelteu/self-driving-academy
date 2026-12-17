@@ -1,0 +1,385 @@
+# Architecture
+
+## Big picture
+
+The app is a single Three.js scene assembled by one composition root. There is
+no framework, no bundler, no TypeScript build and no runtime dependency: `index.html`
+loads the vendored Three.js UMD build, then `src/main.js` as an ES module. Every
+other file under `src/` is a domain module that exports a factory (except the
+`Eden` geometry helper, immutable constants and the crash bootstrap).
+
+```
+index.html                     DOM shell: #gl, #gpu, #hud, touch, #pause, #studio, #loading
+  ├─ vendor/three.min.js       r160 UMD → globalThis.THREE
+  ├─ src/ui/styles.css
+  └─ src/main.js (module)
+       imports core / render / sim / world / fx / ui
+       calls factories in world order
+       owns input, camera, frame loop and the sim API
+```
+
+`src/core/three.js` is the only place that reads the UMD global. Everything else
+imports `{ THREE }` from it, so swapping to an ESM Three build later is a
+one-file change.
+
+## Repository layout
+
+```
+index.html                 DOM + boot overlay + HUD/studio/pause elements
+vendor/three.min.js        Three.js r160 UMD (MIT)
+public/assets/packs/       10 binary Blender packs + manifest.json
+src/main.js                composition root, frame loop, input, camera, sim API
+src/core/                  three boundary, pack loader, runtime, Eden geometry, crash
+src/render/                surface, HDR optics (+ optional WebGPU), sun study
+src/sim/                   driver physics, race director, demo autopilot
+src/world/                 city, streets, arcology, tidal, biome, population,
+                           fleet, traffic, car, wyrm, props, train
+src/fx/                    AudioWorklet synthesis, rain/spray/skid effects
+src/ui/                    canvas HUD, north-up atlas, photo studio, styles
+tools/                     static server, manifest, code map, verify, smoke
+Docs/                      current technical docs + legacy docs (see Docs/README.md)
+artifacts/                 ignored smoke-test output (smoke.png)
+```
+
+## Boot sequence
+
+1. `src/core/crash.js` is imported first: installs `error` / `unhandledrejection`
+   handlers and paints failures onto the loading overlay (`crash()` is exported).
+2. `loadPacks()` fetches `public/assets/packs/manifest.json`, then all ten
+   `.bin` packs in parallel, updating the progress bar.
+3. WebGL2 and float colour buffer capability check
+   (`EXT_color_buffer_float` or `EXT_color_buffer_half_float`); thrown errors
+   are shown on the boot overlay.
+4. Renderer (`WebGLRenderer` on `#gl`, `antialias: false`, high-performance),
+   `createOptics(renderer, #gpu, url.has('gl'))`, scene, fog, three lights
+   (hemisphere + key + rim) and the source-radiance clamp shader patch.
+5. `createSurface(scene)`: sky dome, reflection target, procedural asphalt/noise
+   uniforms. Must run before tidal (tidal updates surface uniforms).
+6. World construction in dependency order:
+   `city → arcology → tidal → biome → streets → train → props → population → wyrm`.
+   `city` writes its atlas, roof gardens and plot lists into `runtime.city`;
+   `arcology` and `tidal` append plantable `bioSpots`; `biome` consumes them.
+7. `createLife(scene)` (traffic/rivals), `createRace(scene)`, `createSound()`,
+   `createEffects(scene, camera)`, `createDriver(0)` reset at `(-3, 68, 0)`,
+   photo studio and the player car (`useCar()`; HUD and atlas later).
+8. `weather(0)`, `sync(0)`, `createSunStudy(...)`, initial full probe
+   `takeProbe(true)`, first paint, loading overlay fade.
+9. During the first painted frame the `sim` API is assigned and copied onto
+   `runtime.sim`; under `?test` extra debug handles are attached and
+   `window.sim` is exposed.
+
+Anything that throws lands on the boot overlay with the message; the smoke test
+reads the same overlay state.
+
+## Module graph
+
+`Docs/CODE_MAP.md` is generated from source headers, exports and imports by
+`npm run docs:map`. Do not edit it by hand. Domain shape:
+
+- **core** — `three` (THREE boundary), `packs` (fetch + `getPack`, `packIndex`),
+  `runtime` (the only cross-domain mutable state), `geometry` (`Eden`: quantised
+  binary mesh decoder + shared `finish` shader material), `crash`.
+- **render** — `surface` (road shader, planar mirror, sky dome, puddle normals),
+  `optics` (HDR render target + GLSL post stack with optional WebGPU chain),
+  `sun` (single texel-snapped shadow frustum).
+- **sim** — `driver` (pure 120 Hz two-axle vehicle model), `race` (4 route
+  datasets, gates, laps/times, rival AI, ranking, checkpoint markers),
+  `autopilot` (pure-pursuit demo inputs).
+- **world** — `city` (retail fabric, 4096² procedural atlas, plots), `streets`
+  (kerbs, sidewalks, signals, vending, viaduct, 2048² street atlas), `arcology`
+  (Senbon/Suiren towers, arcades, skybridges), `tidal` (cliffs, canal, cascades,
+  waterfalls), `biome` (plants, birds, butterflies), `population` (residents and
+  service agents), `fleet` + `traffic` (instanced cars and lane simulation),
+  `car` (player/rival car + cockpit), `wyrm` (rain serpent), `props` (street
+  furniture), `train` (Aoba Line).
+- **fx** — `sound` (AudioWorklet DSP: engine, tyres, road, rain, waterfalls,
+  train, wyrm), `effects` (rain, spray, skid trails).
+- **ui** — `hud` (instruments, minimap, menu/results), `atlas` (north-up map +
+  fast travel), `photo` (still camera studio).
+
+## Coordinate and unit conventions
+
+- Metres, SI units throughout; all procedural geometry is authored in metres.
+- Forward is **−Z**, right is **+X**, up is **+Y**.
+- Yaw and steering are positive to the driver's right.
+- Street blocks repeat on a 120 m grid; junctions sit at multiples of 120 and
+  the drivable world is bounded to roughly ±600 m (±635 m wall limit).
+- The simulation runs at a fixed **120 Hz** step (`fixed = 1 / 120`); rendering
+  interpolates `previous → state` with a `dtBank` remainder.
+- Render layers: layer 1 holds fine detail omitted from the cubemap probe (still
+  drawn in the planar reflection); layer 2 holds enclosed cabin geometry that
+  road/reflection cameras never see (main camera enables both).
+
+## Frame loop
+
+```
+input() / studio.tick()         keyboard + gamepad + touch → controls (or studio camera)
+advance(dt)                     weather + toast timer + fixed 120 Hz loop:
+                                autopilot → driver.step → race.update
+sync(dt)                        interpolate display state; car pose/wheels; camera;
+                                city/streets/layers; rival cars; traffic; effects
+renderer.info.reset()
+takeProbe(false)                cubemap reflection faces (1 per frame, 2 on Ultra)
+lighting.aim(camera, ...)       snap/orient shadow frustum; request shadow update
+surface.render(...)             wet road + planar mirror render pass
+lighting.bind(camera, rain)     bind shadow depth into surface/optics uniforms
+rearView()                      rear-view mirror target when in cockpit/studio
+effects.show(true)
+optics.render(...)              scene render target → GLSL post stack or WebGPU chain
+effects.show(false)
+studio.after()
+hud.draw()                      2D instruments, map, toasts, results
+```
+
+Details:
+
+- Time step passed to `advance()` is clamped to 0.065 s; `dtBank` accumulates
+  and each fixed tick is 1/120 s. Pausing stops `advance()` and keeps rendering
+  only when `dirty` (or on first paint); the frame loop early-outs otherwise.
+- In `advance()` `race.update` runs every fixed tick; the player `driver.step`
+  is skipped during countdown/finish/cinematic. Autopilot (`pursue`) replaces
+  controls while racing with `race.demo`/autopilot active.
+- `sync()` then updates the car model, camera modes, city/street shaders, every
+  layer (`arcology`, `tidal`, `biome`, `props`, `population`, `train`, `wyrm`),
+  rival car meshes (only within 56 m of the player), traffic and effects.
+- Adaptive quality (`params.quality === 0`) samples frame times and adjusts the
+  render scale between 0.70 and 1.00 based on FPS thresholds (<53 down, >71 up).
+
+## Runtime state
+
+`src/core/runtime.js` is intentionally tiny:
+
+| Field | Writer | Readers |
+| --- | --- | --- |
+| `sim` | `main.js` | `surface` (quality gate), `?test` debug |
+| `city.atlas` | `city.js` | `arcology` |
+| `city.gardens` | `city.js`, `arcology.js` | `biome` |
+| `city.sites` | `city.js` | `arcology` |
+| `city.bioSpots` | `arcology.js`, `tidal.js` | `biome` |
+| `skywellSources` | `tidal.js` | `sound.js` |
+
+Everything else is passed explicitly through factory arguments. Implicit game
+globals (`window.sim`, `window.ARCAtlas`, `window.bioSpots`, `window.EDEN_DATA`,
+`window.GARAGE`, `window.FLEET`, `window.createX`, …) are banned outside the
+documented `?test` bridge in `main.js` and fail `npm run verify`.
+
+## Simulation
+
+### Vehicles (`src/sim/driver.js`)
+
+`createDriver(index)` returns `{ state, reset(x, z, yaw), step(dt, inputs, wet, traffic) }`.
+`index 0` = Akari R, `index 1` = Kai GT. Pure SI model, no graphics/audio/time
+dependencies, deterministic for a fixed 120 Hz `dt`.
+
+- State keys: `x, z, yaw, vx, vz, yawRate, speed, angle, steer, brake, gear, rpm,
+  load, slip, drift, impact, shift, heave, pitch, roll, wheels[4], distance,
+  wheelspin, passL, passR, passHz`.
+- Dynamic bicycle model with dual-clutch gearbox, saturating tyre forces, wet
+  grip scaling, engine braking/reverse hold, three-disc hull collision against
+  circuit walls/120 m block corners and nearby traffic, plus a damped sprung
+  mass generating heave/pitch/roll and impact response.
+- `inputs` = `{ gas, brake, turn, handbrake }`; `reset()` re-seeds the state.
+
+### Race (`src/sim/race.js`)
+
+`createRace(scene)` returns the mutable race record (`mode`, `demo`, `index`,
+`time`, `rank`, `next`, `ai[]`, `progress`, `best`, `isPB`, `remaining`,
+`toGate`, `turn`, `offRoute`, `wrongWay`, `start()`, `stop()`, `respawn()`,
+`finish()`, `update()`). `createRace(null)` supports scene-free CPU tests.
+
+- Four sprint routes on the 120 m grid: **Neon Sprint** (Rookie), **Tower Run**
+  (Club), **Outer Loop** (Pro), **Shio Circuit** (Endurance).
+- Mode flow: `free → countdown → racing → finish → free`. Countdown lasts 3 s,
+  gate crossings are resolved in the segment/plane sense (frame-rate
+  independent), and 3 AI rivals (lanes, cornering, junction yielding, traffic)
+  complete the 4-car field.
+- Best times persist per route in `localStorage` under `shuto.sprint.v1.<index>`;
+  checkpoint/finish markers are placed in the scene from the `props` pack.
+- `src/sim/autopilot.js` (`pursue(model, race, car, wet)`) returns
+  `{ gas, turn, brake }` for the showrun demo; it reads only its arguments.
+
+### Traffic and world life (`src/world/traffic.js`, `fleet.js`)
+
+- `fleet` pack: 5 body designs × 3 LODs, converted into shared indexed
+  `BufferGeometry` per body/LOD by `loadFleet()`.
+- `createLife(scene)` simulates lane traffic on a closed loop around the street
+  grid (lane spacing, red-light stop lines, car-following, player avoidance) and
+  draws it through 15 instanced batches with capacity 112 cars, plus wheel spin,
+  light overlays, lens flares and contact shadows. Traffic simulation/minimap
+  data runs even outside the view cone.
+- `life.rivals` hosts the 3 race AI car meshes, driven by `race.ai`.
+
+## Rendering
+
+### Optics (`src/render/optics.js`)
+
+`await createOptics(renderer, gpuCanvas, forceGL)` renders the scene into a
+half-float `WebGLRenderTarget` (depth texture) and presents it through a
+fullscreen shader. `forceGL` (URL `?gl`) skips WebGPU.
+
+- The GLSL path runs the scene pass, then a custom post shader: depth-based SSAO,
+  selective-focus depth of field (photo studio aperture), sun-frustum
+  volumetric shafts, windshield rain/wiper shader when in cockpit, bloom taps,
+  soft sharpening, filmic tone mapping, vignette/exposure and color grading.
+- If `navigator.gpu` is available (and `?gl` is absent), the GL framebuffer is
+  copied into a WebGPU post chain (prefilter + 4-level downsample/bloom + final
+  composite with FXAA, filmic tonemap, lens flare, grain); any failure falls
+  back to the GL path. `optics.mode` reports `WebGPU` or `WebGL2`.
+- `resize(w, h, msaa)` sets the main render target; MSAA is 0 / 2 / 4 samples
+  for quality 0/3, 1, 2.
+- `optics.sun` is the shared uniform bridge written by `sun.js`.
+
+### Surface and atmosphere (`src/render/surface.js`)
+
+- 1800 × 1800 m procedural road plane with shader-generated markings, puddles,
+  wetness, rain ripples, reflections, car headlights/taillights, street lamps
+  and tyre spray; sky dome shader with volumetric mist, sun/moon disk, clouds and
+  stars. A 512² procedural noise texture drives puddles/clouds.
+- Planar mirror: a mirrored camera renders the scene to a half-float target
+  (layers 0+1; only layer 0 on Performance quality). Up to 12 nearby traffic
+  light sources (within 90 m) feed road lighting.
+- `surface.render()` updates weather/time uniforms, mirrors the camera and
+  renders the reflection target before the main pass.
+
+### Sun and probes (`src/render/sun.js`, `src/main.js`)
+
+- One directional shadow frustum (±59 m ortho, far 335, PCF soft) follows the
+  camera ahead by 24 m, snapped to shadow texels. Shadow map size is 1536²
+  (quality 0/1), 2048² (Ultra), 1024² (Performance); `shadowMap.autoUpdate` is
+  off and only `aim()` requests updates (every 2 frames on Adaptive, 3 on
+  Performance, every frame otherwise). Plants/architecture use custom depth
+  materials.
+- Two cube render targets (128² environment, 256² street probe) use half-float
+  faces. The initial frame renders full probes; afterwards one face per frame
+  (two on Ultra) refreshes the street probe used by car paint/glass shaders,
+  cycling face order `[0, 1, 4, 5, 0, 1, 4, 5, 2]` (down face omitted; up face
+  once per cycle). Quality 0 at scale <0.84 and Performance update every 2 frames.
+- `rearView()` renders a 768 × 256 mirror target when the cockpit camera is
+  active or in photo studio; rear-view/wing mirror meshes swap to a feed shader
+  displaying it.
+- Weather (`weather(dt)` in `main.js`) couples `rain`, `wet`, scene fog,
+  hemisphere/key/rim light intensities, sun dusk uniform and fog colours to the
+  selected sky/weather presets. A source-radiance clamp on
+  `THREE.ShaderChunk.opaque_fragment` keeps outlying pixels finite.
+
+## Audio and effects
+
+- `src/fx/sound.js` contains a self-contained DSP synthesizer serialized into an
+  AudioWorklet (or direct fallback): stereo engine model for both cars (gears,
+  load, rpm, wet/slip, impacts, exhaust pops, turbo flutter), tyre/road noise,
+  rain layer, biome layer and spatial sources. `unlock()` resumes audio on the
+  first gesture; `update()` consumes the simulation state each frame; `biome()`
+  reads `runtime.skywellSources` (waterfalls published by `tidal.js`) plus train
+  and wyrm positions. Muted while paused, muted or in photo studio.
+- `src/fx/effects.js` owns the hidden `Atmospherics` group: 14,500 instanced
+  rain drops, a 520-particle spray pool, and a 600-segment skid ribbon. The
+  group starts hidden; `main.js` shows it before `optics.render()` and hides it
+  afterwards, so it participates in the scene pass but not the HUD/studio
+  overlay.
+
+## UI
+
+- `src/ui/hud.js` paints the 2D HUD on `#hud`: brand, route/event name, time,
+  progress bar, position/rank, gate navigation, wrong-way/off-route warnings,
+  drift points/combo, weather, speed/RPM/gear instruments, circular minimap,
+  results and toasts. `panel()` rebuilds the DOM `#options` pause menu from the
+  `options`/rows in `main.js` and `hud.key()` handles keyboard menu navigation.
+- `src/ui/atlas.js` appends a fullscreen canvas map (z-index 7) with districts,
+  route overlays, landmarks and fast travel; opening it pauses input, clicking a
+  landmark calls `main.js` `resetAt(pos)`. `Tab` toggles, `Q`/`R`/`Home`/`Esc`
+  work while open.
+- `src/ui/photo.js` is a free-fly still camera studio (`I`): WASD/QE movement,
+  drag look, scroll zoom, click focus, `B` aperture cycle (OFF, f/8, f/4, f/2),
+  `+/-` exposure, `R` reset, `H` hide panel, `U` save PNG, `I`/`Esc` exit.
+- `src/ui/styles.css` styles the boot overlay, touch controls, pause panel and
+  photo studio.
+
+## Game modes and controls
+
+- `params`: `light` (Afterglow/Blue hour/Nightfall/Sunrise), `quality`
+  (Adaptive/High/Ultra/Performance), `cam` (Chase/Low chase/Bonnet/Cockpit/Wide/
+  Driver cam), `weather` (Dynamic/Clear/Drizzle/Storm), `vehicle` (Akari R/
+  Kai GT), `color` (6 paints), `hud`, `muted`, `paused`, `fps`, `route`, `serpent`.
+- Keyboard commands in `main.js`: `KeyI` photo, `Home` home gate, `KeyL` sky,
+  `KeyJ` tour, `KeyR`/`Enter` race, `KeyY` demo, `KeyQ` route, `KeyT` weather,
+  `KeyC` cam, `KeyG` vehicle, `KeyV` color, `KeyH` hud, `KeyB` recover, `KeyF`
+  fullscreen, `KeyM` muted, `F3` fps, `KeyX` free drive, `Escape`/`KeyP` pause,
+  `Tab` atlas. Gamepad buttons/axes and touch buttons feed the same bindings.
+- Camera modes `updateCamera(dt)` include orbit drag, look-back with Shift,
+  speed-dependent FOV/distance, 120 m junction wall clamping, cockpit/driver-cam
+  eye positions and impact/heave/pitch/roll shake. `aerial()` is a 48 s,
+  6-shot cinematic tour (street, tower, wyrm, tidal, arcology, overview).
+- Drift scoring accumulates `combo` while drifting, banks points after 0.65 s
+  grace (min 10 points for a toast), and resets on heavy impact.
+- `recover()` snaps to the nearest 120 m junction lane or `race.respawn()`;
+  `resetAt()` re-seeds driver/display/previous state.
+
+## Assets
+
+Ten binary packs hold 192 meshes (≈524k vertices, 13.9 MB). Formats are
+documented in `Docs/DATA_FORMATS.md`; the authoritative inventory (names,
+counts, hashes, bounds, styles) is `public/assets/packs/manifest.json`.
+Decoders live next to their domain:
+
+- `core/geometry.js` — generic quantised `mesh` packs (arcology, driver,
+  population, props, tidal, train, wyrm) and `Eden.mat/mesh/instances`;
+- `world/car.js` — `garage` (Akari R, Kai GT, wheels) plus generated water
+  normals, plates, dials and lens scatter;
+- `world/fleet.js` — `fleet` (5 designs × 3 LODs);
+- `world/biome.js` — `biome` (header + 1024² atlas + compact vegetation verts).
+
+All other textures, atlases, HUD art and audio are procedural (see
+`Docs/ASSETS.md`). Never edit `.bin` files by hand; rebuild the manifest with
+`npm run assets:manifest`.
+
+## Performance model
+
+- Heavy systems are GPU-instanced: architecture, foliage, population, traffic,
+  props, train, wyrm. Avoid per-frame mesh creation.
+- Width/DPR caps by quality: Adaptive (`q0`) mobile 1240 px else 2200 px with
+  dynamic scale 0.70–1.00; High 2000 px; Ultra 3200 px with MSAA 4; Performance
+  1366 px at 0.88 scale, mirror 0.36, 1024² shadows, probe every second frame.
+- Planar reflection renders between 0.55 and 0.82 of output width (0.36 on
+  Performance); shadow map and cubemap probe are the next most expensive items
+  and are throttled by quality.
+- Layer 1 excludes fine detail from the cubemap; layer 2 excludes cabin
+  interior geometry from road/reflection cameras.
+
+## Tooling and verification
+
+- `tools/serve.mjs` — dependency-free static server (root serving, proper MIME
+  types, COOP/COEP/CORP headers, `PORT` env override, port 5173 default).
+- `tools/build-pack-manifest.mjs` — regenerates `public/assets/packs/manifest.json`
+  (size, SHA-256, header bytes, mesh inventory, styles, designs).
+- `tools/build-code-map.mjs` — writes `Docs/CODE_MAP.md`.
+- `tools/verify.mjs` — checks manifest hashes/sizes/headers, `node --check` on
+  every `src/**/*.js`, relative import/export resolution, forbidden implicit
+  globals, and static `getPack`/`Eden.*` asset references.
+- `tools/smoke.mjs` — starts the server, launches local Chrome/Chromium (or
+  `CHROME_PATH`) headless, waits for first frame (`sim.data().frames`), drives
+  race/pause/map/photo interactions, fails on console/page errors, writes
+  `artifacts/smoke.png`.
+
+## `?test` API
+
+Under `?test`, `window.sim` is the same object as `runtime.sim` plus debug
+handles: `params, options, race, action, pause, notice, controls, keys, state,
+car, studio, cinema, started, autopilot, ui, data()` and, attached on first
+paint: `studioControls, layers, train, wyrm, population, tidal, arcology, biome,
+props, scene, renderer, camera, resetAt, surface, life, city, streets, optics,
+driver, probeRT, envRT, advance, sync, atlas, hud`. `sim.data()` returns frames,
+fps/p99, resolution, optics mode, draw calls/triangles, clock, player pose/speed,
+weather, race mode/rank and traffic count.
+
+## Extension points
+
+- **New world object**: add a mesh to a pack + manifest, decode via `Eden`
+  (or a domain decoder), build an instanced batch, return `{ group, update }`,
+  and call the factory from `main.js` in the right order.
+- **New gameplay mode**: extend `race.js` or add a module returning
+  `start/stop/update/respawn`; wire it in `main.js` and the HUD option/menu map.
+- **New camera**: extend `updateCamera()` / `aerial()`; photo mode is separate.
+- **New render feature**: `render/optics.js` owns the post stack; `surface.js`
+  owns ground/reflection; `sun.js` owns shadows. Keep the pass order above.
+- **New key / menu option**: add to `options` or the `commands` map in
+  `main.js`; the pause panel is generated from those definitions.
