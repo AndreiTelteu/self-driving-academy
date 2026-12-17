@@ -1,0 +1,11 @@
+{
+  "id": "328",
+  "criteriaSatisfied": true,
+  "result": "Pure mission tracker in src/sim/missions.js: versioned closed definition schema, ACTIVE/COMPLETED/FAILED instances with stable missionInstanceId, closed close reasons, eight objective types computed only from validated events/ticks, authoritative tick windows via advance(tick), incident budget from real COLLISION events, replay/attempt identities and caps, bounded event identity registry (DUPLICATE status without progress, EVENT_ID_CONFLICT on conflicting reuse) and idempotent bounded reward registry (grant at most once, retained across reset/restore), verified atomic snapshot/restore rejecting tampered/skipped-attempt/stale-tick snapshots. 21 deterministic tests and updated docs/CODE_MAP.",
+  "limitations": "No functional limitations within PBI 328 scope; pure module not wired into main.js/UI/persistence yet per scope. Planned consumers remain PBI 329 (reward/XP/unlocks), 330/331 evaluators, 332 campaign/tutorial, 333 daily, 334/335 challenges, 350 panels, 340/342 checkpoint/.sdasave, 357 V2. Event identity registry evicts oldest FIFO at limits; reward registry fails closed at capacity to never lose reward idempotency.",
+  "checks": [
+    ["node", "tools/test.mjs", "missions"],
+    ["node", "tools/test.mjs"],
+    ["node", "tools/verify.mjs"]
+  ]
+}
