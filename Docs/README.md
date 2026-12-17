@@ -124,21 +124,53 @@ hud.draw()       HUD 2D
 | [../AGENTS.md](../AGENTS.md) | Manualul de operare pentru agenți |
 | [../THIRD_PARTY_NOTICES.md](../THIRD_PARTY_NOTICES.md) | Licențe (Three.js MIT) și provenance |
 
-## Documente istorice (neactualizate — candidate pentru ștergere)
+## Documente de design p?strate din versiunea anterioar?
 
-Restul fișierelor din `Docs/` provin din proiectul anterior **Self Driving
-Academy** (Babylon.js, TypeScript, Vite, Rapier, WebGPU/WebGL2 backend, PBI-uri,
-learning, economie, salvare etc.) și **nu mai sunt valabile** pentru codul curent.
-Nu sunt referite de codul sau tool-urile curente:
+Dup? cur??are au r?mas 92 documente din versiunea anterioar?
+**Self Driving Academy**. Nu descriu implementarea curent? ?i nu sunt surs? de
+adev?r pentru cod; sunt p?strate inten?ionat ca referin?? de design pentru
+sistemele pe care vrem s? le dezvolt?m peste baza nou?:
 
-- `01-produs-si-scope.md` … `32-companie-profit-si-evolutie.md` (32 documente
-  de plan vechi);
-- ~140 de documente de contract/modul vechi (ex. `game-shell.md`, `live-*.md`,
-  `vehicle-*.md`, `learning-*.md`, `profile-*.md`, `*policy*.md`);
-- `GAME_DESIGN.md` (planul Babylon.js), `driving-parameters.json`,
-  `performance-budgets.json`;
-- `Archive/` (planul inițial), `manual/` (manualul vechi);
-- `Evidence/` — dovezi istorice: ~45.000 de fișiere, ~3.5 GB.
+- **misiuni ?i progres**: `01-produs-si-scope.md`, `13-misiuni-si-progres.md`,
+  `23-misiuni-zilnice-si-experienta.md`, `28-provocari-random-si-revenire.md`,
+  `19-roadmap-si-decizii.md`;
+- **learning ?i profiluri**: `10-invatarea-stilului.md`, `11-catalog-parametri.md`,
+  `12-profiluri-si-propagare.md`, `14-experimente-si-indicatori.md`,
+  `learning-*.md`, `profile-*.md`, `*-estimator.md`, `candidate-validation.md`,
+  `evidence-confidence.md`;
+- **autopilot, trafic ?i reglement?ri**: `06-autonomie-si-trafic.md`,
+  `autonomy-scenarios.md`, `behavior-*.md`, `control-authority.md`,
+  `cruise-targets.md`, `following*.md`, `lane-*.md`, `lateral-controller.md`,
+  `longitudinal-control.md`, `route-planner.md`, `road-context.md`,
+  `signal-*.md`, `signals.md`, `stop-*.md`, `priority-rules.md`,
+  `yield-policy.md`, `blocked-recovery.md`, `decision-explanation.md`,
+  `simulation-scheduling.md`, `spatial-index.md`, `mode-controls.md`,
+  `three-modes.md`;
+- **taxi, livr?ri, flot? ?i economie**: `07-flota-si-curse.md`,
+  `dispatcher.md`, `ride-*.md`, `pickup.md`, `dropoff.md`, `eta.md`,
+  `fleet-*.md`, `live-*.md`, `manual-*.md`, `passenger-visual.md`,
+  `takeover-continuity.md`, `22-kpi-economie-si-review-uri.md`,
+  `32-companie-profit-si-evolutie.md`;
+- **telemetrie, salvare ?i servicii**: `09-telemetrie-si-oportunitati.md`,
+  `15-salvare-si-import-export.md`, `29-savefile-si-integritate.md`,
+  `telemetry-*.md`, `metric-service.md`, `comfort-metrics.md`,
+  `behavior-metrics.md`, `opportunity-ids.md`, `eligibility-windows.md`,
+  `vehicle-normalization.md`.
 
-Vezi lista detaliată și recomandările de curățare în răspunsul final / în
-istoricul Git.
+Aceste fi?iere pot con?ine referin?e la Babylon.js, TypeScript, Rapier, Vite,
+PBI-uri, module vechi (`src/...`) ?i linkuri c?tre dovezi ?terse. Trateaz?-le
+ca input de produs/design, nu ca specifica?ie a codului actual; c?nd un sistem
+este reimplementat pe baza nou?, documentul vechi trebuie rescris sau ?ters.
+
+### Ce a fost ?ters
+
+- documentele de engine/arhitectur?/UI/render/fizic?/performan?? ale versiunii
+  Babylon.js (`02`, `03`, `04`, `05`, `08`, `16`, `17`, `18`, `20`, `21`,
+  `24`, `25`, `27`, `30`, `31`, `GAME_DESIGN.md` ?i contractele vechi de
+  implementare);
+- `driving-parameters.json`, `performance-budgets.json`;
+- `Archive/`, `manual/`;
+- `Evidence/` ? 45.150 de fi?iere, ~3,5 GB de dovezi istorice.
+
+Documentele canonice curente r?m?n cele ?ase din tabelul de mai sus. Restul
+istoricului este disponibil ?n Git dac? apare nevoia s? recuper?m ceva.
