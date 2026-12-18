@@ -98,7 +98,7 @@ Follow [ARCHITECTURE.md](ARCHITECTURE.md) and
 | `src/sim/economy-tariff.js` (implemented foundation, PBI 323) | versioned SDA tariff schedules with closed fixed-point rounding, planned-route distance helper, frozen quote at accept, versioned service fee and verified bounded schedule/quote snapshot/restore; pure module not yet wired live |
 | `src/sim/economy-ledger.js` (implemented foundation, PBI 323) | commercial settlement ledger over frozen quotes and terminal rides: idempotent `ride-settled:<rideId>` collection, explicit signed refunds/adjustments, passenger-cancellation service fee, civilian rejection, `SCENARIO_RESET` skip, bounded FIFO registries, incremental totals (`historyScans: 0`) and verified snapshot/restore; pure module not yet wired live |
 | `src/sim/reviews.js` (implemented foundation, PBI 324) | simulated review model, deterministic preference seed, closed reason/error vocabularies, comfort/incident separation, explicit historical reissue, bounded review/idempotency registries, cumulative aggregates with `UNAVAILABLE`/`NO_REVIEWS`, verified snapshot/restore and structural zero XP/profile/demand side effects; pure module not yet wired live |
-| `proposed: src/sim/economy-kpi.js` | day/month KPI buckets, history selector, partial-period projection, weighted aggregation |
+| `src/sim/kpi.js` (implemented foundation, PBI 325) | incremental day/month KPI buckets, exact weighted aggregation, history selectors, certified exposure, profile activation markers/control-mode intervals, partial-period monthly projection and verified snapshot/restore; pure module not yet wired live |
 | `proposed: src/sim/company-finance.js` | separate company ledger: operating costs, fixed monthly costs, adjustments, profit and cash |
 | `proposed: src/sim/company-evolution.js` | company level, levels/offers/upgrades, pending cost modifiers, refusals, snapshot/restore |
 | `proposed: src/sim/fleet-economy.js` | optional composition factory wiring tariff, ledger, reviews, KPI and company over terminal rides |
@@ -153,8 +153,9 @@ gates (`PAUSED`, `FOCUS_LOST`, `PAGE_HIDDEN`, `OFFLINE`, `PANEL_PAUSED`),
 history-preserving `openEpoch` (`SESSION_RETURN`/`EXPLICIT_RESET`),
 `reconfigure` opening a new `CLOCK_CONFIG_CHANGE` reporting series, an explicit
 separate low-level `reset` for clean fixtures, and verified bounded
-`snapshot`/`restore`. It is not wired into `src/main.js`; `proposed:
-src/sim/economy-kpi.js` buckets and live composition remain planned.
+`snapshot`/`restore`. It is not wired into `src/main.js`; KPI buckets
+have a pure foundation in `src/sim/kpi.js` (PBI 325) and live composition
+remains planned.
 
 The economic calendar is **reporting compression only**. It does not change
 physics, braking, ride timing, controllers or race timing.
@@ -340,8 +341,9 @@ composition remain planned.
 ## 5. Simulated reviews
 
 `Status: Partial` — implemented pure foundation in `src/sim/reviews.js`
-(PBI 324, `tests/reviews.test.mjs`); live composition, KPI buckets and
-dashboard consumption remain planned.
+(PBI 324, `tests/reviews.test.mjs`); live composition and dashboard
+consumption remain planned (incremental KPI bucket consumption foundation is
+implemented in `src/sim/kpi.js`, PBI 325).
 
 ### 5.1 Review record and uniqueness
 
@@ -564,7 +566,9 @@ reason code may be emitted.
 
 ## 6. KPI buckets, history and projections
 
-`Status: Planned` — `proposed: src/sim/economy-kpi.js`
+`Status: Partial` — implemented pure foundation in `src/sim/kpi.js` (PBI 325,
+`tests/kpi.test.mjs`); live settlement/review composition, company ledger
+consumption, persistence and KPI/city UI panels remain planned.
 
 ### 6.1 Bucket schema and aggregation
 
@@ -630,6 +634,105 @@ projectedMonthlyRevenue =
 - Raw exact daily data remains available for tables/tooltips within the
   documented capacity; visual charts downsample only their rendering (§8).
 
+### 6.4 Implemented contract (PBI 325)
+
+`src/sim/kpi.js` implements the pure deterministic KPI foundation in
+`tests/kpi.test.mjs` (not wired into `src/main.js`):
+
+- **Store and calendar.** `createKpiStore({ clockConfig?, epochStartTick?,
+  epochIndex?, tick?, maxDays?, maxMonths?, maxIdempotencyKeys?,
+  maxMarkersPerBucket?, maxControlIntervalsPerBucket?, overflowPolicy? })`
+  returns `applySettlement`/`ingestSettlementResult`,
+  `applyAdjustment`/`ingestAdjustmentResult`, `applyCost`, `applyReview`/
+  `ingestReviewResult`, `applyProfileActivation` (alias
+  `recordProfileActivation`), `applyControlInterval`, `recordExposure`,
+  `recordExposureStep`, `setTick`/`advanceTo`, `reconfigure`, `getDay`/`readDay`,
+  `getMonth`/`readMonth`, `getBucket`, `dayHistory`, `monthHistory`, `totals`,
+  `windowTotals`, `projection`, `readModel`, `deleteBucket`, `snapshot`,
+  `restore`, `reset`, `stats`, `tick` and `dispose`. Periods come from the
+  economy-clock day/month helpers (half-open `[startTick, endTick)`, fixed
+  120 Hz) and every bucket carries `periodId` (config id + epoch + period
+  index), `economyClockVersion`, `configId`, epoch/period indexes, currency
+  `SDA`, `completeness` (`PARTIAL`/`COMPLETE`, `observedTicks`/`observedDays`)
+  and the documented KPI fields. `reconfigure` opens a new reporting series
+  without rewriting prior buckets; retained old buckets remain inspectable via
+  `getBucket`/`snapshot`.
+- **Incremental event ingestion.** Terminal settlements are keyed
+  `ride-settled:<rideId>` and update revenue, completed/failed/cancelled rides
+  and service route dimensions (`plannedDistanceM`/`referenceDurationSeconds`
+  from `acceptedTariff`) at the terminal tick. Automatic ledger refunds are
+  already embedded in settlement revenue and are skipped as
+  `AUTOMATIC_REFUND_EMBEDDED`; explicit signed adjustments are keyed
+  `adjustment:<id>` and applied at their own tick referencing the original
+  ride. `applyCost` records signed/FIXED/VARIABLE/ADJUSTMENT costs keyed
+  `cost:<id>` with derived `profitMinorUnits = revenue − cost`; a month with
+  only fixed costs is a real `AVAILABLE` bucket with zero rides and negative
+  profit, not `NO_DATA`. Settlements, adjustments, costs, reviews, exposures
+  and profile activations are validated, monotonically ticked, deep-frozen and
+  idempotent (`DUPLICATE` with conflict flag on differing redelivery; conflicting
+  adjustment/cost/exposure/marker ids fail with closed `KpiError` reasons).
+- **Reviews, exact averages and evidence.** `applyReview`/`ingestReviewResult`
+  consume review records/results keyed `ride-review:<rideId>`; initial reviews
+  add one count/rating, duplicate or stale revisions change nothing, and
+  acknowledged reissues apply only `ratingSum`/histogram deltas to the original
+  terminal bucket while keeping `reviewCount` unchanged. Mean rating is always
+  `ratingSum / reviewCount` from exact integer sums (never an average of
+  averages); histogram sums are exact six 0–5 buckets. A bucket with events and
+  zero reviews reports `reviewCount: 0`, `ratingSum: 0`, zero histogram and
+  `UNAVAILABLE`/`NO_REVIEWS` with `meanRating: null`; an absent period is
+  `NO_DATA` with null values and `NO_DATA` reasons. Review facts populate
+  service collision/blocked evidence counters without fabricating unavailable
+  evidence (`NO_INCIDENT_EVIDENCE` when no review supplied it). Profile
+  versions and control-mode intervals are retained in bounded per-bucket FIFO
+  marker/interval lists (`profileActivationMarkers`, `controlIntervals`);
+  explicit `applyProfileActivation`/`applyControlInterval` are idempotent and
+  never rewrite prior bucket values.
+- **Exposure.** `recordExposure({ exposureId?, rideId?, fromTick, toTick,
+  certified?, source? })` records non-overlapping interval exposure split
+  exactly across day/month boundaries (certified authoritative steps or
+  `CERTIFIED_RIDE` with required `rideId`); `recordExposureStep(tick)` is the
+  per-tick helper. Certified ticks yield `exposureSeconds = ticks / 120` and
+  `CERTIFIED`; uncertified/truncated intervals are counted separately, never
+  added to certified seconds, and mark the bucket `NOT_CERTIFIED`. Duplicate
+  last-step or explicit-id replay is `DUPLICATE`; overlaps fail
+  `EXPOSURE_OVERLAP`; oversized spans fail `EXPOSURE_INTERVAL_TOO_LARGE`.
+- **Projection.** `projection({ tick? })` computes the current month's
+  realized revenue and a separate projection
+  `realizedRevenue * monthTicks / observedTicks` (exact BigInt `HALF_UP`
+  integer minor units, `replacesRealizedRevenue: false`) using the observed
+  interval from month start to the query tick. It returns `AVAILABLE` only
+  with at least 10 terminal rides and 36,000 certified exposure ticks (300 s);
+  otherwise `INSUFFICIENT_DATA` with closed `reason`/`reasons` (`NO_MONTH` when
+  no bucket/observed window, `FEW_RIDES`, `SHORT_EXPOSURE`), `missing` minimum
+  details, thresholds and `PARTIAL`/`partialNoteCode` for a partial current
+  month (`comparableAsFullMonth: false`). Realized revenue fields always remain
+  the bucket value.
+- **History, capacity and reads.** `monthHistory({ window = 12, endTick? })`
+  (max 24) and `dayHistory({ window = 30, endTick? })` (max 512) show only
+  elapsed periods since the epoch, filling absent slots with `NO_DATA`.
+  `aggregateBuckets` and `windowTotals` sum exact sums and divide once; totals
+  are `NO_DATA` when no retained bucket has data. Cumulative `totals()` is
+  maintained incrementally without reading buckets. FIFO limits default 512
+  days / 24 months (configurable below hard caps) and 8192 idempotency keys;
+  `overflowPolicy: 'EVICT'` evicts oldest with counters/last-eviction and keeps
+  cumulative totals, while `'REFUSE'` rejects atomically with
+  `DAY_HISTORY_LIMIT`/`MONTH_HISTORY_LIMIT`. `deleteBucket(periodId, { reason? })`
+  removes a bucket (`MANUAL`/`RETENTION`) while preserving cumulative totals and
+  refusing late writes with `PERIOD_DELETED`/`PERIOD_EVICTED`. All read models,
+  totals, histories, projection, stats and snapshots structurally report
+  `historyScans: 0` (`ledgerScans: 0`, `reviewScans: 0`) and structural zero
+  XP/profile side effects.
+- **Persistence.** `snapshot()` returns deep-frozen canonical state
+  (calendar/limits/tick, retained buckets, cumulative totals, counters,
+  idempotency records, exposure watermark, evicted watermarks and deleted ids);
+  `restore()` requires a fresh instance, validates versions, limits, calendar,
+  period identities, histogram/cost/exposure/rating invariants, idempotency keys
+  and retained-vs-cumulative bounds atomically (`SNAPSHOT_INVALID`/
+  `SNAPSHOT_VERSION`/`RESTORE_NOT_EMPTY`), and leaves state untouched on
+  failure. `reset({ tick?, preserveStats? })` is the explicit low-level clean
+  fixture reset; `dispose()` is idempotent. Company ledger (PBI 326),
+  company evolution, checkpoint/file persistence and UI panels remain planned.
+
 ---
 
 ## 7. Economic epochs, sessions, resets and persistence
@@ -665,7 +768,10 @@ projectedMonthlyRevenue =
   `SESSION_RETURN` or `EXPLICIT_RESET` without clearing prior epoch/event
   history; the low-level full `reset()` is explicit and separate for clean test
   fixtures. Ledger, review and KPI bucket reset behavior over this boundary
-  remains planned. The PBI 323 tariff program and settlement ledger implement
+  remains partially implemented: `src/sim/kpi.js` (PBI 325) provides a pure
+  `reconfigure` reporting-series boundary plus verified `snapshot`/`restore`
+  and a separate low-level clean `reset`, but live composition of session/epoch
+  boundaries into the ledger, reviews and KPI store remains planned. The PBI 323 tariff program and settlement ledger implement
   bounded `snapshot()`/`restore()` and their own low-level full `reset()` for
   clean fixtures (a skipped `SCENARIO_RESET` terminal is never settled);
   composition of epochs over them remains planned.
@@ -1174,10 +1280,11 @@ closed-panel reads.
   `LATE_ARRIVAL`, `HARD_BRAKING`, `COLLISION`, `RIDE_FAILED` and
   `RIDE_CANCELLED`; it is emitted only when the versioned blocked-route penalty
   is positive.
-- **KPI history capacity naming.** Capacity is listed as 512 days / 24 months,
-  while another boundary mentions exact daily capacity of 4096 settlements.
-  Clarify whether 512 is published bucket history and 4096 raw settlement FIFO,
-  or align the limits; tests must use one documented table.
+- **KPI history capacity naming (resolved by PBI 325).** `src/sim/kpi.js`
+  keeps one retained capacity table: 512 day buckets / 24 month buckets FIFO
+  (with derived cumulative totals surviving eviction/deletion), while raw
+  settlement and review registries remain the separate 4096 settlements / 4096
+  reviews / 8192 idempotency-key FIFOs already implemented by PBI 323/324.
 - **Economic reset API.** Low-level clean reset clears ledger/reviews/buckets,
   while live session/economic reset opens a new epoch preserving prior history.
   Keep these as separate APIs and document which host command uses which;
