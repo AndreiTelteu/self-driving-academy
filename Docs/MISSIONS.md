@@ -41,9 +41,14 @@ binding a real `rideRequestId`, anti-repetition and bounded history, personal
 records with lexicographic rank vectors, family/day rewards integrated with
 PBI 329 without negative XP, explicit-timezone day resolution with rollback
 handling, fast retry, closed reactions, panel read hooks and verified
-snapshot/restore. The base still has no campaign/tutorial, challenge
-panel/live wiring, daily panel or live persistence wiring; those remain
-**Planned**. Proposed modules are marked `proposed: src/...`.
+snapshot/restore. PBI 332 adds the pure campaign and tutorial layer in
+`src/sim/campaign.js` and `src/sim/tutorial.js` (`tests/campaign.test.mjs`,
+`tools/probe-campaign.mjs`): the validated 8-stage catalog plus standalone
+comfort mission, specialised evaluator gate integration, PBI 329 reward
+settlement/XP credit, bounded journal and verified snapshot/restore, and the
+separate 5-step tutorial. The base still has no campaign/tutorial UI panels,
+challenge panel/live wiring, daily panel or live main-loop persistence wiring;
+those remain **Planned**. Proposed modules are marked `proposed: src/...`.
 
 Authoritative ticks are 120 Hz. All tick windows and cooldowns below are
 expressed at 120 Hz; real-time values are marked seconds/milliseconds.
@@ -113,6 +118,75 @@ The same comfort objective is also hosted as standalone mission
 campaign stage. Both use the single comfort evaluator in §4.1 and share KPI
 ride aggregates when available.
 
+**Implemented contract (PBI 332).** `src/sim/campaign.js` exports the frozen
+`CAMPAIGN_CATALOG`/`CAMPAIGN_STAGES`/`CAMPAIGN_DEFINITIONS` (8 stable stage IDs
+in order, definition version 1), the standalone `CAMPAIGN_COMFORT_DEFINITION`
+(`campaign-5-comfort-ride`, namespace `campaign:comfort`, prerequisites `[]`,
+included in `CAMPAIGN_ALL_DEFINITIONS` but not a stage), and
+`createCampaignCatalog({ definitionVersion })` for a new authored definition
+version (distinct catalog digest and reward identities). Every definition is
+validated by PBI 328 `validateMissionDefinition`; stage 3 and stage 7 declare
+`replay.profileSource: 'SNAPSHOT'` with non-null `snapshotId`/`scenarioId`
+(`follow-authored-scenarios-v1` and `habit-history-v1`), all other stages and
+the standalone comfort mission use `CURRENT` with null snapshot/scenario.
+Unspecified window/incident-budget values are calibration proposals: windows
+14,400 ticks (stages 1), 86,400 ticks (stages 2–4, 6–7), 28,800 ticks (stage 5
+and standalone comfort) and 43,200 ticks (stage 8, six minutes at 120 Hz);
+incident budgets 3 (stages 1–2), 2 (stages 3–7 and standalone comfort) and 0
+(stage 8). Authored XP rewards are calibration proposals (100/150/200/200/200/
+250/250/300 XP for stages 1–8; 150 XP standalone comfort), each reward
+descriptor resolved through PBI 329 `createMissionRewards` with identity
+`missionRewardId(namespace, missionId, definitionVersion, 'xp')`.
+`createCampaign({ namespace?, tick?, definitionVersion?, progress? })` composes
+one real PBI 328 tracker and one real PBI 329 reward ledger. Objectives/gates:
+stage 1 `MANUAL_DROPOFFS` (target 1, mode `MANUAL`) plus `MANUAL_TAXI_RIDE`
+(real `observeTaxiSelection` of `driverKind: 'TAXI'` with selection tick <=
+dropoff tick); stage 2 `LEARNING_ACTIVATIONS` (target 1) plus
+`learning-demonstration-proof-v1` (`evaluateLearningDemonstration`: closed
+eligible `LEARNING` segment, `JUSTIFIED` delta with non-empty data-supported
+`changes`, `PUBLISHED`, fleet `APPLIED`; the publication version must also be
+observed by a real `PROFILE_ACTIVATE` event; `NO_CHANGE`, `REJECTED`,
+unpublished or unactivated proofs return `NO_PROGRESS`); stage 3
+`DISTINCT_PROFILE_VERSIONS` (target 2) plus `follow-objective-v1` (`SEPARATED`);
+stage 4 `FULL_STOPS` (target 2, threshold 1.5) plus `signals-objective-v1`
+(`PASSED`) plus a `LEARNED_BEHAVIOR` inspection observation; stage 5 `DROPOFFS`
+(target 1) plus `comfort-objective-v1` (`PASSED`) (standalone comfort mission
+has the same objective/gate); stage 6 `LEARNING_ACTIVATIONS` (target 1) plus
+`city-objective-v1` (complete coverage and >= 1 terminal ride) plus a matching
+`FLEET_EFFECTS` inspection whose `profileVersionId` equals the city result;
+stage 7 `DISTINCT_PROFILE_VERSIONS` (target 2) plus `habit-objective-v1`
+(`REPLACED`, >= 2 compared versions); stage 8 `DROPOFFS` (target 1) plus
+`fleet-objective-v1` (`SUCCESS`, matching definition version/attempt/window
+and budget 0). Evaluator results are re-verified by their own gate helper and
+must be frozen with `ok: true` and zero read-only side effects; evaluator
+schemas/mission/attempt/definition mismatches fail closed. Controller API:
+`start`, `replay`, `advance`, `ingestEvent`, `observeTaxiSelection`,
+`observeInspection`, `submitEvaluation`, `abandon`, `reset`, `readModel`,
+`getStage`, `rewardProgress`, `rewardRows`, `unlocks`, `getGrantedReward`,
+`isRewardGranted`, `hasCapability`, `journal`, `snapshot`, `restore`, `stats`.
+Stage 1 is available and each later stage unlocks only after the previous
+stage completed and settled; locked stages, unknown fields and score/HUD/slider
+fields (e.g. `forceComplete`, `styleScore`, `hudText`, `slider`, `camera`) are
+refused; there is no force-complete/skip API. A tracker completion whose gate
+evidence is missing awaits the gate until `deadlineTick` and then fails with
+`GATE_DEADLINE_EXPIRED`; tracker window expiry fails with
+`EVALUATION_WINDOW_EXPIRED`; incident budget excess fails with
+`INCIDENT_BUDGET_EXCEEDED`. Failed attempts are recorded with PBI 329
+`recordAttemptFailure` and never erase XP, granted rewards or completed stage
+flags; scenario `reset` closes only active attempts with `SCENARIO_RESET`.
+Replaying a completed stage creates the next attempt identity (<= 8 attempts),
+settles `NO_REWARD`/`REWARD_ALREADY_GRANTED` and grants no second reward or XP.
+When `progress` (a real PBI 329 `PlayerProgress`) is provided, each granted XP
+reward row is credited once through `creditMission({ rewardLedger, rewardIdentity })`;
+replays/reloads add no new XP ledger rows. Evidence is bounded (16 selections/
+dropoffs/activations/inspections per attempt, 8 attempts/mission, 256
+`SETTLE`/`RESET` journal operations with catalog digest). `snapshot` stores the
+real tracker/rewards snapshots plus campaign attempts/gates/journal/counters;
+`restore` validates catalog digest, identities, tracker/rewards snapshots,
+cross-checks attempts/failures/completions/journal, rejects stale ticks,
+forged fields, mismatched rows and reward/completion regressions atomically,
+and never mutates state on failure.
+
 ### 2.2 Tutorial
 
 The tutorial is separate from the campaign and from learning.
@@ -148,6 +222,36 @@ The tutorial is separate from the campaign and from learning.
   listeners; input keys remain game keys. Writes are throttled to 10 Hz,
   except immediate step/state changes.
 
+**Implemented contract (PBI 332).** `src/sim/tutorial.js` exports
+`createTutorial({ namespace?, tutorialId?, tick? })`, `tutorialInstanceId`,
+`validateTutorialSnapshot`, `TUTORIAL_STEPS`, `TUTORIAL_STATES`,
+`TUTORIAL_REASONS`, `TUTORIAL_LIMITS` and version/snapshot constants. The
+closed observation shapes are `observeTaxiSelection({ vehicleId, driverKind,
+tick })`, `observeMode({ vehicleId, mode, learningEligible, tick })`,
+`observeRideEvent({ type, rideId, vehicleId, eventId?, tick })` and
+`observeProfileActivate({ profileVersionId, tick })`; unknown, score/HUD and
+presentation fields are refused. Statuses are `ACCEPTED`, `IGNORED`,
+`REFUSED`, `DUPLICATE`, `EVIDENCE_ONLY` and `DISCARDED`; a real fact belonging
+to another step returns `ok: true` with `IGNORED`/`WRONG_STEP` (not a refusal)
+while taxi selection still updates the selected taxi and clears only the active
+ride on a change. A civilian selection refuses `NOT_A_TAXI`. Any `LEARNING`
+mode observation with `learningEligible: true` refuses
+`LEARNING_ELIGIBLE_REFUSED` or with `null` refuses
+`LEARNING_ELIGIBILITY_NULL_REFUSED`, increments `refusedLearning` for every
+step and never advances. `observeRideEvent` refuses `WRONG_TAXI`,
+`WITHOUT_BOARDING` and `RIDE_MISMATCH` closed. `pause` freezes observation
+progress (`TUTORIAL_PAUSED`), `resume` continues from the retained step,
+stale ticks return `DISCARDED`/`STALE_TICK`, and `skipStep`/`skipTutorial` mark
+steps `SKIPPED` and complete with `completedBy: 'SKIP'` (a fully played run is
+`'PLAY'`). `retry` creates the next `tutorialInstanceId` (attempt cap 8,
+calibration proposal) and resets steps/taxi/ride; `start` creates attempt 1 and
+refuses a second live instance. `readModel`, `snapshot`, `restore` and `stats`
+are frozen and bounded; snapshot restore verifies identity, step order/status
+consistency, evidence uniqueness/limit, completion facts and tick monotonicity
+atomically. The module exports no learning job/profile/version API and reports
+structural zero profile/job/XP writes. Verified in `tests/campaign.test.mjs`
+and `tools/probe-campaign.mjs`.
+
 ## 3. Mission schema, lifecycle and idempotency
 
 `Status: Partial` — PBI 328 implements the pure foundation in
@@ -163,8 +267,10 @@ snapshot/restore rejecting forged identities, definition/catalog versions,
 skipped attempts and stale ticks. PBI 329 implements reward settlement and
 additive unlocks in `src/sim/progress.js` (`createMissionRewards`,
 `validateMissionRewardsSnapshot`). Specialised evaluators for §4 exist as pure
-modules in `src/sim/missions/` (PBI 330 and PBI 331); campaign catalogs,
-daily/challenges, UI and live persistence wiring remain planned.
+modules in `src/sim/missions/` (PBI 330 and PBI 331); the stage catalog and
+tutorial orchestration exist in `src/sim/campaign.js` and `src/sim/tutorial.js`
+(PBI 332); daily/challenges foundations are noted above; UI and live
+persistence wiring remain planned.
 
 ### 3.1 Definition and instance
 
@@ -254,7 +360,8 @@ and PBI 331 implements §4.4–4.6 in `src/sim/missions/`
 camera/renderer input fields are refused. Results carry `observationLinks` over
 the closed observation-event vocabulary (including `CHECKPOINT_REACHED`,
 `FULL_STOP`, `DROPOFF`, `INCIDENT`, `PROFILE_ACTIVATE` and `COMFORT_SAMPLE`)
-and link only to real consumed facts. Live mission wiring (PBI 332) remains
+and link only to real consumed facts. Campaign/tutorial gate integration is
+implemented in `src/sim/campaign.js` (PBI 332); live main-loop wiring remains
 planned.
 
 ### 4.1 Comfort objective — schema `comfort-objective-v1`
@@ -1172,8 +1279,10 @@ wiring remain planned.
 
 ## 11. Acceptance checklist (target)
 
-- [ ] 8 campaign stages, 5-step tutorial, 8 stable mission IDs and standalone
-      comfort catalog behave as specified; stage completion needs real facts.
+- [x] 8 campaign stages, 5-step tutorial, 8 stable mission IDs and standalone
+      comfort catalog behave as specified; stage completion needs real facts
+      (PBI 332, `src/sim/campaign.js`, `src/sim/tutorial.js`,
+      `tests/campaign.test.mjs`, `tools/probe-campaign.mjs`).
 - [x] Mission schema states/failures/windows/budgets and both idempotency
       registries satisfy fixed limits and snapshot/restore rules (PBI 328,
       `src/sim/missions.js`, `tests/missions.test.mjs`).
