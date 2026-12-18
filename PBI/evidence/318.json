@@ -1,0 +1,11 @@
+{
+  "id": "318",
+  "criteriaSatisfied": true,
+  "result": "Pure ETA/certified progress module in src/sim/eta-progress.js over ride FSM, lane graph/real planner and service-zone anchors: interval ETA from planned route costSeconds distributed across lanes (junction gaps distance-only), closed FREE_FLOW/CONGESTED/BLOCKED service states with declared factors and SERVICE_BLOCKED, observed speed reported only (never replaces planned base), exact point-to-polyline projection with 4 m tolerance and forward-only window, refusal of opposite direction/earlier segments/ambiguous lanes, monotonic certified progress, closed reasons (ROUTE_MISSING/ROUTE_STALE/ROUTE_INVALID/POSITION_INVALID/OFF_ROUTE/SERVICE_BLOCKED/STALE_TICK/WRONG_RIDE/FOREIGN_VEHICLE/RIDE_TERMINAL), planner signature freshness/re-query on stage load after replanning, ARRIVED 0s at pickup/dropoff without invented route, terminal active-estimate release with bounded last estimate, referenceDuration for tariffs, reset/dispose and 64 active/128 retained caps. 19 deterministic tests and updated docs/CODE_MAP.",
+  "limitations": "Pure domain module over injected lifecycle/graph/planner/service-zones ports; not wired into main.js/runtime/live frame loop. Live rides/takeover composition (321), tariffs/settlement (323), passenger markers (319) and HUD/fleet panel wiring (347) remain later PBIs. No browser smoke run because no runtime/UI changes.",
+  "checks": [
+    ["node", "tools/test.mjs", "eta-progress"],
+    ["node", "tools/test.mjs"],
+    ["node", "tools/verify.mjs"]
+  ]
+}
