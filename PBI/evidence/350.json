@@ -1,0 +1,21 @@
+{
+  "id": "350",
+  "criteriaSatisfied": true,
+  "result": "Accessible missions/progress UI panel in src/ui/missions-panel.js (F4 command + Pit Lane row): single native dialog with read-only sections for campaign+tutorial, three daily missions, progress/XP and challenges built on pure projections over real domain read models (campaign/tutorial/daily/progress/director.panelView), showing real objectives/authored-vs-granted rewards/windows/definition versions/states/settlement verdicts/reactions/XP statements without local objective/XP/verdict computation or invented data; native buttons send real intents through ports and display real success/refusal/duplicate codes; truthful wording never promises lost XP/penalties/ungranted rewards; closed zero reads/renders, open <=10 Hz refresh, focus trap/Escape/restoration via pause port, zero global listeners. Minimal main.js in-memory real domain composition, reserved F4 in modes.js, HUD pause row, styles and docs/CODE_MAP. 6 fake-DOM tests and passing missions-ui headless Chrome probe plus smoke and all existing probes.",
+  "limitations": "Live world-event mapping (campaign/daily/challenge progression from actual driving events) and durable persistence composition remain later PBIs. main.js composes real in-memory domains and supplies a host world snapshot (real fleet taxi + real service zones + pending local rideRequestId) for challenge intents; panel rendering stays read-only. Added a real Request offer intent button to exercise director scheduling/refusal; no existing key/panel behavior was replaced.",
+  "checks": [
+    ["node", "tools/test.mjs", "missions-ui"],
+    ["node", "tools/test.mjs"],
+    ["node", "tools/verify.mjs"],
+    ["node", "tools/smoke.mjs"],
+    ["node", "tools/probe-panel-foundation.mjs"],
+    ["node", "tools/probe-settings.mjs"],
+    ["node", "tools/probe-learning-ui.mjs"],
+    ["node", "tools/probe-fleet-actors.mjs"],
+    ["node", "tools/probe-traffic-adapter.mjs"],
+    ["node", "tools/probe-passenger.mjs"],
+    ["node", "tools/probe-campaign.mjs"],
+    ["node", "tools/probe-taxi-autopilot.mjs"],
+    ["node", "tools/probe-missions-ui.mjs"]
+  ]
+}
