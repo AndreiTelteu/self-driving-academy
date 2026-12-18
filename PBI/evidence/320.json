@@ -1,0 +1,13 @@
+{
+  "id": "320",
+  "criteriaSatisfied": true,
+  "result": "Pure autonomous taxi route follower and anchor stop/dwell controller in src/sim/autonomy/taxi-autopilot.js (createTaxiAutopilot, 320-taxi-autopilot-v1): real assigned route/lane/TURN geometry following via real planner/lane graph, road context, behavior FSM, longitudinal/lateral controllers and live-rules signals/STOP/priority/yield; 2.4 m/s^2 anchor approach with 0.01 m stop tolerance; pickup/dropoff completion strictly via real PBI 317 speed/dwell gates (360 intervals); dropoff route planned from current lane after boarding; service route release and optional ambient route resume at terminal; explicit blocked-route planner reroute/recovery reporting with teleportsVehicle false and no physical teleport; frozen bounded read model/journal; separate unchanged src/sim/autopilot.js race/demo helper. 8 deterministic tests and passing complete-ride headless Chrome probe (dispatch -> route -> pickup 360 dwell -> dropoff 360 dwell -> COMPLETED claim released -> ambient resume, max physical step 0.060 m, no console errors); docs/CODE_MAP updated.",
+  "limitations": "Live main.js/fleet composition, rendering and takeover/HUD integration remain PBI 321; pure controller verified via deterministic tests and browser probe importing served modules directly in page after app boot. Live-rules stagnation recovery remains visible in read model as diagnostic, while legitimate stationary states (start, red, STOP, dwell) are not treated as blocked; blockages driven by explicit route-blocked facts and blocked-recovery policy.",
+  "checks": [
+    ["node", "tools/test.mjs", "taxi-autopilot"],
+    ["node", "tools/test.mjs"],
+    ["node", "tools/verify.mjs"],
+    ["node", "tools/smoke.mjs"],
+    ["node", "tools/probe-taxi-autopilot.mjs"]
+  ]
+}
