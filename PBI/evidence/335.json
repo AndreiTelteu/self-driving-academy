@@ -1,0 +1,11 @@
+{
+  "id": "335",
+  "criteriaSatisfied": true,
+  "result": "Pure challenge director in src/sim/challenge-director.js: closed OFFERED/ACCEPTED/ACTIVE/COMPLETED/FAILED/CANCELLED/DECLINED/EXPIRED lifecycle, read-only offers gated on free taxi/no passenger-aboard/no interruption, acceptance bound to real rideRequestId, 120 Hz offer windows/cooldowns/8-attempt cap, PBI 334 plan/preflight with at most 8 route probes, anti-repetition and bounded history, personal records with lexicographic rank vectors, idempotent family/day rewards via PBI 329 with no negative XP, PBI 333 calendar/rollback handling, fast retry, closed deterministic reactions, challenge-panel-v1 read hooks and digest-protected verified snapshot/restore refusing forged/tampered snapshots. 31 deterministic tests and updated docs/CODE_MAP.",
+  "limitations": "Pure module not wired into main.js/UI/live world/dispatcher loop; challenge panel UI and <=10 Hz live consumption remain later PBIs. Reward settlement and route preflight use injected host ports (PBI 329 PlayerProgress and bounded routePort/world snapshot). Director snapshot/restore not yet connected to PBI 337/340 repository/checkpoint persistence. No browser smoke run because no runtime/UI changes.",
+  "checks": [
+    ["node", "tools/test.mjs", "challenge-director"],
+    ["node", "tools/test.mjs"],
+    ["node", "tools/verify.mjs"]
+  ]
+}
