@@ -46,7 +46,9 @@ Most of the planned systems in those files do not exist in `src/` yet;
 `src/sim/traffic-presentation.js` (PBI 312, pure actor->instanced traffic
 presentation planner), `src/sim/service-zones.js` (PBI 313), `src/sim/ride-demand.js` (PBI 314),
 `src/sim/dispatcher.js` (PBI 315), `src/sim/ride-fsm.js` (PBI 316),
-`src/sim/pickup-dropoff.js` (PBI 317),
+`src/sim/pickup-dropoff.js` (PBI 317), `src/sim/passengers.js` (PBI 319,
+passenger read model + pooled marker controller), `src/world/taxi-markers.js`
+(PBI 319, pooled Three.js marker sprites and passenger indicator),
 `src/sim/learning.js` (PBI 297), `src/sim/missions.js` (PBI 328, pure mission
 tracker foundation) and `src/sim/progress.js` (PBI 329, pure PlayerProgress
 micro-XP ledger, levels, active-time exclusions, mission reward settlement/
@@ -73,7 +75,8 @@ src/render/                surface, HDR optics (+ optional WebGPU), sun study
 src/sim/                   driver physics, race director, demo autopilot, modes,
                            autonomous pure contracts incl. traffic-presentation
 src/world/                 city, streets, arcology, tidal, biome, population,
-                           fleet, traffic, actor-traffic, car, wyrm, props, train
+                           fleet, traffic, actor-traffic, taxi-markers, car,
+                           wyrm, props, train
 src/fx/                    AudioWorklet synthesis, rain/spray/skid effects
 src/ui/                    canvas HUD, north-up atlas, photo studio, panel foundation, settings and learning/profile dialogs, styles
 tools/                     static server, manifest, code map, verify, smoke
@@ -100,12 +103,17 @@ artifacts/                 ignored smoke-test output (smoke.png)
    `city` writes its atlas, roof gardens and plot lists into `runtime.city`;
    `arcology` and `tidal` append plantable `bioSpots`; `biome` consumes them.
 7. `createLife(scene, { mode: 'actors' })` (instanced traffic host/rivals),
-   `createRace(scene)`, `createSound()`, `createEffects(scene, camera)`,
-   `createDriver(0)` reset at `(-3, 68, 0)`, photo studio and the player car
-   (`useCar()`; HUD and atlas later). The authoritative `fleetActors` (24 taxis
-   + 40 civilians) is composed after the learning store and attached with
-   `life.setFleetActors(fleetActors)` before the first `sync(0)`/paint; ambient
-   fallback lanes are never initialized in this mode.
+   `createRace(scene)`, `createTaxiMarkers(scene)` (fixed pooled marker/indicator
+   layer appended after race), `createPassengerState({ serviceZones, sessionId,
+   tick: 0 })` synced once before the first paint, `createSound()`,
+   `createEffects(scene, camera)`, `createDriver(0)` reset at `(-3, 68, 0)`,
+   photo studio and the player car (`useCar()`; HUD and atlas later). The
+   authoritative `fleetActors` (24 taxis + 40 civilians) is composed after the
+   learning store and attached with `life.setFleetActors(fleetActors)` before
+   the first `sync(0)`/paint; ambient fallback lanes are never initialized in
+   this mode. The passenger read model keeps `setLifecycle()` for the PBI 321
+   live ride composition and lazy-creates the deterministic service zones only
+   when a ride needs anchor lookup.
 8. `weather(0)`, `sync(0)`, `createSunStudy(...)`, initial full probe
    `takeProbe(true)`, first paint, loading overlay fade.
 9. During the first painted frame the `sim` API is assigned and copied onto
@@ -319,7 +327,14 @@ reads the same overlay state.
   movement/gap/stale tick, closed reason/check order, one-shot
   ARRIVED/PICKUP_COMPLETE/ARRIVED_DROPOFF/DROPOFF_COMPLETE events with stable
   IDs, exact claim release at dropoff, retained duplicate replay, reset/dispose
-  and bounded limits; not yet wired live).
+  and bounded limits; not yet wired live), and
+  `passengers` (PBI 319: pure passenger phase/occupancy/visibility read model
+  from the ride FSM/service-zone ports with stable P/S/D marker descriptors,
+  missing-zone/anchor omissions, foreign-taxi refusal, duplicate-passenger
+  guard, terminal final text/single reset frame and a pooled marker controller
+  with a 5-command frame budget; consumed by `world/taxi-markers.js` and
+  minimally wired in `src/main.js`, while live ride events composition remains
+  PBI 321).
 - **world** — `city` (retail fabric, 4096² procedural atlas, plots), `streets`
   (kerbs, sidewalks, signals, vending, viaduct, 2048² street atlas), `arcology`
   (Senbon/Suiren towers, arcades, skybridges), `tidal` (cliffs, canal, cascades,
@@ -327,6 +342,9 @@ reads the same overlay state.
   service agents), `fleet` (immutable pack decoder), `traffic` (shared 15x112
   instanced pool, material/optics, race rivals, opt-in ambient fallback),
   `actor-traffic` (PBI 312 authoritative actor rendering adapter),
+  `taxi-markers` (PBI 319 pooled world-space P/S/D billboard sprites and
+  passenger indicator driven by the passenger read model; render-only, fixed
+  pool, visibility/behind-camera hiding, no per-frame resources),
   `car` (player/rival car + cockpit), `wyrm` (rain serpent), `props` (street
   furniture), `train` (Aoba Line).
 - **sim** (PBI 312) — `traffic-presentation` (pure actor->instanced pool
@@ -407,10 +425,14 @@ Details:
   `life.syncActorView(camera)` refreshes the derived near-camera traffic
   compatibility view used by `driver.step` and `race.update`; `simTick` is the
   consecutive 120 Hz authoritative tick also exposed as `sim.data().tick`. The
-  player `driver.step` is skipped during countdown/finish/cinematic. Autopilot
-  (`pursue`) replaces controls while racing with `race.demo`/autopilot active.
-  Base control keys and HUD output are unchanged; the pure mode controller is
-  exposed as `sim.modes`.
+  player `driver.step` is skipped during countdown/finish/cinematic. After
+  `race.update()`, `passengers.sync(simTick)` projects the ride FSM/service-zone
+  read model (side-effect free); `sync()` then calls `taxiMarkers.update(frame,
+  camera, { visible, subject })` render-only from that frozen frame (hidden in
+  photo/cinema/HUD-hidden modes, indicator anchored to the real claimed fleet
+  actor when onboard). Autopilot (`pursue`) replaces controls while racing with
+  `race.demo`/autopilot active. Base control keys and HUD output are unchanged;
+  the pure mode controller is exposed as `sim.modes`.
 - `sync()` then updates the car model, camera modes, city/street shaders, every
   layer (`arcology`, `tidal`, `biome`, `props`, `population`, `train`, `wyrm`),
   rival car meshes (only within 56 m of the player), traffic (render-only
@@ -709,12 +731,22 @@ All other textures, atlases, HUD art and audio are procedural (see
   `MANUAL_TUNING` slider create/cancel/no-diff/stale flows, restore, style
   reset and new-profile barrier transitions with real refusal codes and zero
   progression/evidence/XP counters.
+- `tools/probe-passenger.mjs` — headless Chrome probe for PBI 319: attaches a
+  real ride FSM + physical pickup/dropoff gates to the live passenger read
+  model, verifies WAITING_PICKUP → BOARDING → ONBOARD → DROPPING_OFF →
+  COMPLETED/terminal/lifecycle reset markers and indicator against real zone
+  anchors/taxi pose, marker updates cannot complete pickup/dropoff, duplicate
+  passenger claims project one taxi only, the 3-object pool is reused with
+  <=5 commands/frame, behind-camera/HUD-hide hiding retains real coordinates,
+  reset clears orphans once and empty NONE frames write nothing, with zero
+  console errors.
 
 ## `?test` API
 
 Under `?test`, `window.sim` is the same object as `runtime.sim` plus debug
 handles: `params, options, race, action, pause, notice, controls, keys, state,
-car, studio, cinema, started, autopilot, modes, fleetActors, trafficAdapter, ui,
+car, studio, cinema, started, autopilot, modes, fleetActors, trafficAdapter,
+passengers, passengerMarkers, ui,
 panels, settings, settingsPanel, learning, learningPanel, learningUi,
 learningNotifications, data()` and, attached on first paint: `studioControls,
 layers, train, wyrm, population, tidal, arcology, biome, props, scene,
@@ -723,10 +755,15 @@ probeRT, envRT, advance, sync, atlas, hud, events, scheduler`.
 `sim.data()` returns frames, fps/p99, resolution, optics mode, draw
 calls/triangles, clock, authoritative simulation tick, player pose/speed,
 weather, race mode/rank, derived traffic count, `trafficSource`,
-`trafficDrawn`, `trafficPresentation` and fleet counts/player id.
+`trafficDrawn`, `trafficPresentation`, fleet counts/player id and passenger
+read-model fields (`passengerPhase`, `passengerOccupancy`, `passengerVisible`,
+`passengerRideId`, `passengerReset`, `passengerMarkers`,
+`passengerMarkerPool`).
 `sim.life.stats()` reports `{ source, adapter, rivals, fallback }` and
-`sim.trafficAdapter.stats()` reports pool/draw/LOD/FX counters; both are
-read-only inspection views.
+`sim.trafficAdapter.stats()` reports pool/draw/LOD/FX counters;
+`sim.passengers` exposes `sync/reset/frame/setLifecycle/setSessionId/stats`
+and `sim.passengerMarkers` exposes `group/update/clear/stats/snapshot` for
+read-only inspection; all are read-only diagnostic handles.
 
 ## Extension points
 

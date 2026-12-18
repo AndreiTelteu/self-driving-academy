@@ -301,6 +301,11 @@ Versioned driving-style parameter registry: the V1 catalog of 24 initial learnin
 - Exports: `getParameter()`, `hasParameter()`, `isV1ParameterKey()`, `isReservedParameterKey()`, `listParameters()`, `getParameterSupport()`, `isParameterImplemented()`, `isParameterEstimable()`, `getSafetyCaps()`, `validateParameterValue()`, `validateParameterAssignments()`, `validateCatalogCompatibility()`, `validateCatalog()`, `PARAMETER_SCHEMA_VERSION`, `PARAMETER_CATALOG_VERSION`, `PARAMETER_UNITS`, `PARAMETER_TICK_HZ`, `PARAMETER_TOTAL_KEYS`, `V1_PARAMETER_KEY_COUNT`, `RESERVED_PARAMETER_KEY_COUNT`, `PARAMETER_STAGES`, `PARAMETER_SUPPORT_STATUS`, `PARAMETER_REASONS`, `PARAMETER_CATALOG_ERRORS`, `CANONICAL_UNITS`, `EVIDENCE_CONTEXTS`, `EVIDENCE_CHANNELS`, `EVIDENCE_REQUIREMENTS`, `SAFETY_CAP_KINDS`, `SAFETY_CAP_STATUS`, `PARAMETER_CATEGORIES`, `PARAMETER_SCHEMA_KEYS`, `SAFETY_CAP_RULES`, `PARAMETER_CAPABILITY_REGISTRY`, `PARAMETER_DEFINITIONS`, `V1_PARAMETER_KEYS`, `RESERVED_PARAMETER_ENTRIES`, `RESERVED_PARAMETER_KEYS`, `PARAMETER_ENTRIES`, `PARAMETER_DEFAULTS`, `PARAMETER_SCHEMA`, `PARAMETER_CATALOG`, `BASE_PHYSICS_BOUNDARY`
 - Imports: `./driver.js`
 
+### `src/sim/passengers.js`
+Passenger representation read model and pooled world-marker planner (PBI 319).
+- Exports: `PassengersError()`, `passengerMarkerId()`, `markerInFront()`, `projectPassengerRide()`, `createPassengerState()`, `createPassengerMarkerPool()`, `PASSENGERS_VERSION`, `PASSENGERS_SCHEMA_VERSION`, `PASSENGERS_UNITS`, `PASSENGER_TICK_HZ`, `PASSENGER_PHASES`, `PASSENGER_PHASE_LIST`, `PASSENGER_MARKER_ROLES`, `PASSENGER_MARKER_ROLE_LIST`, `PASSENGER_MARKER_SHORT_LABELS`, `PASSENGER_PHASE_TABLE`, `PASSENGER_PHASE_FACTS`, `PASSENGER_OMISSION_REASONS`, `PASSENGER_RESET_REASONS`, `PASSENGER_LIMITS`, `PASSENGER_ERROR_REASONS`
+- Imports: `./autonomy/semantic-map.js`, `./ride-fsm.js`
+
 ### `src/sim/pickup-dropoff.js`
 Physical pickup/dropoff gates over the real ride lifecycle and service zones.
 - Exports: `PickupDropoffError()`, `pickupDropoffEventId()`, `createPickupDropoffGates()`, `PICKUP_DROPOFF_VERSION`, `PICKUP_DROPOFF_SCHEMA_VERSION`, `PICKUP_DROPOFF_UNITS`, `PICKUP_DROPOFF_TICK_HZ`, `PICKUP_DROPOFF_STAGES`, `PICKUP_DROPOFF_STAGE_LIST`, `PICKUP_DROPOFF_RULES`, `PICKUP_DROPOFF_STATUSES`, `PICKUP_DROPOFF_REASONS`, `PICKUP_DROPOFF_EVENT_KINDS`, `PICKUP_DROPOFF_EVENT_NAMES`, `PICKUP_DROPOFF_LIMITS`, `PICKUP_DROPOFF_ERROR_REASONS`
@@ -397,6 +402,11 @@ Street-scale detail for the four faces of each city block: kerbs, sidewalks, sig
 - Exports: `createStreets()`
 - Imports: `../core/three.js`
 
+### `src/world/taxi-markers.js`
+World-space taxi passenger markers and passenger indicator (PBI 319).
+- Exports: `createTaxiMarkers()`
+- Imports: `../core/three.js`, `../sim/passengers.js`
+
 ### `src/world/tidal.js`
 Skywell gravity stations, the canal and the alpine watershed.
 - Exports: `createTidal()`
@@ -457,4 +467,4 @@ Accessible settings dialog (PBI 345).
 
 ### `src/main.js`
 SHUTO / EDENFALL — application composition root.
-- Imports: `./core/crash.js`, `./core/three.js`, `./core/packs.js`, `./core/runtime.js`, `./core/settings.js`, `./core/persistence.js`, `./render/surface.js`, `./render/optics.js`, `./render/sun.js`, `./sim/driver.js`, `./sim/race.js`, `./sim/autopilot.js`, `./sim/events.js`, `./sim/modes.js`, `./world/city.js`, `./world/arcology.js`, `./world/tidal.js`, `./world/biome.js`, `./world/streets.js`, `./world/train.js`, `./world/props.js`, `./world/population.js`, `./world/wyrm.js`, `./world/traffic.js`, `./world/car.js`, `./fx/sound.js`, `./fx/effects.js`, `./ui/hud.js`, `./ui/atlas.js`, `./ui/photo.js`, `./ui/panels.js`, `./ui/settings-panel.js`, `./sim/profiles.js`, `./sim/learning.js`, `./sim/manual-tuning.js`, `./sim/fleet-actors.js`, `./ui/learning-panel.js`
+- Imports: `./core/crash.js`, `./core/three.js`, `./core/packs.js`, `./core/runtime.js`, `./core/settings.js`, `./core/persistence.js`, `./render/surface.js`, `./render/optics.js`, `./render/sun.js`, `./sim/driver.js`, `./sim/race.js`, `./sim/autopilot.js`, `./sim/events.js`, `./sim/modes.js`, `./sim/passengers.js`, `./sim/service-zones.js`, `./world/city.js`, `./world/arcology.js`, `./world/tidal.js`, `./world/biome.js`, `./world/streets.js`, `./world/train.js`, `./world/props.js`, `./world/population.js`, `./world/wyrm.js`, `./world/traffic.js`, `./world/taxi-markers.js`, `./world/car.js`, `./fx/sound.js`, `./fx/effects.js`, `./ui/hud.js`, `./ui/atlas.js`, `./ui/photo.js`, `./ui/panels.js`, `./ui/settings-panel.js`, `./sim/profiles.js`, `./sim/learning.js`, `./sim/manual-tuning.js`, `./sim/fleet-actors.js`, `./ui/learning-panel.js`

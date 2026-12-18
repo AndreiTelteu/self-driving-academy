@@ -26,6 +26,8 @@ import { createRace } from './sim/race.js';
 import { pursue } from './sim/autopilot.js';
 import { createEventBus, createScheduler } from './sim/events.js';
 import { createControlAuthority } from './sim/modes.js';
+import { createPassengerState } from './sim/passengers.js';
+import { createServiceZones } from './sim/service-zones.js';
 import { createCity } from './world/city.js';
 import { createArcology } from './world/arcology.js';
 import { createTidal } from './world/tidal.js';
@@ -36,6 +38,7 @@ import { createProps } from './world/props.js';
 import { createPopulation } from './world/population.js';
 import { createWyrm } from './world/wyrm.js';
 import { createLife } from './world/traffic.js';
+import { createTaxiMarkers } from './world/taxi-markers.js';
 import { createCar } from './world/car.js';
 import { createSound } from './fx/sound.js';
 import { createEffects } from './fx/effects.js';
@@ -140,6 +143,20 @@ const layers = [arcology, tidal, biome, props, population, train, wyrm].filter(B
 await stage('OPENING THE GARAGE', 0.7);
 const life = createLife(scene, { mode: 'actors' });
 const race = createRace(scene);
+const taxiMarkers = createTaxiMarkers(scene);
+let passengerZones = null;
+const passengerZonePort = {
+  zone(zoneId) { return (passengerZones ??= createServiceZones()).zone(zoneId); },
+  anchor(zoneId) { return (passengerZones ??= createServiceZones()).anchor(zoneId); },
+  zones() { return (passengerZones ??= createServiceZones()).zones(); },
+};
+const passengers = createPassengerState({
+  serviceZones: passengerZonePort,
+  sessionId: 'session:local',
+  tick: 0,
+});
+passengers.sync(0);
+const passengerMarkerOptions = { visible: true, subject: null };
 const sound = createSound();
 const effects = createEffects(scene, camera);
 let lighting;
@@ -544,6 +561,7 @@ function action(a, dir = 1) {
     idle = true;
     origin = clock;
     serpent = 0;
+    passengers.reset({ tick: simTick, reason: 'SCENARIO_RESET' });
     resetAt({ x: -3, z: 68, yaw: 0 });
     pause(false);
     return;
@@ -823,6 +841,7 @@ function advance(dt) {
     if (autopilot && race.mode === 'racing') Object.assign(controls, pursue(params.vehicle, race, state, wet));
     if (!cinema && race.mode !== 'countdown' && race.mode !== 'finish') driver.step(step, controls, wet, opponents);
     race.update(step, state, life.traffic, wet);
+    passengers.sync(simTick);
     if (learningService) learningService.tick(simTick);
     if (learningNotifications) learningNotifications.sync(simTick);
     simTick += 1;
@@ -883,6 +902,15 @@ function sync(dt) {
     }
   }
   life.update(dt, clock, camera, wet, race.mode !== 'free', state, { lowQuality: params.quality === 3 });
+  const passengerFrame = passengers.frame();
+  let passengerSubject = null;
+  if (passengerFrame && passengerFrame.indicator && passengerFrame.indicator.placement === 'TAXI'
+    && passengerFrame.taxiId && fleetActors) {
+    passengerSubject = fleetActors.get(passengerFrame.taxiId);
+  }
+  passengerMarkerOptions.visible = params.hud && !studio.active && !cinema;
+  passengerMarkerOptions.subject = passengerSubject;
+  taxiMarkers.update(passengerFrame, camera, passengerMarkerOptions);
   effects?.update(dt, clock, display, camera, wet, rain, controls);
 }
 
@@ -904,9 +932,13 @@ const api = {
   get modes() { return modes; },
   get fleetActors() { return fleetActors; },
   get trafficAdapter() { return life.adapter; },
+  get passengers() { return passengers; },
+  get passengerMarkers() { return taxiMarkers; },
   get ui() { return { time: clock, wet, rain, toast, toastTime, fps: displayFps, combo, points, mode: optics.mode, vehicles: life.traffic, camYaw, dragging: !!drag }; },
   data: () => {
     const trafficStats = life.stats();
+    const passengerFrame = passengers.frame();
+    const markerStats = taxiMarkers.stats();
     return {
       serpent, mode: optics.mode, width: optics.rt.width, height: optics.rt.height, fps: displayFps, p99,
       frames, draw: renderer.info.render.calls, tris: renderer.info.render.triangles, clock, tick: simTick,
@@ -915,6 +947,13 @@ const api = {
       trafficDrawn: trafficStats.adapter.rendered, trafficPresentation: trafficStats.adapter.mode,
       fleet: fleetActors ? fleetActors.counts() : null,
       fleetPlayerVehicleId: fleetActors ? fleetActors.playerVehicleId : null,
+      passengerPhase: passengerFrame ? passengerFrame.phase : 'NONE',
+      passengerOccupancy: passengerFrame ? passengerFrame.occupancy : 0,
+      passengerVisible: passengerFrame ? passengerFrame.passengerVisible : false,
+      passengerRideId: passengerFrame ? passengerFrame.rideId : null,
+      passengerReset: passengerFrame ? passengerFrame.reset : false,
+      passengerMarkers: markerStats.visibleMarkers,
+      passengerMarkerPool: markerStats.poolSize,
     };
   },
 };
