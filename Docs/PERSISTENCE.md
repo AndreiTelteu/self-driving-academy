@@ -35,7 +35,10 @@ storage) are **Planned** and use proposed modules marked `proposed: src/...`;
 segment storage is not yet wired into the live `src/main.js` loop. PBI 333
 adds the pure daily progress/calendar domain with verified bounded
 snapshot/restore in `src/sim/daily.js` (`tests/daily.test.mjs`); durable daily
-row wiring through the repository/savefile remains planned.
+row wiring through the repository/savefile remains planned. PBI 322 adds the
+pure simulated economic clock/calendar and reporting-epoch domain with verified
+bounded snapshot/restore in `src/sim/economy-clock.js`
+(`tests/economy-clock.test.mjs`); durable economy row wiring remains planned.
 
 Numeric sizes, quotas and budgets are calibration/target proposals unless
 explicitly stated as existing base facts. Related documents:
