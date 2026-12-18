@@ -1,0 +1,11 @@
+{
+  "id": "316",
+  "criteriaSatisfied": true,
+  "result": "Pure ride lifecycle FSM in src/sim/ride-fsm.js over dispatcher claim/release port: closed TO_PICKUP/PICKUP/TO_DROPOFF/DROPOFF/COMPLETED plus FAILED/CANCELLED states and closed reasons, stable ride/transition identities, eventId idempotency with conflict detection, monotonic tick, exact claim verification, strict terminal release, atomic snapshot/restore of active rides with real claims and corrupt/mismatched snapshot refusal, bounded storage with FIFO terminal eviction, reset/dispose without releasing claims and fleet-health lifecycle port compatibility. 27 deterministic tests including real dispatcher and fleet-health integration; docs/CODE_MAP updated.",
+  "limitations": "Pure domain module not wired into live main/runtime composition; live integration, pickup/dropoff gates, ETA, passenger markers and takeover remain PBI 317-321. No browser smoke run because no renderer/UI changes.",
+  "checks": [
+    ["node", "tools/test.mjs", "ride-fsm"],
+    ["node", "tools/test.mjs"],
+    ["node", "tools/verify.mjs"]
+  ]
+}
