@@ -92,7 +92,22 @@ activation/control-interval retention, monthly projection thresholds/reasons,
 512-day/24-month FIFO capacity with eviction/deletion/`REFUSE`, verified
 snapshot/restore and structural zero history scans) are the implemented pure
 contracts listed under sim below. Do not cite planned module paths as
-implemented.
+implemented. PBI 348 adds the implemented UI layer over those read models:
+`src/ui/economy-hud.js` (live `role="status"` economy strip: simulated
+day/month labels, <=10 Hz changed-line updates, zero listeners, structural
+`historyScans: 0`), `src/ui/kpi-panel.js` (accessible KPI history dialog with
+six charts/exact tables, exact `ratingSum / reviewCount` means, `NO_DATA` vs
+real `0 SDA`, explicit `NO_REVIEWS`, `PARTIAL` current month + separate
+projected bar, visual-only 60/max-90 downsampling, projection thresholds and
+host-owned `K` hotkey) and `src/ui/city-panel.js` (accessible City dashboard
+with `UNAVAILABLE` owner reasons, real planned-distance sums, certified/
+`NOT_CERTIFIED` exposure, exact day-over-day copied-bucket consequence
+feedback/directions and a hidden-until-event `role="status"` consequence HUD
+with structural `historyRebuilds: 0`, `xpLossMessages: 0` and zero-XP read
+model). `src/main.js` composes these minimally over real in-memory economy
+clock/tariff/ledger/review/KPI instances plus real fleet-health/passenger read
+models; live ride-settlement event producers, company ledger/panel and
+persistence remain planned.
 [README.md](README.md) indexes all documents.
 
 ## Repository layout
@@ -112,7 +127,7 @@ src/world/                 city, streets, arcology, tidal, biome, population,
                            wyrm, props, train
 src/fx/                    AudioWorklet synthesis, rain/spray/skid effects
 src/ui/                    canvas HUD, north-up atlas, photo studio, panel foundation, settings,
-                           learning/profile and missions/progress dialogs, styles
+                           learning/profile, missions/progress and economy/KPI/City dialogs/HUD, styles
 tools/                     static server, manifest, code map, verify, smoke
 Docs/                      base architecture + target design docs (see Docs/README.md)
 artifacts/                 ignored smoke-test output (smoke.png)
@@ -465,7 +480,18 @@ reads the same overlay state.
   router and barrier-adoption host; open-only 10 Hz refresh, zero global
   listeners; composed in `src/main.js` over the in-memory store/loop/manual
   controller for the UI flow, while live telemetry/fleet actors and persistence
-  remain planned).
+  remain planned), `missions-panel` (PBI 350: accessible missions/tutorial/
+  daily/progress/challenges dialog), `economy-hud` (PBI 348: live simulated
+  day/month `role="status"` strip with <=10 Hz changed-line writes, zero
+  listeners, structural zero history/ledger scans), `kpi-panel` (PBI 348:
+  accessible KPI history dialog from `kpi.readModel`, exact weighted means,
+  NO_DATA/NO_REVIEWS/PARTIAL, separate projected bar, visual-only 60/max 90
+  downsampling, captioned tables/th scopes/tooltips and closed zero-read
+  states) and `city-panel` (PBI 348: accessible City dashboard with UNAVAILABLE
+  owner reasons, certified/NOT_CERTIFIED exposure, planned-route distance,
+  exact copied day-over-day consequence feedback/directions, style fidelity,
+  mission plan NONE/xpGranted 0 and hidden-until-event consequence HUD with
+  structural zero historyRebuilds/xpLossMessages).
 - **core** — `settings` (PBI 345: versioned `ControlPreferences`, documented
   defaults, remap validation/resolution via `src/sim/modes.js`, repository
   `settings` store service with explicit `DEFAULTS`/`REPOSITORY`/invalid/
@@ -533,7 +559,14 @@ Details:
   photo/cinema/HUD-hidden modes, indicator anchored to the real claimed fleet
   actor when onboard). Autopilot (`pursue`) replaces controls while racing with
   `race.demo`/autopilot active. Base control keys and HUD output are unchanged;
-  the pure mode controller is exposed as `sim.modes`.
+  the pure mode controller is exposed as `sim.modes`. The composition also steps
+  the in-memory economic clock (`src/sim/economy-clock.js`), synchronizes the
+  in-memory KPI store tick (`kpi.advanceTo(simTick)` never backwards) and calls
+  `economyHud.update(simTick)` / `consequenceHud.update(simTick)` (both
+  self-throttle to every 12 ticks = 10 Hz, zero reads while inactive/closed);
+  the real `src/sim/economy-tariff.js`/`economy-ledger.js`/`reviews.js`/`kpi.js`
+  instances are composed read-only for the UI flow and exposed on `sim.economy`
+  under `?test`; live ride-settlement/review event producers remain planned.
 - `sync()` then updates the car model, camera modes, city/street shaders, every
   layer (`arcology`, `tidal`, `biome`, `props`, `population`, `train`, `wyrm`),
   rival car meshes (only within 56 m of the player), traffic (render-only
@@ -750,8 +783,21 @@ fullscreen shader. `forceGL` (URL `?gl`) skips WebGPU.
   panel instances (live world-event/persistence wiring remains planned).
   Closed panels do zero reads/renders, open refresh stays <=10 Hz, focus is
   trapped/restored through the pause port and no global listeners are added.
+- `src/ui/economy-hud.js`, `src/ui/kpi-panel.js` and `src/ui/city-panel.js`
+  (PBI 348) are mounted on the same host/composition: the live economy strip
+  and consequence strip are single `role="status"` elements with zero
+  listeners and 12-tick (10 Hz) throttles; native `KPIs`/`City` triggers live
+  in `#panel-triggers` and legacy duplicate triggers are hidden; host hotkey
+  `KeyK` opens the KPI dialog only while playing and ignores editable targets,
+  IME composition, repeat/modifier keys and any visible modal/studio/atlas/
+  cinema state. The KPI dialog renders six captioned/keyboard-accessible
+  charts/tables over real `kpi.readModel` output; the City dialog projects real
+  fleet-health/passenger/KPI read models and reports absent ride-lifecycle/ETA
+  owners as `UNAVAILABLE` with closed reasons (no zero/XP/penalty copy); tests
+  are `tests/kpi-ui.test.mjs` and `tools/probe-kpi-city-ui.mjs`.
 - `src/ui/styles.css` styles the boot overlay, touch controls, pause panel,
-  photo studio and the `.panel-*` dialog/trigger classes.
+  photo studio, `.panel-*` classes, the live economy/consequence HUD strips and
+  the KPI/City chart/table layout.
 
 ## Game modes and controls
 
@@ -763,8 +809,9 @@ fullscreen shader. `forceGL` (URL `?gl`) skips WebGPU.
   `KeyJ` tour, `KeyR`/`Enter` race, `KeyY` demo, `KeyQ` route, `KeyT` weather,
   `KeyC` cam, `KeyG` vehicle, `KeyV` color, `KeyH` hud, `KeyB` recover, `KeyF`
   fullscreen, `KeyM` muted, `F2` learning/profile, `F3` fps, `F4`
-  missions/tutorial/daily/progress/challenges, `KeyX` free drive, `KeyO`
-  settings, `Escape`/`KeyP` pause, `Tab` atlas. The remapped mode action
+  missions/tutorial/daily/progress/challenges, `KeyK` host-owned KPI history
+  dialog, `KeyX` free drive, `KeyO` settings, `Escape`/`KeyP` pause, `Tab`
+  atlas. The remapped mode action
   defaults (`KeyE` take manual, `KeyU` request learning, `KeyZ` return to auto,
   `LEAVE_LEARNING` unbound) resolve from persisted settings and submit intents
   to `sim.modes`. Gamepad buttons/axes and touch buttons feed the same bindings.
@@ -828,9 +875,18 @@ All other textures, atlases, HUD art and audio are procedural (see
   round-trip, closed zero reads/renders and zero global listeners.
 - `tools/probe-settings.mjs` — headless Chrome probe for PBI 345: opens Settings
   with `O`, verifies accessibility/focus/zero global listeners, remaps
-  `TAKE_MANUAL` to `K` through the dialog, checks reserved/duplicate refusal,
-  mode action dispatch, preference application and load/save/reload through the
-  IndexedDB `settings` store.
+  `TAKE_MANUAL` to the free `F6` key through the dialog (host hotkey `K` is
+  reserved in `modes.js`), checks reserved/duplicate refusal, mode action
+  dispatch, preference application and load/save/reload through the IndexedDB
+  `settings` store.
+- `tools/probe-kpi-city-ui.mjs` — headless Chrome probe for PBI 348: checks
+  closed KPI/City zero-read/zero-render, native `KPIs`/`City` triggers, one
+  live economy `role="status"` HUD with simulated labels, host `K` gating
+  (editable target/modal), focus trap/Escape restore, six captioned KPI charts/
+  tables, 12/24 selector, <=10 Hz refresh, real quote→settlement→review updates
+  in HUD/KPI/City, UNAVAILABLE owner reasons, first-day `NO_BASELINE`
+  consequence copy without forbidden XP words, hidden-until-event consequence
+  HUD and zero global listeners/console errors.
 - `tools/probe-traffic-adapter.mjs` — headless Chrome probe for PBI 312:
   verifies the authoritative 24 + 40 fleet is rendered through the 15 × 112
   instanced batches, the derived view matches live actors, no ambient fallback

@@ -102,10 +102,10 @@ Follow [ARCHITECTURE.md](ARCHITECTURE.md) and
 | `proposed: src/sim/company-finance.js` | separate company ledger: operating costs, fixed monthly costs, adjustments, profit and cash |
 | `proposed: src/sim/company-evolution.js` | company level, levels/offers/upgrades, pending cost modifiers, refusals, snapshot/restore |
 | `proposed: src/sim/fleet-economy.js` | optional composition factory wiring tariff, ledger, reviews, KPI and company over terminal rides |
-| `proposed: src/ui/economy-hud.js` | live role=status economy strip, 10 Hz, changed lines only, no listeners |
-| `proposed: src/ui/kpi-panel.js` | KPI history dialog: tables, charts, period selector, focus/Escape, read-only |
+| `src/ui/economy-hud.js` (implemented, PBI 348) | live role=status economy strip, <=10 Hz, changed lines only, simulated day/month labels, zero listeners, structural `historyScans: 0`; pure `projectEconomyHud`/service over real KPI/ledger/review read models |
+| `src/ui/kpi-panel.js` (implemented, PBI 348) | accessible KPI history dialog: six charts/tables, exact weighted `ratingSum / reviewCount` means, NO_DATA vs real zero, NO_REVIEWS, PARTIAL current month + separate projected bar, visual-only downsampling 60/max 90, projection thresholds/reasons, native `KPIs` trigger, host-owned hotkey `K`, focus/Escape through PBI 336 host, read-only |
 | `proposed: src/ui/company-panel.js` | company dashboard dialog: indicators, months, costs, offers/upgrades, confirmation and refusal display |
-| `proposed: src/ui/city-panel.js` | optional city/consequences dialog projecting existing ride/health/KPI data without a second ledger |
+| `src/ui/city-panel.js` (implemented, PBI 348) | accessible City dashboard and single role=status consequence HUD projecting existing ride/health/incident/exposure/ETA read models with UNAVAILABLE closed reasons, exact day-over-day copied buckets/directions, style fidelity, mission plan `NONE` and structural zero XP; hidden before first commercial event |
 | `proposed: src/core/save.js` | versioned checkpoint persistence/migration beyond sprint bests (shared with [TAXI.md](TAXI.md)) |
 
 Integration order in `src/main.js`, per authoritative fixed step:
@@ -567,8 +567,12 @@ reason code may be emitted.
 ## 6. KPI buckets, history and projections
 
 `Status: Partial` — implemented pure foundation in `src/sim/kpi.js` (PBI 325,
-`tests/kpi.test.mjs`); live settlement/review composition, company ledger
-consumption, persistence and KPI/city UI panels remain planned.
+`tests/kpi.test.mjs`); PBI 348 adds read-only live HUD, KPI history and City
+dashboard UI modules (`src/ui/economy-hud.js`, `src/ui/kpi-panel.js`,
+`src/ui/city-panel.js`, `tests/kpi-ui.test.mjs`, `tools/probe-kpi-city-ui.mjs`)
+composed in `src/main.js` over real in-memory economy clock/tariff/ledger/
+review/KPI instances and read models, with live ride-event settlement purchase
+composition, company ledger consumption and persistence still planned.
 
 ### 6.1 Bucket schema and aggregation
 
@@ -969,12 +973,22 @@ The refusal vocabulary is closed:
 
 ## 10. UI: live HUD, KPI/city dashboard and company panel
 
-`Status: Planned` — base HUD/atlas/pause infrastructure is `Status: Implemented
-in base`; all economy UI is new.
+`Status: Partial` — base HUD/atlas/pause infrastructure is `Status: Implemented
+in base`; §10.1 economy HUD, §10.2 KPI history and §10.3 City dashboard were
+implemented in PBI 348 (`src/ui/economy-hud.js`, `src/ui/kpi-panel.js`,
+`src/ui/city-panel.js`) and composed in `src/main.js` with native host-mounted
+`KPIs`/`City` triggers and host-owned hotkey `K`. §10.4 company panel and live
+ride/settlement/company/persistence wiring remain planned.
 
 ### 10.1 Live economy HUD
 
-`proposed: src/ui/economy-hud.js`
+`src/ui/economy-hud.js` — `Status: Implemented` (PBI 348,
+`tests/kpi-ui.test.mjs`, `tools/probe-kpi-city-ui.mjs`). Contract:
+`projectEconomyHud()`, `createEconomyHudService()` (incremental `kpi.readDay/
+readMonth/totals`, ledger totals/stats, review readModel, last observed ride)
+and `createEconomyHud()` (DOM strip, throttle 12 ticks, changed-line writes,
+zero listeners, inactive/closed zero reads, structural zero history/ledger
+scans and XP writes).
 
 - One `role="status"` strip, **zero listeners**, reads the compact read model at
   **10 Hz = every 12 ticks**, and writes only lines whose projected text changed.
@@ -990,7 +1004,14 @@ in base`; all economy UI is new.
 
 ### 10.2 KPI history panel
 
-`proposed: src/ui/kpi-panel.js`
+`src/ui/kpi-panel.js` — `Status: Implemented` (PBI 348,
+`tests/kpi-ui.test.mjs`, `tools/probe-kpi-city-ui.mjs`). Contract:
+`buildKpiHistoryProjection()`/`projectKpiReadModel()`,
+`downsampleVisualDays()`, `createKpiUiService({ kpi, getTick })`,
+`createKpiPanel({ host, service, triggerParent })`, host-owned hotkey `K`
+(`KeyK`) in `src/main.js` guarded against editable/IME/modals/non-playing
+states and legacy trigger hiding. Live KPI read models come directly from the
+real `src/sim/kpi.js` store; no second store/clock exists in the UI.
 
 - A native button (for example `KPIs`, mounted by the host) opens a single
   `role="dialog"` with `aria-labelledby`/`aria-describedby`. The dialog reads
@@ -1041,8 +1062,13 @@ in base`; all economy UI is new.
 
 ### 10.3 City dashboard and consequence feedback
 
-`proposed: src/ui/city-panel.js` (optional projection; host may mount it with
-KPI/company panels)
+`src/ui/city-panel.js` — `Status: Implemented` (PBI 348,
+`tests/kpi-ui.test.mjs`, `tools/probe-kpi-city-ui.mjs`). Contract:
+`projectCityDashboard()`, `projectCityConsequenceFeedback()`,
+`buildCityConsequenceHudPlan()`, `createCityUiService()`,
+`createCityPanel({ host, service, triggerParent })` and
+`createConsequenceHud({ document, parent, service, isActive })`. Missing
+owners report UNAVAILABLE with closed reasons; no second ledger/store is owned.
 
 - A native `City` dashboard projects existing ride, health, incident and ETA
   read models without recalculating indicators or adding a ledger. When an
@@ -1255,6 +1281,14 @@ closed-panel reads.
    listeners/history scans); no FPS/GPU claim is made unless measured on
    hardware.
 
+PBI 348 implements and verifies items 1, 2 and 4 above for the live economy
+HUD, KPI history panel and City dashboard/consequence HUD (`tests/kpi-ui.test.mjs`,
+`tools/probe-kpi-city-ui.mjs`, `npm run verify`, `npm test`, `npm run test:smoke`).
+Item 3 (company panel) and item 5 (checkpoint persistence/migration) remain
+planned; `src/main.js` composes the real in-memory economy clock/tariff/ledger/
+review/KPI read models, while live ride-event producers, company ledger and
+file persistence remain planned.
+
 ---
 
 ## 12. Open decisions and ambiguities
@@ -1297,11 +1331,18 @@ closed-panel reads.
   observation while suspending in MANUAL/LEARNING, but the new base has no
   observation mode; FLEET/TAXI default to modal panel host pause. Choose one
   host pause contract and apply it consistently to fleet, KPI, city and company
-  panels.
+  panels. **Resolved for PBI 348 KPI/City panels:** they use the PBI 336 host
+  modal pause port (restoring the exact prior pause mode on close) because the
+  base has no AUTO observation mode; company panel remains planned.
 - **Hotkeys and labels.** `K` is a legacy host hotkey; base already binds `M`,
   `L`, `G` etc. Proposed `N`/`K`/panel buttons and UI copy language (base
   options are English; legacy labels include Oraș/Companie) need confirmation
-  against `src/main.js` commands and HUD conventions.
+  against `src/main.js` commands and HUD conventions. **Resolved for PBI 348:**
+  host-owned `K` opens the KPI dialog (ignored in editable targets/IME/other
+  modals/non-playing state; `KeyK` is reserved in `src/sim/modes.js`
+  `BASE_COMMAND_BINDINGS` so mode remaps cannot collide), native host-mounted
+  `KPIs` and `City` buttons live in `#panel-triggers`, and legacy duplicate
+  triggers are hidden by the host.
 - **Initial fleet acquisition value.** Fleet value is defined as sum of
   remaining acquisition values without depreciation, but the initial 24-taxis'
   acquisition basis is unspecified; do not make it up in the ledger.

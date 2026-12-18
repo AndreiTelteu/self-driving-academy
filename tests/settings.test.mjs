@@ -315,7 +315,7 @@ test('documented defaults are frozen, non-colliding and missing rows load them w
       assert.equal(typeof SETTINGS_ACTION_LABELS[action], 'string');
     }
   }
-  for (const reserved of ['KeyM', 'KeyL', 'KeyG', 'KeyI', 'KeyR', 'Escape', 'Tab', 'KeyO']) {
+  for (const reserved of ['KeyM', 'KeyL', 'KeyG', 'KeyI', 'KeyR', 'Escape', 'Tab', 'KeyO', 'KeyK']) {
     assert.equal(SETTINGS_RESERVED_KEYS.includes(reserved), true, `${reserved} must be reserved`);
   }
   assert.equal(BASE_RESERVED_KEYS.includes(SETTINGS_HOTKEY), true);
@@ -433,7 +433,7 @@ test('malformed settings documents and rows are rejected fail-closed with explic
 test('remapping refuses reserved/modifier/invalid/duplicate keys and preserves the old key mapping', () => {
   const settings = createSettings();
 
-  for (const reserved of ['KeyM', 'KeyL', 'KeyG', 'KeyI', 'KeyR', 'KeyO', 'Tab', 'Escape', 'KeyW', 'Space', 'Enter']) {
+  for (const reserved of ['KeyM', 'KeyL', 'KeyG', 'KeyI', 'KeyR', 'KeyO', 'KeyK', 'Tab', 'Escape', 'KeyW', 'Space', 'Enter']) {
     const outcome = settings.remap('TAKE_MANUAL', reserved);
     assert.equal(outcome.ok, false, `${reserved} must be refused`);
     assert.equal(outcome.code, SETTINGS_REASONS.RESERVED_KEY_COLLISION, reserved);
@@ -452,7 +452,7 @@ test('remapping refuses reserved/modifier/invalid/duplicate keys and preserves t
   const nonString = settings.remap('TAKE_MANUAL', 42);
   assert.equal(nonString.ok, false);
   assert.equal(nonString.code, SETTINGS_REASONS.INVALID_KEY_CODE);
-  const unknownAction = settings.remap('FLY', 'KeyK');
+  const unknownAction = settings.remap('FLY', 'F6');
   assert.equal(unknownAction.ok, false);
   assert.equal(unknownAction.code, SETTINGS_REASONS.UNKNOWN_ACTION);
 
@@ -469,7 +469,7 @@ test('remapping refuses reserved/modifier/invalid/duplicate keys and preserves t
   assert.equal(unchanged.changed, false);
   assert.equal(unchanged.version, 1);
 
-  const remapped = settings.remap('TAKE_MANUAL', 'KeyK');
+  const remapped = settings.remap('TAKE_MANUAL', 'F6');
   assert.equal(remapped.ok, true);
   assert.equal(remapped.code, SETTINGS_REASONS.CHANGED);
   assert.equal(remapped.changed, true);
@@ -477,7 +477,7 @@ test('remapping refuses reserved/modifier/invalid/duplicate keys and preserves t
   assert.equal(Object.isFrozen(remapped.controlPreferences), true);
   assert.equal(Object.isFrozen(remapped.controlPreferences.bindings), true);
   assertCanonicalEqual(settings.bindings, {
-    TAKE_MANUAL: 'KeyK',
+    TAKE_MANUAL: 'F6',
     REQUEST_LEARNING: 'KeyU',
     RETURN_TO_AUTO: 'KeyZ',
     LEAVE_LEARNING: null,
@@ -485,7 +485,7 @@ test('remapping refuses reserved/modifier/invalid/duplicate keys and preserves t
   assertCanonicalEqual(SETTINGS_DEFAULTS.controlPreferences.bindings, DEFAULT_BINDINGS, 'defaults must stay immutable');
 
   const snapshot = settings.snapshot();
-  assert.equal(resolveSettingsAction(snapshot, 'KeyK'), 'TAKE_MANUAL');
+  assert.equal(resolveSettingsAction(snapshot, 'F6'), 'TAKE_MANUAL');
   assert.equal(resolveSettingsAction(snapshot, 'KeyE'), null);
   assert.equal(resolveSettingsAction(snapshot, 'KeyU'), 'REQUEST_LEARNING');
   assert.equal(resolveSettingsAction(snapshot, 'KeyZ'), 'RETURN_TO_AUTO');
@@ -493,21 +493,21 @@ test('remapping refuses reserved/modifier/invalid/duplicate keys and preserves t
     assert.equal(resolveSettingsAction(snapshot, reserved), null);
   }
 
-  const acceptedKey = evaluateSettingsKey(snapshot, { code: 'KeyK' });
+  const acceptedKey = evaluateSettingsKey(snapshot, { code: 'F6' });
   assert.equal(acceptedKey.ok, true);
   assert.equal(acceptedKey.action, 'TAKE_MANUAL');
   assert.equal(evaluateSettingsKey(snapshot, { code: 'KeyE' }).action, null);
-  assert.equal(evaluateSettingsKey(snapshot, { code: 'KeyK', paused: true }).reason, 'PAUSED');
-  assert.equal(evaluateSettingsKey(snapshot, { code: 'KeyK', dialogOpen: true }).reason, 'DIALOG_OPEN');
-  assert.equal(evaluateSettingsKey(snapshot, { code: 'KeyK', panelOpen: true }).reason, 'PANEL_OPEN');
-  assert.equal(evaluateSettingsKey(snapshot, { code: 'KeyK', editableFocus: true }).reason, 'EDITABLE_FOCUS');
-  assert.equal(evaluateSettingsKey(snapshot, { code: 'KeyK', repeat: true }).reason, 'REPEAT_IGNORED');
-  assert.equal(evaluateSettingsKey(snapshot, { code: 'KeyK', metaKey: true }).reason, 'MODIFIER_SHORTCUT_REJECTED');
-  assert.equal(evaluateSettingsKey(snapshot, { code: 'KeyK', imeComposing: true }).reason, 'IME_COMPOSING');
-  assert.equal(evaluateSettingsKey(snapshot, { code: 'KeyK', modifierOnly: true }).reason, 'MODIFIER_ONLY');
-  assert.equal(evaluateSettingsKey(snapshot, { code: 'KeyK', inputBlocked: true }).reason, 'INPUT_BLOCKED');
-  assert.equal(evaluateSettingsKey(snapshot, { code: 'KeyK', remapInProgress: true }).reason, 'REMAP_IN_PROGRESS');
-  assert.equal(evaluateSettingsKey(snapshot, { code: 'KeyK', pageHide: true }).reason, 'PAGE_HIDE');
+  assert.equal(evaluateSettingsKey(snapshot, { code: 'F6', paused: true }).reason, 'PAUSED');
+  assert.equal(evaluateSettingsKey(snapshot, { code: 'F6', dialogOpen: true }).reason, 'DIALOG_OPEN');
+  assert.equal(evaluateSettingsKey(snapshot, { code: 'F6', panelOpen: true }).reason, 'PANEL_OPEN');
+  assert.equal(evaluateSettingsKey(snapshot, { code: 'F6', editableFocus: true }).reason, 'EDITABLE_FOCUS');
+  assert.equal(evaluateSettingsKey(snapshot, { code: 'F6', repeat: true }).reason, 'REPEAT_IGNORED');
+  assert.equal(evaluateSettingsKey(snapshot, { code: 'F6', metaKey: true }).reason, 'MODIFIER_SHORTCUT_REJECTED');
+  assert.equal(evaluateSettingsKey(snapshot, { code: 'F6', imeComposing: true }).reason, 'IME_COMPOSING');
+  assert.equal(evaluateSettingsKey(snapshot, { code: 'F6', modifierOnly: true }).reason, 'MODIFIER_ONLY');
+  assert.equal(evaluateSettingsKey(snapshot, { code: 'F6', inputBlocked: true }).reason, 'INPUT_BLOCKED');
+  assert.equal(evaluateSettingsKey(snapshot, { code: 'F6', remapInProgress: true }).reason, 'REMAP_IN_PROGRESS');
+  assert.equal(evaluateSettingsKey(snapshot, { code: 'F6', pageHide: true }).reason, 'PAGE_HIDE');
   const overridden = evaluateSettingsKey(snapshot, {
     code: 'KeyE',
     bindings: { ...DEFAULT_BINDINGS },
@@ -571,7 +571,7 @@ test('version is monotonic; no-ops and reset move it only on real differences', 
   assert.equal(outcome.code, SETTINGS_REASONS.CHANGED);
   assert.equal(outcome.version, 3);
 
-  outcome = settings.remap('RETURN_TO_AUTO', 'KeyK');
+  outcome = settings.remap('RETURN_TO_AUTO', 'F6');
   assert.equal(outcome.code, SETTINGS_REASONS.CHANGED);
   assert.equal(outcome.version, 4);
 
@@ -608,7 +608,7 @@ test('version is monotonic; no-ops and reset move it only on real differences', 
 test('remapped keys drive all six mode transitions through the same abstract actions', () => {
   const settings = createSettings();
   for (const [action, code] of [
-    ['TAKE_MANUAL', 'KeyK'],
+    ['TAKE_MANUAL', 'F6'],
     ['REQUEST_LEARNING', 'KeyN'],
     ['RETURN_TO_AUTO', 'Digit1'],
     ['LEAVE_LEARNING', 'Digit2'],
@@ -625,7 +625,7 @@ test('remapped keys drive all six mode transitions through the same abstract act
   });
   const sync = authority.remapBindings(settings.bindings);
   assert.equal(sync.ok, true);
-  assert.equal(authority.resolveAction('KeyK'), 'TAKE_MANUAL');
+  assert.equal(authority.resolveAction('F6'), 'TAKE_MANUAL');
   assert.equal(authority.resolveAction('KeyN'), 'REQUEST_LEARNING');
   assert.equal(authority.resolveAction('Digit1'), 'RETURN_TO_AUTO');
   assert.equal(authority.resolveAction('Digit2'), 'LEAVE_LEARNING');
@@ -653,7 +653,7 @@ test('remapped keys drive all six mode transitions through the same abstract act
   tick = 1;
   authority.setLearningEligibility('vehicle:hero:0', true);
 
-  const takeManual = press('KeyK');
+  const takeManual = press('F6');
   assert.equal(takeManual.transitions[0].action, 'TAKE_MANUAL');
   assert.equal(takeManual.transitions[0].fromMode, 'AUTO');
   assert.equal(takeManual.transitions[0].toMode, 'MANUAL');
@@ -797,7 +797,7 @@ test('settings persist through the repository settings store, survive reload and
   assert.equal(service.version, 1);
 
   // Real changes write once each and bump the monotonic version.
-  outcome = await service.remap('TAKE_MANUAL', 'KeyK');
+  outcome = await service.remap('TAKE_MANUAL', 'F6');
   assert.equal(outcome.ok, true);
   assert.equal(outcome.code, SETTINGS_REASONS.CHANGED);
   assert.equal(outcome.changed, true);
@@ -811,7 +811,7 @@ test('settings persist through the repository settings store, survive reload and
   assert.equal(spy.writes[0].record.playerId, SETTINGS_PLAYER_ID);
   assert.equal(spy.writes[0].record.body.settingsVersion, 1);
   assert.equal(spy.writes[0].record.body.controlPreferences.version, 2);
-  assert.equal(spy.writes[0].record.body.controlPreferences.bindings.TAKE_MANUAL, 'KeyK');
+  assert.equal(spy.writes[0].record.body.controlPreferences.bindings.TAKE_MANUAL, 'F6');
   assert.equal(events.filter((event) => event.kind === 'CHANGE').length, 1);
 
   outcome = await service.setPreference('cameraMode', 2);
@@ -837,7 +837,7 @@ test('settings persist through the repository settings store, survive reload and
   const storedRow = await repository.get('settings', SETTINGS_PLAYER_ID);
   assert.equal(storedRow.playerId, SETTINGS_PLAYER_ID);
   assert.equal(storedRow.body.controlPreferences.version, 4);
-  assert.equal(storedRow.body.controlPreferences.bindings.TAKE_MANUAL, 'KeyK');
+  assert.equal(storedRow.body.controlPreferences.bindings.TAKE_MANUAL, 'F6');
   assert.equal(storedRow.body.controlPreferences.preferences.cameraMode, 2);
   assert.equal(storedRow.body.controlPreferences.preferences.muted, true);
 
@@ -868,12 +868,12 @@ test('settings persist through the repository settings store, survive reload and
   const readReloaded = reloaded.read();
   assert.equal(readReloaded.settingsSource, SETTINGS_SOURCES.REPOSITORY);
   assert.equal(readReloaded.version, 4);
-  assert.equal(readReloaded.controlPreferences.bindings.TAKE_MANUAL, 'KeyK');
+  assert.equal(readReloaded.controlPreferences.bindings.TAKE_MANUAL, 'F6');
   assert.equal(readReloaded.controlPreferences.preferences.cameraMode, 2);
   assert.equal(readReloaded.controlPreferences.preferences.muted, true);
   assert.equal(readReloaded.storage.role, 'WRITER');
   assert.equal(readReloaded.storage.lastLoad.code, SETTINGS_REASONS.LOADED);
-  assert.equal(reloaded.resolveAction('KeyK'), 'TAKE_MANUAL');
+  assert.equal(reloaded.resolveAction('F6'), 'TAKE_MANUAL');
   assert.equal(reloaded.resolveAction('KeyE'), null);
 
   // Reset on a changed profile writes defaults and bumps once; repeat is a no-op.
@@ -904,7 +904,7 @@ test('settings fail closed and report applied-not-saved when storage or Web Lock
   assert.equal(bareLoad.ok, false);
   assert.equal(bareLoad.code, SETTINGS_REASONS.STORAGE_UNAVAILABLE);
   assert.equal(bareLoad.settingsSource, SETTINGS_SOURCES.DEFAULTS_UNAVAILABLE);
-  const bareChange = await bare.remap('TAKE_MANUAL', 'KeyK');
+  const bareChange = await bare.remap('TAKE_MANUAL', 'F6');
   assert.equal(bareChange.ok, true);
   assert.equal(bareChange.changed, true);
   assert.equal(bareChange.version, 2);
@@ -913,7 +913,7 @@ test('settings fail closed and report applied-not-saved when storage or Web Lock
   assert.equal(bareChange.persistenceReason, SETTINGS_REASONS.STORAGE_UNAVAILABLE);
   const bareRead = bare.read();
   assert.equal(bareRead.settingsSource, SETTINGS_SOURCES.DEFAULTS_UNAVAILABLE);
-  assert.equal(bareRead.controlPreferences.bindings.TAKE_MANUAL, 'KeyK');
+  assert.equal(bareRead.controlPreferences.bindings.TAKE_MANUAL, 'F6');
   assert.equal(bareRead.storage.state, 'UNAVAILABLE');
   assert.equal(bareRead.storage.lastSave.code, SETTINGS_REASONS.STORAGE_UNAVAILABLE);
   await bare.dispose();
@@ -958,7 +958,7 @@ test('settings fail closed and report applied-not-saved when storage or Web Lock
   assert.equal(failingLoad.code, 'OPEN_FAILED');
   assert.equal(failingLoad.settingsSource, SETTINGS_SOURCES.DEFAULTS_UNAVAILABLE);
   assert.equal(failing.status().state, 'UNAVAILABLE');
-  const failingChange = await failing.remap('TAKE_MANUAL', 'KeyK');
+  const failingChange = await failing.remap('TAKE_MANUAL', 'F6');
   assert.equal(failingChange.ok, true);
   assert.equal(failingChange.persisted, false);
   assert.equal(failingChange.persistenceReason, 'OPEN_FAILED');
@@ -1063,7 +1063,7 @@ test('settings dialog respects the panel accessibility contract, adds no global 
   const cancelled = settingsPanel.handleKey('ShiftLeft');
   assert.equal(cancelled, null, 'modifier-only key must keep capture active');
   assert.equal(settingsPanel.capturing(), true);
-  const accepted = await settingsPanel.handleKey('KeyK');
+  const accepted = await settingsPanel.handleKey('F6');
   await flushMicrotasks();
   assert.equal(accepted.ok, true);
   assert.equal(accepted.code, 'SETTINGS_APPLIED_NOT_SAVED');
@@ -1071,8 +1071,8 @@ test('settings dialog respects the panel accessibility contract, adds no global 
   assert.equal(accepted.reason, SETTINGS_REASONS.STORAGE_UNAVAILABLE);
   assert.equal(accepted.version, 2);
   assert.equal(settings.version, 2);
-  assert.equal(settings.bindings.TAKE_MANUAL, 'KeyK');
-  assert.equal(doc.getElementById('settings-key-TAKE_MANUAL').textContent, 'K');
+  assert.equal(settings.bindings.TAKE_MANUAL, 'F6');
+  assert.equal(doc.getElementById('settings-key-TAKE_MANUAL').textContent, 'F6');
   assert.match(panel.status.textContent, /SETTINGS_APPLIED_NOT_SAVED/);
   assert.match(panel.status.textContent, /STORAGE_UNAVAILABLE/);
   assert.equal(panel.stats().renders, 1);

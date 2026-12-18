@@ -486,8 +486,21 @@ Kōryū, the rain serpent.
 ### `src/ui/atlas.js`
 - Exports: `createAtlas()`
 
+### `src/ui/city-panel.js`
+City dashboard, consequence feedback read model and consequence HUD (PBI 348).
+- Exports: `formatMinorUnitsSda()`, `formatDistanceM()`, `formatExposureSeconds()`, `projectCityConsequenceFeedback()`, `buildCityConsequenceHudPlan()`, `projectCityDashboard()`, `createCityUiService()`, `createCityPanel()`, `createConsequenceHud()`, `CITY_PANEL_VERSION`, `CITY_PANEL_ID`, `CITY_CONSEQUENCE_HUD_ID`, `CITY_UI_TICK_HZ`, `CITY_UI_REFRESH_HZ`, `CITY_UI_REFRESH_TICKS`, `CITY_PANEL_DEFAULT_MONTH_WINDOW`, `CITY_PANEL_DEFAULT_DAY_WINDOW`, `CITY_PANEL_MAX_CONSEQUENCE_DAYS`, `CITY_OWNER_STATES`, `CITY_UNAVAILABLE_REASONS`, `CITY_CONSEQUENCE_STATES`, `CITY_DIRECTIONS`, `CITY_RATING_AVAILABILITY`, `CITY_MISSION_PLAN_STATES`, `CITY_CONSEQUENCE_HUD_CODES`, `CITY_UI_CODES`, `CITY_CONSEQUENCE_FORBIDDEN_COPY`
+
+### `src/ui/economy-hud.js`
+Live economy HUD (PBI 348): one accessible `role="status"` strip projecting the real KPI/economy read models at <=10 Hz with zero listeners.
+- Exports: `formatMinorUnitsSda()`, `formatRatingRatio()`, `projectEconomyHud()`, `createEconomyHudService()`, `createEconomyHud()`, `ECONOMY_HUD_VERSION`, `ECONOMY_HUD_ID`, `ECONOMY_HUD_TICK_HZ`, `ECONOMY_HUD_REFRESH_HZ`, `ECONOMY_HUD_REFRESH_TICKS`, `ECONOMY_HUD_CODES`, `ECONOMY_HUD_LINE_KEYS`
+
 ### `src/ui/hud.js`
 - Exports: `createHud()`
+
+### `src/ui/kpi-panel.js`
+KPI history panel (PBI 348): pure projections, read service and accessible read-only dialog over the real incremental KPI store read models.
+- Exports: `normalizeMonthWindow()`, `normalizeVisualPoints()`, `formatMinorUnitsSda()`, `formatMeanRating()`, `downsampleVisualDays()`, `buildKpiHistoryProjection()`, `createKpiUiService()`, `createKpiPanel()`, `KPI_PANEL_VERSION`, `KPI_PANEL_ID`, `KPI_PANEL_HOTKEY`, `KPI_UI_TICK_HZ`, `KPI_UI_REFRESH_HZ`, `KPI_UI_REFRESH_TICKS`, `KPI_PANEL_DEFAULT_MONTH_WINDOW`, `KPI_PANEL_MAX_MONTH_WINDOW`, `KPI_PANEL_DEFAULT_DAY_WINDOW`, `KPI_PANEL_DEFAULT_VISUAL_POINTS`, `KPI_PANEL_MAX_VISUAL_POINTS`, `KPI_PANEL_PROJECTION_MIN_RIDES`, `KPI_PANEL_PROJECTION_MIN_EXPOSURE_SECONDS`, `KPI_PANEL_PROJECTION_MIN_EXPOSURE_TICKS`, `KPI_UI_CODES`, `KPI_PANEL_LABELS`, `projectKpiReadModel`
+- Imports: `../sim/kpi.js`
 
 ### `src/ui/learning-panel.js`
 Learning/profile UI (PBI 346): explanation/profile-history panel, transient notification view, manual tuning sliders and restore/new-profile/style-reset controls over the shared PBI 336 panel host.
@@ -516,4 +529,4 @@ Accessible settings dialog (PBI 345).
 
 ### `src/main.js`
 SHUTO / EDENFALL — application composition root.
-- Imports: `./core/crash.js`, `./core/three.js`, `./core/packs.js`, `./core/runtime.js`, `./core/settings.js`, `./core/persistence.js`, `./render/surface.js`, `./render/optics.js`, `./render/sun.js`, `./sim/driver.js`, `./sim/race.js`, `./sim/autopilot.js`, `./sim/events.js`, `./sim/modes.js`, `./sim/passengers.js`, `./sim/service-zones.js`, `./world/city.js`, `./world/arcology.js`, `./world/tidal.js`, `./world/biome.js`, `./world/streets.js`, `./world/train.js`, `./world/props.js`, `./world/population.js`, `./world/wyrm.js`, `./world/traffic.js`, `./world/taxi-markers.js`, `./world/car.js`, `./fx/sound.js`, `./fx/effects.js`, `./ui/hud.js`, `./ui/atlas.js`, `./ui/photo.js`, `./ui/panels.js`, `./ui/settings-panel.js`, `./sim/profiles.js`, `./sim/learning.js`, `./sim/manual-tuning.js`, `./sim/fleet-actors.js`, `./sim/campaign.js`, `./sim/tutorial.js`, `./sim/daily.js`, `./sim/progress.js`, `./sim/challenge-director.js`, `./ui/learning-panel.js`, `./ui/missions-panel.js`
+- Imports: `./core/crash.js`, `./core/three.js`, `./core/packs.js`, `./core/runtime.js`, `./core/settings.js`, `./core/persistence.js`, `./render/surface.js`, `./render/optics.js`, `./render/sun.js`, `./sim/driver.js`, `./sim/race.js`, `./sim/autopilot.js`, `./sim/events.js`, `./sim/modes.js`, `./sim/passengers.js`, `./sim/service-zones.js`, `./world/city.js`, `./world/arcology.js`, `./world/tidal.js`, `./world/biome.js`, `./world/streets.js`, `./world/train.js`, `./world/props.js`, `./world/population.js`, `./world/wyrm.js`, `./world/traffic.js`, `./world/taxi-markers.js`, `./world/car.js`, `./fx/sound.js`, `./fx/effects.js`, `./ui/hud.js`, `./ui/atlas.js`, `./ui/photo.js`, `./ui/panels.js`, `./ui/settings-panel.js`, `./sim/profiles.js`, `./sim/learning.js`, `./sim/manual-tuning.js`, `./sim/fleet-actors.js`, `./sim/campaign.js`, `./sim/tutorial.js`, `./sim/daily.js`, `./sim/progress.js`, `./sim/challenge-director.js`, `./ui/learning-panel.js`, `./ui/missions-panel.js`, `./sim/economy-clock.js`, `./sim/economy-tariff.js`, `./sim/economy-ledger.js`, `./sim/reviews.js`, `./sim/kpi.js`, `./ui/economy-hud.js`, `./ui/kpi-panel.js`, `./ui/city-panel.js`
