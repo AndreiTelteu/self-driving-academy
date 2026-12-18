@@ -345,6 +345,11 @@ Sprint race director: route datasets, checkpoint gate order, rival AI (lane choi
 - Exports: `createRace()`
 - Imports: `../core/three.js`, `../core/geometry.js`, `../core/packs.js`
 
+### `src/sim/reviews.js`
+Deterministic simulated customer reviews for taxi rides (PBI 324).
+- Exports: `ReviewsError()`, `createReviewModel()`, `reviewIdFor()`, `reviewKeyFor()`, `preferenceSeedFor()`, `preferenceDrawFor()`, `preferenceAdjustmentFor()`, `computeReviewRating()`, `createReviewStore()`, `REVIEWS_VERSION`, `REVIEWS_SCHEMA_VERSION`, `REVIEWS_UNITS`, `REVIEWS_TICK_HZ`, `REVIEW_MODEL_VERSION`, `REVIEW_REASON_VOCABULARY_VERSION`, `REVIEW_ROUNDING_MODES`, `REVIEW_REASON_CODES`, `REVIEW_REASON_CODE_LIST`, `REVIEW_RESULT_STATUSES`, `REVIEW_RESULT_REASONS`, `REVIEW_RATING_STATES`, `REVIEW_UNAVAILABLE_REASONS`, `REVIEW_TERMINAL_STATES`, `REVIEW_INCIDENT_KINDS`, `REVIEWS_ERROR_REASONS`, `REVIEWS_LIMITS`, `REVIEWS_DEFAULTS`, `REVIEW_SIDE_EFFECTS`, `DEFAULT_REVIEW_MODEL`, `REVIEW_MODEL_KEYS`
+- Imports: `./events.js`, `./ride-fsm.js`, `./metrics.js`
+
 ### `src/sim/ride-demand.js`
 Deterministic ride demand: request plan, pre-allocation validation and bounded FIFO queue over real taxi service zones and the route planner.
 - Exports: `rideRequestId()`, `rideRequestSpawnTick()`, `createDefaultRideDemandPlan()`, `parseRideDemandPlan()`, `createRideDemand()`, `RIDE_DEMAND_VERSION`, `RIDE_DEMAND_SCHEMA_VERSION`, `RIDE_DEMAND_UNITS`, `RIDE_DEMAND_LEVELS`, `RIDE_DEMAND_DEFAULT_LEVELS`, `RIDE_DEMAND_OVERFLOW_POLICY`, `RIDE_DEMAND_VALIDATION_STATUS_LIST`, `RIDE_REQUEST_VALIDATION_STATUSES`, `RIDE_DEMAND_VALIDATION_STATUSES`, `RIDE_DEMAND_REJECTION_REASONS`, `RIDE_DEMAND_REQUEST_STATES`, `RIDE_DEMAND_LIMITS`, `RIDE_DEMAND_DEFAULTS`, `demandLevels`, `DEFAULT_RIDE_DEMAND_PLAN`
