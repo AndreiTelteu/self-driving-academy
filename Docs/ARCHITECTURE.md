@@ -80,7 +80,15 @@ snapshot/restore), `src/sim/reviews.js` (PBI 324, pure deterministic simulated
 0–5 reviews from real delay/comfort/incident/failure facts, seeded preference
 variation, closed reason/error vocabularies, explicit historical reissue with
 delta-only aggregate updates, bounded FIFO registries, verified snapshot/restore
-and structural zero XP/profile/demand side effects) are the implemented pure
+and structural zero XP/profile/demand side effects), `src/sim/kpi.js` (PBI 325,
+pure incremental day/month KPI buckets keyed to economy-clock periods/epochs,
+exact `ratingSum / reviewCount` means and six-bucket histograms, `NO_DATA` vs
+real-zero/fixed-cost-negative-profit months, idempotent
+settlement/adjustment/cost/review ingestion with delta-only historical
+reissues, certified vs `NOT_CERTIFIED` exposure, bounded profile
+activation/control-interval retention, monthly projection thresholds/reasons,
+512-day/24-month FIFO capacity with eviction/deletion/`REFUSE`, verified
+snapshot/restore and structural zero history scans) are the implemented pure
 contracts listed under sim below. Do not cite planned module paths as
 implemented.
 [README.md](README.md) indexes all documents.
@@ -380,7 +388,19 @@ reads the same overlay state.
   `ratingSum / reviewCount` aggregate with `UNAVAILABLE`/`NO_REVIEWS`, bounded
   4096-review/8192-key FIFO registries, verified snapshot/restore, low-level
   reset and structural zero XP/profile/demand side effects; not yet wired
-  live), and
+  live), `kpi` (PBI 325: pure incremental day/month KPI buckets keyed to
+  economy-clock day/month periods and reporting series with exact revenue,
+  terminal ride counts, review count/`ratingSum`/histogram and
+  `ratingSum / reviewCount` means, service route/evidence dimensions,
+  `NO_DATA` vs real-zero/fixed-cost-negative-profit months, idempotent
+  `ride-settled:<rideId>`/`adjustment:<id>`/`cost:<id>`/`ride-review:<rideId>`
+  ingestion with delta-only historical reissues, certified vs `NOT_CERTIFIED`
+  exposure intervals, bounded profile activation markers/control-mode
+  intervals, monthly projection with 10-ride/300-s thresholds and
+  `INSUFFICIENT_DATA` reasons, `PARTIAL` current-month markers, 512-day/24-month
+  FIFO capacity with eviction/deletion/`REFUSE` policies, cumulative totals
+  with structural `historyScans: 0`, verified canonical snapshot/restore and
+  deterministic low-level reset; not yet wired live), and
   `pickup-dropoff` (PBI 317: pure physical pickup/dropoff gates over the ride
   FSM and service zones with boundary-inclusive XZ zone membership, neighbor
   zone/kind refusal, inclusive 0.3 m/s speed threshold, 360-interval 120 Hz
