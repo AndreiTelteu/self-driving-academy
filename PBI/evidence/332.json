@@ -1,0 +1,13 @@
+{
+  "id": "332",
+  "criteriaSatisfied": true,
+  "result": "Pure campaign and tutorial modules in src/sim/campaign.js and src/sim/tutorial.js: validated 8-stage catalog (campaign-1..8) plus standalone campaign-5-comfort-ride under campaign:comfort, 120 Hz windows/incident budgets, CURRENT/SNAPSHOT replay policies, objectives/gates wired to PBI 328 tracker and PBI 330/331 evaluators incl. learning-demonstration-proof-v1 and inspections, sequential unlocking with no skip/force-complete API and refusal of unknown/HUD/slider/score fields, idempotent PBI 329 reward settlement via PlayerProgress.creditMission, replay NO_REWARD, SETTLE/RESET journal and atomic verified snapshot/restore. Separate 5-step tutorial (SELECT_TAXI/MODE_MANUAL/MODE_LEARNING/MODE_AUTO/COMPLETE_RIDE) with attempt identity, refusal/counting of LEARNING with learningEligible true/null at any step, PROFILE_ACTIVATE treated as evidence only, pause/resume/skip/retry, verified snapshot/restore and no learning API. 11 new deterministic tests (12 selected by filter), campaign/tutorial browser probe and smoke tests pass; docs/CODE_MAP updated.",
+  "limitations": "Pure domain modules not wired into live main.js frame loop, panels (PBI 350) or durable persistence (PBI 340). Probe imports real modules in page context and verifies live game keeps advancing, without live campaign/tutorial integration. Windows/budgets/undocumented XP amounts are documented calibration proposals (stage 8 uses documented 43,200 ticks and budget 0). Stage 1 and inspection/learning evidence rely on host-provided facts via pure API until live wiring.",
+  "checks": [
+    ["node", "tools/test.mjs", "campaign"],
+    ["node", "tools/test.mjs"],
+    ["node", "tools/verify.mjs"],
+    ["node", "tools/smoke.mjs"],
+    ["node", "tools/probe-campaign.mjs"]
+  ]
+}
