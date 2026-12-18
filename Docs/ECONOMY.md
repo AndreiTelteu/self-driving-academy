@@ -100,7 +100,7 @@ Follow [ARCHITECTURE.md](ARCHITECTURE.md) and
 | `src/sim/reviews.js` (implemented foundation, PBI 324) | simulated review model, deterministic preference seed, closed reason/error vocabularies, comfort/incident separation, explicit historical reissue, bounded review/idempotency registries, cumulative aggregates with `UNAVAILABLE`/`NO_REVIEWS`, verified snapshot/restore and structural zero XP/profile/demand side effects; pure module not yet wired live |
 | `src/sim/kpi.js` (implemented foundation, PBI 325) | incremental day/month KPI buckets, exact weighted aggregation, history selectors, certified exposure, profile activation markers/control-mode intervals, partial-period monthly projection and verified snapshot/restore; pure module not yet wired live |
 | `src/sim/company-finance.js` (implemented foundation, PBI 326) | separate company ledger: immutable per-ride cost entries with four versioned category lines, signed adjustments including `SERVICE_NOT_DELIVERED`, idempotent monthly fixed costs, revenue-linked profit, clamped cash with reported uncovered loss, separate versioned investments, bounded FIFO registries and verified snapshot/restore; pure module not yet wired live |
-| `proposed: src/sim/company-evolution.js` | company level, levels/offers/upgrades, pending cost modifiers, refusals, snapshot/restore |
+| `src/sim/company-evolution.js` (implemented foundation, PBI 327) | versioned reinvested-profit company level, six one-time vehicle offers and five cost-reduction upgrades with explicit 50% basis-point cap, pending next-month `CompanyCostModifierEntry` derived schedules over company finance, closed atomic refusals, real registry + actor/route composition port adapters and verified finance/fleet snapshot/restore; pure module not yet wired live |
 | `proposed: src/sim/fleet-economy.js` | optional composition factory wiring tariff, ledger, reviews, KPI and company over terminal rides |
 | `proposed: src/ui/economy-hud.js` | live role=status economy strip, 10 Hz, changed lines only, no listeners |
 | `proposed: src/ui/kpi-panel.js` | KPI history dialog: tables, charts, period selector, focus/Escape, read-only |
@@ -789,7 +789,12 @@ projectedMonthlyRevenue =
   requires the company finance ledger to already be restored to the same
   operational state; restore either replays the evolution journal over the real
   registry or adopts restored investments/vehicles while verifying cash, level
-  and slot. It does not invent a second save file.
+  and slot. It does not invent a second save file. **Implemented pure
+  foundation (PBI 327):** `src/sim/company-evolution.js` adopts restored
+  company investments/vehicles and verifies finance tick/cash/investments/
+  active schedule, company level, fleet slots/classes and restored actor lane
+  routes; tampered or inconsistent snapshots are rejected atomically. Durable
+  save-row wiring remains planned.
 - Base has no save system beyond sprint bests: the proposed path is
   `proposed: src/core/save.js`; file persistence, reload and atomic session
   import are `Status: Planned`.
@@ -798,9 +803,10 @@ projectedMonthlyRevenue =
 
 ## 8. Company finance and operating costs
 
-`Status: Partial` — implemented pure foundation in `src/sim/company-finance.js`
-(PBI 326, `tests/company-finance.test.mjs`); live composition, company
-evolution (§9), persistence wiring and company UI panels remain planned.
+`Status: Partial` — implemented pure foundations in `src/sim/company-finance.js`
+(PBI 326, `tests/company-finance.test.mjs`) and `src/sim/company-evolution.js`
+(PBI 327, `tests/company-evolution.test.mjs`; §9.5); live composition,
+persistence wiring and company UI panels remain planned.
 
 ### 8.1 Separation and definitions
 
@@ -1026,8 +1032,9 @@ DOM, renderer, timer, network or `Math.random`.
   `SNAPSHOT_INVALID`/`SNAPSHOT_VERSION` while leaving the fresh ledger
   untouched; it adopts the snapshot calendar/schedules. `reset({ tick?,
   preserveStats? })` is the explicit low-level clean-fixture reset and
-  `dispose()` is idempotent. Company evolution (§9), live composition,
-  durable save rows and company UI remain planned.
+  `dispose()` is idempotent. Company evolution is implemented as a pure
+  foundation in §9.5 (PBI 327); live composition, durable save rows and company
+  UI remain planned.
 - Monthly reporting keeps revenue, cost per category, adjustments, profit and
   completeness separately, and reports `historyScans: 0` from incremental
   aggregates.
@@ -1036,10 +1043,13 @@ DOM, renderer, timer, network or `Math.random`.
 
 ## 9. Company level, purchases and upgrades
 
-`Status: Planned` — `proposed: src/sim/company-evolution.js` (the separate
-company ledger foundation this builds on is implemented in
-`src/sim/company-finance.js`, PBI 326; company level, offers, purchases,
-upgrades and cost modifiers remain planned).
+`Status: Partial` — implemented pure foundation in `src/sim/company-evolution.js`
+(PBI 327, `tests/company-evolution.test.mjs`) over the separate company ledger
+in `src/sim/company-finance.js` (PBI 326): company level, six one-time offers,
+five cost-reduction upgrades, pending next-month cost modifiers, closed atomic
+refusals, real fleet/actor route composition adapters and verified
+snapshot/restore. Live `src/main.js` composition, company panel UI and durable
+save rows remain planned.
 
 Evolution uses the **same company ledger**, extended with an investment journal
 and versioned cost modifiers. There is no second ledger, second registry or
@@ -1121,6 +1131,118 @@ The refusal vocabulary is closed:
   integration/registry or actor capacity maps to the closed fleet/ledger errors.
 - A purchase may add up to the 30-taxi limit; the 31st taxi must be refused
   (`FLEET_CAPACITY`) with no partial cash deduction or orphan actor.
+
+### 9.5 Implemented contract (PBI 327)
+
+`src/sim/company-evolution.js` implements the pure deterministic company
+evolution foundation (`tests/company-evolution.test.mjs`; not wired into
+`src/main.js`). It imports only `economy-clock.js`, currency constants from
+`economy-tariff.js`, `company-finance.js` and `fleet-registry.js`; it never
+imports or writes PlayerProgress/XP, driving-profile, profile-store, commercial
+settlement-ledger, review, KPI or tariff-schedule modules. There is no wall
+clock, browser global, renderer, timer, network or unseeded randomness. All
+offers/upgrades/level data are authored provisional versioned calibration, not
+certified market data.
+
+- **Factory and ports.** `createCompanyEvolution({ finance, fleet?, levelTable?,
+  offerCatalog?, upgradeCatalog?, clockConfig?, epochStartTick?, epochIndex?,
+  tick?, initialFleetAcquisitionBasisMinorUnits?, maxJournalEntries?,
+  maxModifierEntries?, baseCostScheduleVersion? })` composes the existing
+  company finance ledger port (cash, investments, schedules, profit) and a
+  fleet/actor port (`counts/get/spawnTaxi/removeTaxi`, optional `getActor`).
+  `createFleetRegistryEvolutionPort({ registry, actorPort })` adds the taxi to
+  the same real fleet registry, calls the injected actor `spawnActorForVehicle`
+  spawn/route port and rolls the registry entry back on actor failure;
+  `createFleetActorsEvolutionPort(fleetActors)` uses the real live fleet actors'
+  atomic `spawnActor`/`removeActor` path; `createCompanyEvolutionComposition`
+  wires finance plus either live fleet actors or registry + actor port.
+- **Company level.** Versioned `company-levels-v1` thresholds are
+  `0 / 500,000 / 1,500,000 / 3,500,000 / 7,000,000 / 12,000,000` minor units
+  (`0 / 5,000 / 15,000 / 35,000 / 70,000 / 120,000` SDA). Exported pure
+  `levelForReinvestedProfitMinorUnits` and `computeCompanyLevel` implement
+  `reinvested = min(investmentMinorUnits, profitHighWaterMinorUnits)` and the
+  level lookup. Instance `companyLevel()`/`companyLevelDetails()` read the
+  monotonic profit high-water and finance investments; profit alone does not
+  raise the level, later losses never lower it and negative profit has no path
+  to XP, player level or a driving profile.
+- **Vehicle offers and purchases.** `company-vehicle-offers-v1` has six
+  one-time offers with real `sedan`/`compact` classes:
+  `offer-compact-city` (compact, 500,000 minor / 5,000 SDA, level 1),
+  `offer-sedan-city` (sedan, 750,000 / 7,500, level 1),
+  `offer-compact-club` (compact, 1,500,000 / 15,000, level 2),
+  `offer-sedan-club` (sedan, 2,500,000 / 25,000, level 3),
+  `offer-compact-pro` (compact, 4,000,000 / 40,000, level 4) and
+  `offer-sedan-pro` (sedan, 6,000,000 / 60,000, level 5). `purchaseOffer({
+  offerId, tick })` (alias `purchaseVehicleOffer`) checks catalog validity,
+  one-time ownership, company level, cash, fleet availability and 30-taxi/
+  70-vehicle capacity, records a separate `VEHICLE_PURCHASE` investment in the
+  company finance ledger, preserves the registry-returned semantic slot and
+  requires the actor port to return a real lane route (`laneId` +
+  `routePath` starting with `laneId`). Duplicate ownership is `ALREADY_OWNED`;
+  the 31st taxi is `FLEET_CAPACITY`; any refusal leaves cash, finance ledger,
+  registry, actors and investment journal unchanged (a post-spawn ledger
+  rejection rolls back the actor/registry entry). `fleetValue` is the sum of
+  remaining acquisition values without depreciation; the initial fleet basis
+  is only used when explicitly configured via
+  `initialFleetAcquisitionBasisMinorUnits`, otherwise state is
+  `UNAVAILABLE/INITIAL_FLEET_ACQUISITION_BASIS_OPEN` with the owned purchase
+  acquisition value reported separately.
+- **Cost upgrades and modifiers.** `company-cost-upgrades-v1` has five upgrades,
+  each reducing exactly one operating cost category: `upgrade-energy-efficiency`
+  (`ENERGY`, 800,000 minor, level 1, declared 5,000 bp),
+  `upgrade-maintenance-plan` (`MAINTENANCE`, 1,200,000, level 1, declared
+  6,000 bp), `upgrade-incident-prevention` (`INCIDENT`, 1,800,000, level 2,
+  declared 7,500 bp), `upgrade-service-automation` (`SERVICE`, 2,000,000,
+  level 3, declared 8,000 bp) and `upgrade-insurance-package` (`INSURANCE`,
+  2,500,000, level 4, declared 10,000 bp). Declared effects must be integer
+  `5,000–10,000` bp; actual effective reduction is explicitly
+  `min(declared, 5,000)` (50% cap) and per-category aggregate stacking is also
+  capped at 5,000 bp. `purchaseUpgrade({ upgradeId, tick })` spends cash as a
+  `COST_UPGRADE` company investment and records an immutable versioned
+  `CompanyCostModifierEntry` (`COMPANY_COST_MODIFIER_ENTRY`,
+  `modifierEntryId: company-cost-modifier:<upgradeId>`) with category,
+  declared/effective basis points, modifier version, base schedule and
+  `effectiveFromTick = economyNextMonthStartTick(tick)` (start of next
+  simulated month). Pending entries are visible before then via
+  `pendingCostModifiers()`, `costModifiers()` and `readModel()`; `active...`
+  and status become `ACTIVE` at the effective tick. `advanceTo(tick)`/`sync()`
+  registers a deterministic derived cost schedule in company finance
+  (`deriveModifiedCostSchedule`: base schedule plus modifier basis points,
+  HALF_UP integer rates, 50% aggregate cap, versioned `+mod-<hash>` schedule)
+  and activates it for new cost lines only; `recordRideCost`/`applyFixedCosts`
+  wrappers synchronize due modifiers before delegating. Historical entries,
+  fixed lines and months keep their original schedule/model versions and
+  amounts and are never rewritten. Upgrades never create a driving-profile
+  version, change physics, alter tariff/KPI/review formulas or write a profile
+  store.
+- **Closed refusals and atomics.** `COMPANY_EVOLUTION_REFUSAL_REASONS` is the
+  closed set `INSUFFICIENT_CASH`, `LEVEL_REQUIRED`, `ALREADY_OWNED`,
+  `FLEET_UNAVAILABLE`, `FLEET_CAPACITY`, `FLEET_REFUSED`, `LEDGER_REJECTED`,
+  `INVALID_OFFER`, `INVALID_INPUT`; operation refusals return frozen
+  `{ ok: false, status: 'REFUSED', reason, unchanged: true, ... }` with
+  structural zero side effects. Construction/restore errors carry closed
+  `COMPANY_EVOLUTION_ERROR_REASONS` (`INVALID_OPTIONS`/`INVALID_INPUT`/
+  `INVALID_LEVEL_TABLE`/`INVALID_CATALOG`/`INVALID_SCHEDULE`/`DISPOSED`/
+  `SNAPSHOT_INVALID`/`SNAPSHOT_VERSION`/`RESTORE_NOT_EMPTY`/
+  `FINANCE_MISMATCH`/`FLEET_MISMATCH`).
+- **Snapshot/restore, reset and counters.** `snapshot()` returns deep-frozen
+  canonical versioned state including catalogs/calendar/limits, high-water,
+  level, purchase/upgrade/modifier records, investment journal, applied
+  schedule, expected finance state (tick/cash/investments/investment writes/
+  profit/active schedule/investment ids), fleet value, counters and structural
+  zero side effects. `restore()` requires a fresh instance and a company finance
+  ledger already restored to the same state; it verifies cash, investment
+  writes, active/derived schedules, every owned investment, computed level,
+  every purchase vehicle slot/class in the real registry and its restored actor
+  lane route, rejecting tampered/inconsistent finance or fleet state atomically
+  with the state untouched (`SNAPSHOT_INVALID`/`SNAPSHOT_VERSION`/
+  `RESTORE_NOT_EMPTY`/`FINANCE_MISMATCH`/`FLEET_MISMATCH`). `reset({ tick?,
+  preserveStats? })` is the explicit low-level clean-fixture reset (caller owns
+  finance/fleet reset), `dispose()` is idempotent and `stats()`/`readModel()`/
+  `snapshot()` structurally report `historyScans: 0`, `xpWrites: 0`,
+  `profileWrites: 0`, `economyWrites: 0`, `revenueLedgerWrites: 0`,
+  `profileStoreWrites: 0` and the zero `sideEffects` object. Live `src/main.js`
+  composition, company panel UI and durable save rows remain planned.
 
 ---
 
@@ -1347,6 +1469,11 @@ closed-panel reads.
 
 ### 11.4 Company finance and evolution
 
+The pure deterministic foundations for these CPU-level acceptance criteria are
+implemented in `src/sim/company-finance.js` (PBI 326, `tests/company-finance.test.mjs`)
+and `src/sim/company-evolution.js` (PBI 327, `tests/company-evolution.test.mjs`);
+live composition, durable persistence and company UI remain planned.
+
 1. A `COMPLETED` ride produces one revenue-linked cost entry with all four
    per-ride categories once; duplicate is `DUPLICATE` and changes nothing.
    Cancellation without passenger keeps gross entry plus explicit
@@ -1423,14 +1550,20 @@ closed-panel reads.
   open and any change must be a new versioned schedule. The legacy 551 SDA fare
   / 165 SDA fee examples are evidence examples, not defaults (the provisional
   service fee is 16,500 minor units = 165 SDA; the fare is formula-derived).
-- **Cost formulas and catalogs.** Default rates are listed, but exact per-ride
-  quantity formulas (class/style/mileage/incident inputs), six offer
-  costs/levels/classes and five upgrade costs/levels/categories/effects are not
-  enumerated in the base or legacy summary. They must be authored and
-  versioned; do not infer them from the default rate table.
-- **Upgrade effect bound.** Legacy text mentions both a declared effect range
-  of 5,000–10,000 basis points and a 50% (5,000 bp) maximum reduction. Resolve
-  whether 10,000 is a pre-cap raw effect or an error before implementing.
+- **Cost formulas and catalogs (resolved by PBI 327 for evolution).** Default
+  rates are listed; PBI 326 defines per-ride quantity formulas and PBI 327
+  authors explicit versioned provisional catalogs `company-levels-v1`,
+  `company-vehicle-offers-v1` (six offers: classes/costs/levels in §9.5) and
+  `company-cost-upgrades-v1` (five upgrades: costs/levels/categories/declared
+  effects in §9.5). They are authored calibration versioned data, not inferred
+  from the default rate table or certified market values; changing them requires
+  a new catalog version.
+- **Upgrade effect bound (resolved by PBI 327).** Declared effects are validated
+  in `5,000–10,000` basis points and represent pre-cap intent; actual effective
+  reduction is explicitly capped at **5,000 bp (50%)** per modifier and per
+  category aggregate. `resolveEffectiveReductionBasisPoints` and
+  `deriveModifiedCostSchedule` encode and test this resolution; a declared
+  10,000 bp upgrade still halves the rate, never removes it.
 - **`BLOCKED_ROUTE` vocabulary (resolved by PBI 324).** `review-reasons-v1` in
   `src/sim/reviews.js` defines the complete closed enum including
   `BLOCKED_ROUTE` alongside `ON_TIME`, `SMOOTH_DRIVE`, `EFFICIENT_DELIVERY`,
@@ -1459,9 +1592,12 @@ closed-panel reads.
   `L`, `G` etc. Proposed `N`/`K`/panel buttons and UI copy language (base
   options are English; legacy labels include Oraș/Companie) need confirmation
   against `src/main.js` commands and HUD conventions.
-- **Initial fleet acquisition value.** Fleet value is defined as sum of
-  remaining acquisition values without depreciation, but the initial 24-taxis'
-  acquisition basis is unspecified; do not make it up in the ledger.
+- **Initial fleet acquisition value (handled by PBI 327).** Fleet value is the
+  sum of remaining acquisition values without depreciation. PBI 327 accepts an
+  explicit `initialFleetAcquisitionBasisMinorUnits` configuration; when omitted
+  the read model reports `UNAVAILABLE/INITIAL_FLEET_ACQUISITION_BASIS_OPEN`
+  with the owned purchased acquisition value separately instead of guessing the
+  initial 24-taxis' basis in the ledger.
 - **Driving profile/learning, XP and missions.** Base has no learning profile,
   XP ledger or mission system. Economy must keep zero-XP paths and versioned
   placeholders (`NONE`, `xpGranted: 0`, unavailable facts) until those owners
