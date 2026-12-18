@@ -769,3 +769,123 @@ object or `(startTick, endTick, requestCount, ordinal)`),
 `RIDE_DEMAND_OVERFLOW_POLICY`, `RIDE_DEMAND_VALIDATION_STATUSES` (plus
 `RIDE_REQUEST_VALIDATION_STATUSES` list), `RIDE_DEMAND_REJECTION_REASONS`,
 `RIDE_DEMAND_REQUEST_STATES`, `RIDE_DEMAND_LIMITS`, `RIDE_DEMAND_DEFAULTS`.
+
+## 11. Taxi dispatcher, claims and releases (`315-dispatcher-v1`)
+
+`src/sim/dispatcher.js` (PBI 315) is the pure dispatch contract over the demand
+queue (PBI 314), service zones/anchors (PBI 313 over PBI 300 planner), the pure
+fleet registry (PBI 308) and explicit position/queue ports. It is pure CPU ES
+module code (no Three.js, DOM, wall clock, timers or unseeded randomness) and is
+not yet wired into the live frame loop.
+
+### 11.1 Factory, ports and options
+
+`createDispatcher({ registry, serviceZones, demand, positions, planner?,
+playerVehicleId?, keepPlayerClaims?, assignmentsPerStep?, routeSearchesPerStep?,
+namespace?, tick? })`:
+
+- `registry`: `list()`, `get()`, `state()` (only `driverKind: 'TAXI'` vehicles
+  are candidates, sorted by stable `vehicleId`, capped at 30 per request;
+  civilians passed to `status`/`release`/`setTaxiStatus` are refused with
+  `NOT_TAXI`).
+- `serviceZones`: PBI 313 domain (`graph.lane()`, `anchors()`, optional
+  `createPlanner()`); anchors map `anchorId`/`zoneId` to real anchor lanes.
+- `demand`: queue port `peek()` and `dequeue()` (the PBI 314
+  `createRideDemand()` object satisfies it). The head is taken strictly FIFO;
+  transient refusals never dequeue; assignment and permanent `TRIP_UNREACHABLE`
+  rejection call `dequeue()`.
+- `positions`: function or port exposing `positionOf`/`position`/`get`, called
+  with `taxiId` and returning `{ laneId }`, `{ anchorId }`, `{ zoneId }`, a
+  lane ID string, or `null`. Only a real lane in the zone graph with `TAXI`
+  access counts; a taxi without one is not assigned.
+- `planner`: optional caller-owned `{ findRoute }`; otherwise an internal
+  planner is created via `serviceZones.createPlanner()` (or
+  `createRoutePlanner(serviceZones.graph)`) and released on `reset()`/`dispose()`.
+- `playerVehicleId` (default `null`), `keepPlayerClaims` (default `true`),
+  `assignmentsPerStep` (1..16, default 4; live default 2),
+  `routeSearchesPerStep` (1..256, default 128), `namespace` (default
+  `'dispatcher'`, fallback for assignment IDs when a request has no namespace),
+  initial `tick` (default 0).
+
+### 11.2 Statuses, claims and step result
+
+Closed taxi statuses: `AVAILABLE`, `ASSIGNED` (dispatcher-only claim overlay),
+`BLOCKED`, `DAMAGED`, `OFFLINE`. `setTaxiStatus(taxiId, status)` accepts only
+`AVAILABLE`/`BLOCKED`/`DAMAGED`/`OFFLINE` and refuses while the taxi is claimed
+(`STATUS_LOCKED_CLAIMED`). `availableTaxis()` returns sorted IDs of registered
+taxis that are unclaimed, status `AVAILABLE`, not `playerVehicleId` and
+registry `controlMode === 'AUTO'`.
+
+`step(tick)` requires a non-negative safe integer monotonic tick (decreasing
+throws `Stale dispatcher tick`) and returns frozen `{ tick, reason, assignments,
+rejections, releases, attempts, routeSearches, assignmentsCount, budgets }`:
+
+- `assignments`: new claims, each frozen with `assignmentId =
+  dispatchAssignmentId(namespace, requestId, taxiId)`, `requestId`, `taxiId`,
+  `namespace`, `status: 'ASSIGNED'`, `assignedTick`, full `request` snapshot,
+  `windowId`/`spawnTick`/`demandLevel`/`priority`, `originZoneId`/
+  `destinationZoneId` (aliases `pickupZoneId`/`dropoffZoneId`), `taxiLaneId`,
+  `pickupAnchorId`/`pickupAnchorLaneId`, both real routes (`pickupRoute`:
+  taxi lane -> pickup zone; `tripRoute`: pickup anchor lane -> dropoff zone),
+  `pickupCostSeconds`, `tripCostSeconds`,
+  `totalCostSeconds = pickupCostSeconds + tripCostSeconds`, `graphVersion`,
+  `costVersion`, `candidateCount`. Both legs are replanned at assignment with
+  the real planner; stale demand validation costs are never read. Candidate
+  choice uses only `pickupCostSeconds`; strictly lower cost wins and equal cost
+  goes to the lexicographically smaller `vehicleId`. A non-READY trip leg
+  permanently rejects the request with `TRIP_UNREACHABLE` (raw `routeStatus`
+  recorded), removes it from the queue and adds a bounded rejection entry with
+  the request snapshot and zones; missing pickup anchor records `ORIGIN_UNKNOWN`
+  without a search.
+- `reason`/`attempts`: attempts are frozen `{ requestId, outcome:
+  'ASSIGNED'|'REJECTED'|'QUEUED', reason, ... }`; top-level `reason` mirrors the
+  final non-assignment attempt or is `null`. Closed outcomes: `NO_TAXI`,
+  `NO_POSITION`, `PICKUP_UNREACHABLE`, `TRIP_UNREACHABLE`,
+  `ROUTE_BUDGET_EXHAUSTED`. `NO_TAXI`/`NO_POSITION`/budget exhaustion spend
+  zero searches; budget is checked all-or-nothing for `candidates + 1` (trip
+  leg) before any planner call.
+- `releases`: player-policy releases this step (`keepPlayerClaims: false`
+  releases player-driven claims with reason `CANCELLED`, live cause
+  `PLAYER_TAKEOVER`, next status `AVAILABLE`).
+- `rejections`: permanent rejection journal entries added this step.
+
+`release(taxiId, reason, tick)` accepts closed reasons `COMPLETED`,
+`CANCELLED`, `FAILED`, `TAXI_BLOCKED`, `TAXI_DAMAGED`, `TAXI_REMOVED` mapped to
+next statuses `AVAILABLE`, `AVAILABLE`, `AVAILABLE`, `BLOCKED`, `DAMAGED`,
+`OFFLINE`; returns the released assignment (frozen, with `released: true`,
+`reason`, `releasedAtTick`, `nextStatus`, `cause`) or `null` when unassigned
+(idempotent second release), requires monotonic `tick >= assignedTick`, appends
+a bounded compact release journal entry and allows releasing an active claim
+whose taxi was removed from the registry. Bounded journals keep the newest 128
+entries and count dropped ones. `reset({ tick, preserveStats })` requires zero
+active claims and monotonic tick, clears caller statuses, the already-dispatched
+request set and journals, and zeroes cumulative counters unless
+`preserveStats: true`. `dispose()` is idempotent and releases only an owned
+planner.
+
+### 11.3 API, ports for health, limits and constants
+
+API: `tick()`, `availableTaxis()`, `claim(taxiId)` (active claim or `null`),
+`claims()` (sorted active claims), `claimForRequest(requestId)`,
+`status(taxiId)`, `setTaxiStatus(taxiId, status)`, `setPlayerVehicleId(id)`,
+`playerVehicleId()`, `step(tick)`, `release(taxiId, reason, tick)`, `releases()`,
+`rejections()`, `stats()`, `snapshot()`, `reset({ tick, preserveStats })`,
+`dispose()`. The fleet-health (PBI 309) dispatcher port (`claim`, `claims`,
+`status`, `setTaxiStatus`, `release`, `reset`, `tick`) is satisfied directly.
+`stats()`/`snapshot()` are frozen read models with cumulative counters
+(`steps`, `assignments`, `releases`, `rejections`, `playerReleases`,
+`routeSearches`, outcome counts, max per-step usage, dropped journal entries,
+`activeClaims`, `dispatchedRequests`, `outcomes`, `lastStep`, planner and
+disposal flags). Documented limits: 120 Hz base, dispatch cadence 12 ticks
+(live), 4 assignments/step default (2 live, max 16), 30 candidates/request, 128
+route searches/step default (max 256), 128 release journal entries, 128
+rejection journal entries, plan capacity 1024. Exported helper/constants:
+`dispatchAssignmentId()` (readable
+`dispatch-assignment:<namespace>:<requestId>:<taxiId>` or bounded deterministic
+hash fallback, max 256 code units), `DISPATCHER_VERSION`,
+`DISPATCHER_SCHEMA_VERSION`, `DISPATCHER_UNITS`, `DISPATCHER_TICK_HZ`,
+`DISPATCHER_CADENCE_TICKS`, `DISPATCH_TAXI_STATUSES`, `DISPATCH_STATUS_LIST`,
+`DISPATCH_SETTABLE_STATUSES`, `DISPATCH_REASONS`, `DISPATCH_RELEASE_REASONS`,
+`DISPATCH_RELEASE_NEXT_STATUS`, `DISPATCH_LIVE_CAUSES`, `DISPATCHER_LIMITS`,
+`DISPATCHER_DEFAULTS`, `DISPATCHER_LIVE_DEFAULTS`, `DISPATCHER_ERROR_REASONS`,
+`DispatcherError`.
