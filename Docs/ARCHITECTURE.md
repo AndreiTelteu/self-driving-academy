@@ -51,9 +51,14 @@ tracker foundation) and `src/sim/progress.js` (PBI 329, pure PlayerProgress
 micro-XP ledger, levels, active-time exclusions, mission reward settlement/
 unlocks and verified snapshots), `src/sim/challenges.js` (PBI 334, V1
 challenge catalog, pure evaluators, planning/preflight validation and daily
-bridge) and `src/sim/daily.js` (PBI 333, pure daily calendar/generator,
-capability snapshot/fallbacks, progress/expiry/rollback and idempotent
-rewards) are the implemented pure contracts listed under sim below. Do not
+bridge), `src/sim/challenge-director.js` (PBI 335, pure challenge director:
+offer/instance lifecycle, read-only offers and free-taxi acceptance with a
+real `rideRequestId`, 120 Hz cooldowns/offer window/8-attempt cap, PBI 334
+preflight, anti-repetition, records, family/day rewards via PBI 329, calendar
+rollback, fast retry, reactions, panel read hooks and verified snapshots) and
+`src/sim/daily.js` (PBI 333, pure daily calendar/generator, capability
+snapshot/fallbacks, progress/expiry/rollback and idempotent rewards) are the
+implemented pure contracts listed under sim below. Do not
 cite planned module paths as implemented.
 [README.md](README.md) indexes all documents.
 
@@ -207,8 +212,20 @@ reads the same overlay state.
   fail-closed template/catalog/plan/observation validation, deterministic
   seeded attempt planning, pure evaluators with closed reasons and
   order-independent fingerprints, named preflight feasibility refusals and the
-  `challenge-daily-bridge-v1` constant; director/offers/records/reactions and
-  live wiring remain planned), `daily` (PBI 333: pure daily calendar with
+  `challenge-daily-bridge-v1` constant; the director/offers/records/reactions
+  live in the separate PBI 335 module below and live wiring remains planned),
+  `challenge-director` (PBI 335: pure challenge
+  director in `src/sim/challenge-director.js` with closed
+  OFFERED/ACCEPTED/ACTIVE/COMPLETED/FAILED/CANCELLED/DECLINED/EXPIRED
+  lifecycle, 120 Hz preflight/offer-window/cooldown/8-attempt scheduling,
+  anti-repetition and bounded history, read-only offers with read-only flags,
+  free-taxi acceptance using a real `rideRequestId` and pickup/dropoff
+  binding, explicit daily-calendar rollback handling, personal records with
+  lexicographic rank vectors, idempotent `challenge-reward(family,dailyDate)`
+  settlement through PBI 329 without negative XP, fast retry, closed
+  reactions, `challenge-panel-v1` read hooks and verified digest-protected
+  snapshot/restore; pure module not yet wired into `src/main.js`),
+  `daily` (PBI 333: pure daily calendar with
   explicit IANA timezone/DST 23/24/25-hour day descriptors, deterministic
   three-mission `(playerId, dailyDate, versions)` generator with a
   MANUAL-without-learning guarantee and realizable fallbacks, capability
