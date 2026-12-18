@@ -1,0 +1,18 @@
+{
+  "id": "319",
+  "criteriaSatisfied": true,
+  "result": "Passenger phases/occupancy read model and pooled world markers: src/sim/passengers.js pure createPassengerState/projectPassengerRide/createPassengerMarkerPool/passengerMarkerId with exact TAXI.md phase/occupancy/visibility table, stable P/S/D marker descriptors keyed by (rideId, role), positions from real service-zone anchors only, ZONE_MISSING/ANCHOR_MISSING omissions with accessible text and no invented positions, foreign-ride refusal, duplicate-passenger-in-two-taxis guard, terminal final text, single reset frame; src/world/taxi-markers.js fixed pooled sprites (2 markers + 1 indicator) and render-only updates with behind-camera/visibility hiding and zero per-frame allocations; minimal main.js 120 Hz sync/render-only update/Home reset/?test handles/sim.data passenger fields and HUD phase/occupancy strip. 14 new deterministic tests (18 selected by filter), passing smoke and all six browser probes incl. new probe-passenger complete phase flow and pool/frame budget.",
+  "limitations": "Live ride event/dispatch/autopilot composition remains PBI 321, so normal free drive keeps passenger frame NONE until live rides composition; probe attaches real ride FSM + pickup/dropoff gates via ?test handles. Marker/indicator art is simple procedural primitives/sprite canvases (no pack changes); full ride/ETA HUD and fleet panel remain PBI 347. Pre-existing Three.js shader warnings are not failures.",
+  "checks": [
+    ["node", "tools/test.mjs", "passenger"],
+    ["node", "tools/test.mjs"],
+    ["node", "tools/verify.mjs"],
+    ["node", "tools/smoke.mjs"],
+    ["node", "tools/probe-panel-foundation.mjs"],
+    ["node", "tools/probe-settings.mjs"],
+    ["node", "tools/probe-learning-ui.mjs"],
+    ["node", "tools/probe-fleet-actors.mjs"],
+    ["node", "tools/probe-traffic-adapter.mjs"],
+    ["node", "tools/probe-passenger.mjs"]
+  ]
+}
