@@ -1,0 +1,11 @@
+{
+  "id": "325",
+  "criteriaSatisfied": true,
+  "result": "Pure incremental KPI module in src/sim/kpi.js keyed to economy-clock days/months/epochs: exact integer ratingSum/reviewCount/histogram means (ratingSum/reviewCount, never average-of-averages), revenue/minor units, completed/failed/cancelled rides, service dimensions, certified vs NOT_CERTIFIED exposure split on boundaries, profile activation markers, idempotent settlement/adjustment/cost/review/exposure ingestion keys, delta-only reissue on original terminal bucket, NO_DATA/null vs real zero and negative fixed-cost zero-ride months, separate monthly projection with 10-ride/300s thresholds and closed FEW_RIDES/SHORT_EXPOSURE/NO_MONTH reasons, PARTIAL marker, FIFO 512-day/24-month caps with eviction/delete/REFUSE, incremental cumulative totals with structural historyScans 0, verified atomic snapshot/restore, reset/dispose and pure aggregateBuckets. 24 deterministic tests (26 selected by filter) and updated docs/CODE_MAP.",
+  "limitations": "Pure domain foundation not wired into main.js/live fixed-step settlement-review composition. Company ledger (PBI 326), company evolution, checkpoint/savefile persistence and KPI/city/company UI panels remain downstream PBIs. applyCost only provides generic FIXED/VARIABLE/ADJUSTMENT distinction for KPI; versioned company cost schedules/categories remain PBI 326 scope. No browser smoke run because no runtime/UI changes.",
+  "checks": [
+    ["node", "tools/test.mjs", "kpi"],
+    ["node", "tools/test.mjs"],
+    ["node", "tools/verify.mjs"]
+  ]
+}
