@@ -53,7 +53,10 @@ in [ECONOMY.md](ECONOMY.md).
   the ride lifecycle FSM and physical pickup/dropoff gates are implemented as
   pure data in `src/sim/ride-demand.js` (PBI 314), `src/sim/dispatcher.js`
   (PBI 315), `src/sim/ride-fsm.js` (PBI 316) and `src/sim/pickup-dropoff.js`
-  (PBI 317); live composition remains planned;
+  (PBI 317), and the pure autonomous taxi route follower/anchor stop-dwell
+  controller (route planner, road context, controllers, live rules, gates and
+  blocked recovery) is implemented in `src/sim/autonomy/taxi-autopilot.js`
+  (PBI 320); live composition remains planned (PBI 321);
 - service-zone generation and lane/route anchors are implemented as pure data
   in `src/sim/service-zones.js` (PBI 313); ETA/progress and passenger markers
   remain planned;
@@ -90,7 +93,8 @@ Proposed files (except `src/sim/fleet-registry.js`, implemented in PBI 308,
 `src/sim/ride-demand.js`, implemented in PBI 314,
 `src/sim/dispatcher.js`, implemented in PBI 315,
 `src/sim/ride-fsm.js`, implemented in PBI 316, and
-`src/sim/pickup-dropoff.js`, implemented in PBI 317):
+`src/sim/pickup-dropoff.js`, implemented in PBI 317, and
+`src/sim/autonomy/taxi-autopilot.js`, implemented in PBI 320):
 
 | Proposed path | Responsibility |
 | --- | --- |
@@ -99,7 +103,7 @@ Proposed files (except `src/sim/fleet-registry.js`, implemented in PBI 308,
 | `src/sim/ride-fsm.js` (implemented, PBI 316) | ride records, closed state machine, terminal reasons, verified snapshot/restore |
 | `src/sim/pickup-dropoff.js` (implemented, PBI 317) | physical pickup/dropoff gates: XZ zone/speed/dwell proof, closed reasons, one-shot events and claim release through the lifecycle |
 | `proposed: src/sim/taxi-service.js` | ETA/progress and live ride composition |
-| `proposed: src/sim/taxi-autopilot.js` | route-following AI taxi driver with anchor stop/dwell |
+| `src/sim/autonomy/taxi-autopilot.js` (implemented pure module, PBI 320) | route-following AI taxi driver with anchor stop/dwell, live-rules signals/STOP/priority/yield, blocked reroute/recovery and ambient resume; live vehicle/main composition remains PBI 321 |
 | `src/sim/fleet-registry.js` (implemented, PBI 308) | stable taxi/civilian identities, classes and per-vehicle state |
 | `src/sim/fleet-health.js` (implemented, PBI 309) | availability facts and scenario reset |
 | `src/sim/service-zones.js` (implemented, PBI 313) | deterministic grid service zones, lane anchors, reachable routes and closed no-access reports |
@@ -950,12 +954,22 @@ impossible.
   car, wet)` is pure pursuit on the active sprint route with curvature-based
   speed target, reading only its arguments. It is used for race demo/showrun; it
   does not follow taxi routes, stop at anchors or learn.
-- `Status: Planned` — `proposed: src/sim/taxi-autopilot.js` follows an assigned
-  lane route with pure-pursuit steering and a longitudinal target that decelerates
-  to the zone anchor at **2.4 m/s²** with stop tolerance **0.01 m**, stops at the
-  anchor and stays stationary while pickup/dropoff dwell requires it. No skipped
-  position/teleport at the anchor. On boarding, command the dropoff route from
-  the current lane; at terminal clear the service route and resume ambient route.
+- `Status: Implemented in base` (pure module, PBI 320) — `src/sim/autonomy/taxi-autopilot.js`
+  (`createTaxiAutopilot`, tests `tests/taxi-autopilot.test.mjs`, browser probe
+  `tools/probe-taxi-autopilot.mjs`) follows an assigned lane route with the
+  shared lateral controller and a longitudinal target that decelerates to the
+  zone anchor at **2.4 m/s²** with stop tolerance **0.01 m**, stops at the
+  anchor and stays stationary while pickup/dropoff dwell requires it (real PBI
+  317 gates write the lifecycle events; completion requires the 360-tick dwell).
+  No skipped position/teleport at the anchor; route transitions traverse real
+  lane/continuation/TURN geometry at the fixed 120 Hz tick. On boarding it
+  commands the dropoff route from the current lane through the real planner;
+  at terminal it clears the service route and resumes a real ambient route when
+  `ambientDestination` is configured. Signals/STOP/priority/yield are evaluated
+  through the shared live-rules adapter and behavior FSM; explicit blocked-route
+  facts trigger the real blocked-recovery policy and planner reroute/recovery
+  reporting (`teleportsVehicle: false`). Live fleet/main-loop composition and
+  rendering of this autopilot remain planned (PBI 321).
 - `driver.js` specs exist for Akari R (`index 0`) and Kai GT (`index 1`) only;
   fleet class physics specs are part of the planned transition (`FLEET.md`).
   AI taxis may use the same kinematic lane controller as fleet actors; a

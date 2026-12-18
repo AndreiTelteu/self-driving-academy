@@ -46,7 +46,7 @@ Most of the planned systems in those files do not exist in `src/` yet;
 `src/sim/traffic-presentation.js` (PBI 312, pure actor->instanced traffic
 presentation planner), `src/sim/service-zones.js` (PBI 313), `src/sim/ride-demand.js` (PBI 314),
 `src/sim/dispatcher.js` (PBI 315), `src/sim/ride-fsm.js` (PBI 316),
-`src/sim/pickup-dropoff.js` (PBI 317),
+`src/sim/pickup-dropoff.js` (PBI 317), `src/sim/autonomy/taxi-autopilot.js` (PBI 320),
 `src/sim/learning.js` (PBI 297), `src/sim/missions.js` (PBI 328, pure mission
 tracker foundation) and `src/sim/progress.js` (PBI 329, pure PlayerProgress
 micro-XP ledger, levels, active-time exclusions, mission reward settlement/
@@ -319,7 +319,14 @@ reads the same overlay state.
   movement/gap/stale tick, closed reason/check order, one-shot
   ARRIVED/PICKUP_COMPLETE/ARRIVED_DROPOFF/DROPOFF_COMPLETE events with stable
   IDs, exact claim release at dropoff, retained duplicate replay, reset/dispose
-  and bounded limits; not yet wired live).
+  and bounded limits; not yet wired live), and `taxi-autopilot` (PBI 320: pure
+  autonomous taxi route follower over the real planner/lane geometry with
+  2.4 m/s² anchor approach, 0.01 m stop tolerance, real gate dwell, dropoff
+  route resume, live-rules signals/STOP/priority/yield, blocked planner
+  reroute/recovery reporting without teleport, ambient resume on terminal,
+  deterministic 120 Hz stepping and a bounded frozen read model; live main/fleet
+  composition remains PBI 321 and `src/sim/autopilot.js` stays the separate
+  race/demo helper; not yet wired live).
 - **world** — `city` (retail fabric, 4096² procedural atlas, plots), `streets`
   (kerbs, sidewalks, signals, vending, viaduct, 2048² street atlas), `arcology`
   (Senbon/Suiren towers, arcades, skybridges), `tidal` (cliffs, canal, cascades,
