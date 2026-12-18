@@ -33,9 +33,17 @@ snapshot/drift, live progress/mode/window/incident evaluation,
 day-boundary expiry with no offline/backlog XP, rollback/forward rules,
 idempotent `dailyRewardId` rewards integrated with PBI 329 and the PBI 334
 daily bridge, and verified bounded snapshot/restore.
-The base still has no campaign/tutorial, challenge
-director/offers/records/panels, daily panel or live persistence wiring; those
-remain **Planned**. Proposed modules are marked `proposed: src/...`.
+PBI 335 adds the pure challenge director foundation in
+`src/sim/challenge-director.js` (`tests/challenge-director.test.mjs`): closed
+offer/instance lifecycle, 120 Hz scheduling/cooldowns/offer window, 8-attempt
+cap, PBI 334 preflight integration, read-only offers and free-taxi acceptance
+binding a real `rideRequestId`, anti-repetition and bounded history, personal
+records with lexicographic rank vectors, family/day rewards integrated with
+PBI 329 without negative XP, explicit-timezone day resolution with rollback
+handling, fast retry, closed reactions, panel read hooks and verified
+snapshot/restore. The base still has no campaign/tutorial, challenge
+panel/live wiring, daily panel or live persistence wiring; those remain
+**Planned**. Proposed modules are marked `proposed: src/...`.
 
 Authoritative ticks are 120 Hz. All tick windows and cooldowns below are
 expressed at 120 Hz; real-time values are marked seconds/milliseconds.
@@ -814,7 +822,9 @@ planned.
 (`tests/challenge-catalog.test.mjs`): the 12 templates in the 6 documented
 families, closed objective/zone/capability/observation vocabularies, unique
 titles and objective signatures, and fail-closed template/catalog validation.
-Director, offer lifecycle, records, reactions and panels remain **Planned**.
+PBI 335 implements the pure director foundation in
+`src/sim/challenge-director.js` (`tests/challenge-director.test.mjs`) over that
+catalog. Challenge panels and live world wiring remain **Planned**.
 
 Catalog schema `challenge-templates-v1` / catalog
 `challenge-catalog-v1` / evaluators `challenge-evaluators-v1` /
@@ -851,7 +861,9 @@ until a versioned schema explicitly renames it.
 `evaluateChallenge` in `src/sim/challenges.js`
 (`tests/challenge-catalog.test.mjs`): deterministic seeded plans, pure
 evaluators with closed reasons and order-independent fingerprints, fail-closed
-validation and named preflight refusals. Director integration remains
+validation and named preflight refusals. PBI 335 implements the pure director
+contract in `src/sim/challenge-director.js`
+(`tests/challenge-director.test.mjs`); live world/UI wiring remains
 **Planned**.
 
 - Evaluators are pure over real facts: checkpoint crossings, zone entries,
@@ -892,6 +904,18 @@ validation and named preflight refusals. Director integration remains
   offer with a nominal reason; it is never completed from HUD text.
 
 ### 8.3 Challenge director and offer lifecycle
+
+`Status: Implemented foundation (PBI 335)` — `src/sim/challenge-director.js`
+(`createChallengeDirector`, `challengeFastRetry`,
+`parseChallengeReaction`, `validateChallengeDirectorSnapshot`,
+`challengeDirectorSnapshotDigest`; `tests/challenge-director.test.mjs`).
+The pure state machine exposes `requestOffer`, `acceptOffer`,
+`activateInstance`, `declineOffer`, `expireOffer`, `setOffersEnabled`,
+`evaluateInstance`, `cancelInstance`, `handleWorldChange`, `restart`,
+`fastRetry`, `changeTaxi`, `advance`, `offerDue`, read models and verified
+snapshot/restore. Acceptance binds a real caller-supplied `rideRequestId`,
+pickup is the world's real pickup zone and dropoff is the first objective zone
+or declared fallback; live world/UI wiring remains planned.
 
 - Director schema `challenge-director-v1`, persistable snapshot
   `challenge-director-state-v1`. It is a pure state machine over the
@@ -949,6 +973,16 @@ validation and named preflight refusals. Director integration remains
   tick facts at most at 10 Hz and owns no second director/XP ledger/store.
 
 ### 8.4 Challenge records, rewards, retry and reactions
+
+`Status: Implemented foundation (PBI 335)` — `src/sim/challenge-director.js`
+(`tests/challenge-director.test.mjs`) implements personal records with
+lexicographic rank vectors, family/day reward settlement through the injected
+PBI 329 `PlayerProgress.creditMission` path without negative XP, explicit
+PBI 333 daily-calendar day resolution (rollback/timezone-backward handling,
+64 reward keys oldest-first eviction with counter), `challengeFastRetry`,
+closed deterministic reaction lines with `parseChallengeReaction`, and the
+`challenge-experience-v1`/`challenge-panel-v1` read hooks. UI panels and live
+wiring remain planned.
 
 - Experience schema `challenge-experience-v1`, snapshot
   `challenge-experience-state-v1`, panel `challenge-panel-v1`.
