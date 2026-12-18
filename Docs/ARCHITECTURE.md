@@ -90,7 +90,15 @@ settlement/adjustment/cost/review ingestion with delta-only historical
 reissues, certified vs `NOT_CERTIFIED` exposure, bounded profile
 activation/control-interval retention, monthly projection thresholds/reasons,
 512-day/24-month FIFO capacity with eviction/deletion/`REFUSE`, verified
-snapshot/restore and structural zero history scans) are the implemented pure
+snapshot/restore and structural zero history scans), `src/sim/company-finance.js`
+(PBI 326, pure separate company ledger over read-only accepted settlement facts:
+immutable per-ride cost entries with four versioned category lines, signed
+adjustments including `SERVICE_NOT_DELIVERED`, idempotent monthly fixed costs,
+real `NO_DATA` vs zero-ride fixed-cost negative-profit months, `profit =
+revenue - netCost`, cash floor with separately reported uncovered loss, separate
+versioned investments that never reduce operating profit, bounded FIFO
+registries, structural zero `historyScans`/`xpWrites`/`economyWrites` and
+verified snapshot/restore; not wired live) are the implemented pure
 contracts listed under sim below. Do not cite planned module paths as
 implemented.
 [README.md](README.md) indexes all documents.
@@ -405,7 +413,21 @@ reads the same overlay state.
   `INSUFFICIENT_DATA` reasons, `PARTIAL` current-month markers, 512-day/24-month
   FIFO capacity with eviction/deletion/`REFUSE` policies, cumulative totals
   with structural `historyScans: 0`, verified canonical snapshot/restore and
-  deterministic low-level reset; not yet wired live), and
+  deterministic low-level reset; not yet wired live), `company-finance` (PBI 326:
+  pure separate company ledger over read-only accepted settlement facts with
+  immutable per-ride `ENERGY`/`MAINTENANCE`/`INCIDENT`/`SERVICE` cost entries
+  keyed idempotently by `rideId`, versioned cost schedules and per-line
+  `costModelVersion` retention, signed explicit adjustments and automatic
+  `SERVICE_NOT_DELIVERED` cancellation reversals linked to the original entry,
+  idempotent monthly `INSURANCE`/`SALARIES`/`LICENSES` fixed costs, real
+  `AVAILABLE` zero-ride months with negative profit vs missing `NO_DATA`
+  months, incremental totals (`netCost = grossCost + adjustments`, `profit =
+  revenue - netCost`), cash floor with separate `uncoveredLossMinorUnits`,
+  separate versioned company investments that never reduce operating profit and
+  count only in `investmentWrites`, structural zero `historyScans`/`xpWrites`/
+  `economyWrites` and XP/profile/level side effects, bounded FIFO
+  month/entry/adjustment/investment/idempotency capacity and verified
+  tamper-rejecting snapshot/restore; not wired live), and
   `pickup-dropoff` (PBI 317: pure physical pickup/dropoff gates over the ride
   FSM and service zones with boundary-inclusive XZ zone membership, neighbor
   zone/kind refusal, inclusive 0.3 m/s speed threshold, 360-interval 120 Hz

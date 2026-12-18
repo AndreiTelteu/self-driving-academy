@@ -99,7 +99,7 @@ Follow [ARCHITECTURE.md](ARCHITECTURE.md) and
 | `src/sim/economy-ledger.js` (implemented foundation, PBI 323) | commercial settlement ledger over frozen quotes and terminal rides: idempotent `ride-settled:<rideId>` collection, explicit signed refunds/adjustments, passenger-cancellation service fee, civilian rejection, `SCENARIO_RESET` skip, bounded FIFO registries, incremental totals (`historyScans: 0`) and verified snapshot/restore; pure module not yet wired live |
 | `src/sim/reviews.js` (implemented foundation, PBI 324) | simulated review model, deterministic preference seed, closed reason/error vocabularies, comfort/incident separation, explicit historical reissue, bounded review/idempotency registries, cumulative aggregates with `UNAVAILABLE`/`NO_REVIEWS`, verified snapshot/restore and structural zero XP/profile/demand side effects; pure module not yet wired live |
 | `src/sim/kpi.js` (implemented foundation, PBI 325) | incremental day/month KPI buckets, exact weighted aggregation, history selectors, certified exposure, profile activation markers/control-mode intervals, partial-period monthly projection and verified snapshot/restore; pure module not yet wired live |
-| `proposed: src/sim/company-finance.js` | separate company ledger: operating costs, fixed monthly costs, adjustments, profit and cash |
+| `src/sim/company-finance.js` (implemented foundation, PBI 326) | separate company ledger: immutable per-ride cost entries with four versioned category lines, signed adjustments including `SERVICE_NOT_DELIVERED`, idempotent monthly fixed costs, revenue-linked profit, clamped cash with reported uncovered loss, separate versioned investments, bounded FIFO registries and verified snapshot/restore; pure module not yet wired live |
 | `proposed: src/sim/company-evolution.js` | company level, levels/offers/upgrades, pending cost modifiers, refusals, snapshot/restore |
 | `proposed: src/sim/fleet-economy.js` | optional composition factory wiring tariff, ledger, reviews, KPI and company over terminal rides |
 | `proposed: src/ui/economy-hud.js` | live role=status economy strip, 10 Hz, changed lines only, no listeners |
@@ -798,15 +798,17 @@ projectedMonthlyRevenue =
 
 ## 8. Company finance and operating costs
 
-`Status: Planned` — `proposed: src/sim/company-finance.js`
+`Status: Partial` — implemented pure foundation in `src/sim/company-finance.js`
+(PBI 326, `tests/company-finance.test.mjs`); live composition, company
+evolution (§9), persistence wiring and company UI panels remain planned.
 
 ### 8.1 Separation and definitions
 
-The company has a **separate ledger** (`proposed` company ledger schema). It
-does not import or write the revenue settlement ledger, review store, KPI store
-or any XP/profile store. Revenue is copied read-only from an accepted revenue
-settlement; the company ledger never calls a write method on the commercial
-ledger.
+The company has a **separate ledger** (`src/sim/company-finance.js`, schema
+version 1). It does not import or write the revenue settlement ledger, review
+store, KPI store or any XP/profile store. Revenue is copied read-only from an
+accepted revenue settlement fact supplied by the caller; the company ledger
+never calls a write method on the commercial ledger.
 
 Read cost/ownership counters include `historyScans: 0`, `xpWrites: 0`,
 `economyWrites: 0`, and `investmentWrites` counting only company investments in
@@ -854,9 +856,10 @@ path to XP.
 
 ### 8.3 Default cost calibration (proposed values)
 
-These are calibration proposals, not certified or implemented values in the
-base. They must be versioned in a cost schedule; changing them creates a new
-schedule version without rewriting history.
+These are calibration proposals, not certified or market-confirmed values.
+PBI 326 encodes them as authored provisional versioned calibration in the
+default schedule `costs-sda-v1` (`src/sim/company-finance.js`). Changing any
+value creates a new `costScheduleVersion` without rewriting history.
 
 | Category | Default | Application |
 | --- | ---: | --- |
@@ -869,11 +872,162 @@ schedule version without rewriting history.
 | `LICENSES` | 400 SDA/month | Fixed per simulated month |
 | Initial company cash | 50,000 SDA | Starting company balance |
 
-- Exact per-ride calculation inputs (how class, distance, driving style and
-  incident count enter energy/maintenance/incident totals) are **not specified
-  by the defaults**. The target schedule must define them deterministically per
-  category/version before implementation. The cost model must never alter the
-  revenue tariff.
+- Implemented v1 per-ride inputs, defined explicitly by the versioned schedule:
+  `ENERGY` and `MAINTENANCE` charge the planned ride distance
+  (`plannedDistanceM` quantized to millimetres, rate per km);
+  `INCIDENT` charges the caller's explicit non-negative integer `incidentCount`
+  (omitted means `0` incident facts, never an invented incident); `SERVICE`
+  charges the flat rate once per terminal ride. Each distance/category term is
+  computed with exact BigInt rational arithmetic and the schedule's closed
+  rounding mode (`HALF_UP` default; `HALF_EVEN`, `CEIL`, `FLOOR` supported). No
+  driving-style, vehicle-class or other coefficient is inferred in v1. The cost
+  model never alters the revenue tariff.
+
+### 8.4 Implemented contract (PBI 326)
+
+`src/sim/company-finance.js` implements the pure deterministic separate company
+ledger in `tests/company-finance.test.mjs` (not wired into `src/main.js`). It
+imports only pure lexicon helpers (`economy-clock.js`, currency constants from
+`economy-tariff.js`, `ride-fsm.js`); it never imports or writes the commercial
+settlement ledger, reviews, KPI, progression or profile stores. All events use
+explicit integer ticks at fixed 120 Hz; there is no `Date`, `performance.now`,
+DOM, renderer, timer, network or `Math.random`.
+
+- **Factory, schedule and definitions.** `createCompanyFinanceLedger(options)`
+  (alias `createCompanyFinance`) accepts closed options `costSchedules`,
+  `activeCostScheduleVersion`, `initialCashMinorUnits`, `clockConfig`,
+  `epochStartTick`, `epochIndex`, `tick`, `maxSchedules`, `maxMonths`,
+  `maxEntries`, `maxAdjustments`, `maxInvestments`,
+  `maxIdempotencyKeys`. Default schedule `costs-sda-v1` stores provisional
+  rates in integer SDA minor units (ENERGY 6,000/km = 60 SDA/km, MAINTENANCE
+  4,500/km = 45 SDA/km, INCIDENT 250,000/incident = 2,500 SDA, SERVICE 4,000 =
+  40 SDA/ride, INSURANCE 120,000 = 1,200 SDA/month, SALARIES 240,000 = 2,400
+  SDA/month, LICENSES 40,000 = 400 SDA/month) and per-category model versions
+  (`energy-cost-v1`, `maintenance-cost-v1`, `incident-cost-v1`,
+  `service-cost-v1`, `insurance-cost-v1`, `salaries-cost-v1`,
+  `licenses-cost-v1`); default initial cash is 5,000,000 minor units (50,000
+  SDA). `createCompanyCostSchedule` validates closed fields, non-negative
+  integer rates, non-SDA currency rejects, closed rounding modes and versioned
+  model identifiers. `registerCostSchedule` adds a new version idempotently
+  (`REGISTERED`/`EXISTING`; conflicting version reuse
+  `SCHEDULE_VERSION_CONFLICT`, capacity `SCHEDULE_LIMIT`), and
+  `setActiveCostSchedule`/`activeCostScheduleVersion`/`schedule`/`schedules`
+  activate it for future events only. Existing entries and fixed lines keep
+  the `costScheduleVersion` and per-category `costModelVersion` that produced
+  them; re-delivery of an old ride after a schedule change remains `DUPLICATE`
+  and changes nothing.
+- **Immutable per-ride entries and duplicates.** `recordRideCost(fact)` takes
+  closed terminal facts copied read-only from an accepted revenue settlement
+  (`rideId`, `tick`, `terminalState`/`state`, closed `terminalReason`/`reason`,
+  `passengerAboard`, `revenueMinorUnits`, optional `settlementId`,
+  `pricingVersion`, required `plannedDistanceM`, optional explicit
+  `incidentCount`, currency checks; `ride-settlement:<rideId>` is the default
+  reference) and stores exactly one deep-frozen `RIDE_COST_ENTRY` keyed by
+  `company-cost:<rideId>` (`entryId: company-cost-entry:<rideId>`). The entry
+  carries four stable lines in order `ENERGY`, `MAINTENANCE`, `INCIDENT`,
+  `SERVICE` (`lineId: company-cost-line:<rideId>:<CATEGORY>`, category,
+  `costModelVersion`, quantity, unit, rate, amount), immutable gross cost and a
+  `monthPeriodId`. A second delivery of the same `rideId` returns status
+  `DUPLICATE`, reason `DUPLICATE`, `duplicate: true` and a `conflict` flag when
+  facts differ, before freshness checks; it changes no totals, month bucket,
+  entry, adjustment, revenue or tick (only diagnostic duplicate counters).
+  Malformed inputs throw `CompanyFinanceError` with closed
+  `COMPANY_FINANCE_ERROR_REASONS`; a new event with a decreasing tick is
+  `STALE_TICK`.
+- **Cancellation, refunds and signed adjustments.** A passenger-less
+  `CANCELLED` terminal ride keeps the full frozen gross entry (all four lines,
+  including SERVICE) and atomically appends one explicit signed
+  `SERVICE_NOT_DELIVERED` adjustment (`service-not-delivered:<rideId>`) with
+  the negative SERVICE line amount, linked to `entryId`, `rideId`, SERVICE
+  `lineId` and its model/schedule versions (a zero-rate SERVICE line yields no
+  zero-amount adjustment). Cancellation with a passenger and `FAILED` rides keep
+  gross costs only. Explicit signed adjustments are appended through
+  `applyAdjustment({ adjustmentId, rideId, amountMinorUnits, cause, tick,
+  lineId? })` with closed manual causes `EXPLICIT_REFUND` (must be negative),
+  `COST_CORRECTION` and `GOODWILL_CREDIT`; `SERVICE_NOT_DELIVERED` is
+  ledger-owned. Adjustments reference the original `entryId`/`rideId` (and
+  optional original line), never rewrite the entry or its lines, are recorded
+  in the month of their own tick, and update `netCost = grossCost +
+  adjustments` and `profit = revenue − netCost`. Exact replay returns
+  `DUPLICATE` (no business change); conflicting id reuse throws
+  `ADJUSTMENT_ID_CONFLICT`; missing/evicted entries return `REJECTED` with
+  `ENTRY_NOT_FOUND`; negative adjustments that would make entry net cost
+  negative return `REJECTED` `ADJUSTMENT_EXCEEDS_COST`. `entryReadModel` exposes
+  the immutable entry, retained linked adjustments, cumulative
+  `adjustmentMinorUnits`, `netCostMinorUnits` and `profitMinorUnits`.
+- **Monthly fixed costs and real zero-ride buckets.**
+  `applyFixedCosts({ tick })` (alias `applyMonthlyFixedCosts`) derives the
+  economy-clock month period for `tick` and applies `INSURANCE`, `SALARIES`
+  and `LICENSES` lines exactly once per simulated month keyed
+  `company-fixed:<periodId>` (`fixedCostEntryId: company-fixed:<periodId>`,
+  line IDs `company-fixed-line:<periodId>:<CATEGORY>` with schedule and model
+  versions). Re-delivery in the same month returns `DUPLICATE` before freshness
+  and changes nothing. A month with fixed costs and zero rides is a real
+  `AVAILABLE` month bucket with `terminalRides: 0`, fixed category costs and
+  negative profit (`profitIsNegative: true`); a missing/never-applied month
+  read returns `NO_DATA` with null financial values and `getMonth` returns
+  null. `monthHistory({ window = 12, endTick, max 24 })` lists only elapsed
+  periods from the epoch and fills absent slots with `NO_DATA`. Rides and fixed
+  costs in the same month aggregate in one bucket; fixed costs never depend on
+  rides.
+- **Profit, cash and uncovered loss.** Totals and month read models keep
+  revenue, per-category gross costs, signed adjustments, `grossCostMinorUnits`,
+  `netCostMinorUnits = grossCostMinorUnits + adjustmentMinorUnits`,
+  `profitMinorUnits = revenueMinorUnits − netCostMinorUnits`, per-month
+  completeness (`PARTIAL`/`COMPLETE`), `terminalRides`, counts, investment
+  totals and frozen metadata. Cash formulas are exact:
+  `cashBeforeInvestmentMinorUnits = max(0, initialCash + profit)`,
+  `cashMinorUnits = max(0, initialCash + profit − investments)` and
+  `uncoveredLossMinorUnits = max(0, −(initialCash + profit))`; negative profit
+  is never clamped away and uncovered loss is reported separately.
+- **Separate investments.** `recordInvestment({ investmentId,
+  amountMinorUnits, tick, investmentModelVersion?, kind?, referenceId? })`
+  stores an immutable separate `COMPANY_INVESTMENT` cash-outflow entry keyed
+  `company-investment:<investmentId>` with closed kinds
+  (`GENERAL`/`VEHICLE_PURCHASE`/`COST_UPGRADE`) and a bounded
+  `investmentModelVersion` (default `company-investment-v1`). Investments are
+  never an operating cost category: they appear separately in totals/months
+  (`investmentsMinorUnits`, `investmentCount`), do not change gross/net
+  operating cost or operating profit, and reduce cash only. They are refused
+  with `REJECTED` `INSUFFICIENT_CASH` when the outflow would make cash
+  negative; exact duplicate id delivery is `DUPLICATE`, conflicting reuse
+  throws `INVESTMENT_ID_CONFLICT`. Only accepted investments increment
+  `investmentWrites`.
+- **Ownership counters and negative-profit separation.** Stats, totals,
+  read models, month/entry read models and snapshots structurally report
+  `historyScans: 0`, `xpWrites: 0`, `economyWrites: 0` and
+  `investmentWrites` (counting accepted company investments only; zero before
+  any investment), plus a frozen `sideEffects` object with zero
+  `xpWrites`/`xpDebits`/`xpCredits`/`profileWrites`/`levelWrites`/
+  `learningWrites`/`economyWrites`/`historyScans`. Totals and months are
+  maintained incrementally without rescanning entries or history. There is no
+  import, write method or data path from negative profit to XP, player level
+  or a driving profile.
+- **Bounds and capacity.** Limits default/hard: 64/256 schedules, 24/24 months,
+  4096/4096 entries, 4096/4096 adjustments, 4096/4096 investments and
+  8192/8192 idempotency keys. Registries evict oldest FIFO entries with
+  counters and preserve cumulative totals; entry/line history remains
+  immutable. Month eviction updates `evictedThroughMonthIndex`; evicted months
+  read as `NO_DATA`, cumulative totals survive, and writes targeting evicted
+  periods are refused with closed `PERIOD_EVICTED` when reached. Bounded
+  idempotency key eviction follows the sibling ledger/KPI bounds.
+- **Persistence, reset and disposal.** `snapshot()` returns deep-frozen
+  canonical versioned state (schema/units/tickHz, calendar config,
+  epoch/limits, initial cash, schedules and active version, retained months
+  with fixed lines, entries with recomputable lines, per-entry cumulative net
+  adjustments, adjustments, investments, idempotency records, evicted
+  watermark, incremental totals, counters, last refusal/eviction and ownership
+  counters). `restore()` requires a fresh instance (`RESTORE_NOT_EMPTY`),
+  validates versions (`SNAPSHOT_VERSION`), limits/initial cash/calendar,
+  schedules, month/calendar metadata, fixed lines against schedule, entry
+  lines recomputed from facts and their schedule version, adjustment links,
+  investment entries, idempotency records, retained-vs-cumulative totals and
+  counters, and rejects any tamper/inconsistency atomically with
+  `SNAPSHOT_INVALID`/`SNAPSHOT_VERSION` while leaving the fresh ledger
+  untouched; it adopts the snapshot calendar/schedules. `reset({ tick?,
+  preserveStats? })` is the explicit low-level clean-fixture reset and
+  `dispose()` is idempotent. Company evolution (§9), live composition,
+  durable save rows and company UI remain planned.
 - Monthly reporting keeps revenue, cost per category, adjustments, profit and
   completeness separately, and reports `historyScans: 0` from incremental
   aggregates.
@@ -882,7 +1036,10 @@ schedule version without rewriting history.
 
 ## 9. Company level, purchases and upgrades
 
-`Status: Planned` — `proposed: src/sim/company-evolution.js`
+`Status: Planned` — `proposed: src/sim/company-evolution.js` (the separate
+company ledger foundation this builds on is implemented in
+`src/sim/company-finance.js`, PBI 326; company level, offers, purchases,
+upgrades and cost modifiers remain planned).
 
 Evolution uses the **same company ledger**, extended with an investment journal
 and versioned cost modifiers. There is no second ledger, second registry or
