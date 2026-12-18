@@ -330,7 +330,7 @@ async function main() {
   })()`);
   check(captureStarted.capturing === true && /CAPTURING/.test(captureStarted.status),
     'Rebind must enter key capture mode', failures);
-  await pressKey('KeyK', 'k', 75);
+  await pressKey('F6', 'F6', 117);
   const remapped = await waitUntilExpression(`(() => {
     const read = window.sim.settings.read();
     if (read.version < 2) return null;
@@ -344,7 +344,7 @@ async function main() {
       keyLabel: document.getElementById('settings-key-TAKE_MANUAL').textContent,
       status: panel.status.textContent,
       modesBinding: window.sim.modes.bindings.TAKE_MANUAL,
-      resolveK: window.sim.settings.resolveAction('KeyK'),
+      resolveK: window.sim.settings.resolveAction('F6'),
       resolveE: window.sim.settings.resolveAction('KeyE'),
       globalAdds: { ...window.__probe.globalAdds },
     };
@@ -353,12 +353,12 @@ async function main() {
   if (remapped) {
     check(remapped.version === 2, 'remap must bump ControlPreferences version to 2', failures);
     check(remapped.source === 'REPOSITORY', 'saved settings must report REPOSITORY source', failures);
-    check(remapped.bindings.TAKE_MANUAL === 'KeyK', 'persisted binding must be KeyK', failures);
+    check(remapped.bindings.TAKE_MANUAL === 'F6', 'persisted binding must be F6', failures);
     check(remapped.lastSave.status === 'COMMITTED' && remapped.lastSave.version === 2,
       'settings save must follow a durable COMMITTED transaction', failures);
-    check(remapped.keyLabel === 'K', 'settings row must show the saved remapped key', failures);
+    check(remapped.keyLabel === 'F6', 'settings row must show the saved remapped key', failures);
     check(/SETTINGS_SAVED/.test(remapped.status), 'dialog status must report SETTINGS_SAVED', failures);
-    check(remapped.modesBinding === 'KeyK', 'mode controller bindings must mirror persisted remap', failures);
+    check(remapped.modesBinding === 'F6', 'mode controller bindings must mirror persisted remap', failures);
     check(remapped.resolveK === 'TAKE_MANUAL' && remapped.resolveE === null,
       'remapped key resolves to TAKE_MANUAL while old key is unbound', failures);
     check(remapped.globalAdds.window === 0 && remapped.globalAdds.document === 0,
@@ -384,7 +384,7 @@ async function main() {
     && refusals.duplicate.conflictAction === 'REQUEST_LEARNING',
   'duplicate binding must be refused with conflict owner', failures);
   check(refusals.version === 2 && refusals.lastSaveVersion === 2
-    && refusals.bindings.TAKE_MANUAL === 'KeyK',
+    && refusals.bindings.TAKE_MANUAL === 'F6',
   'refused remaps must not bump version or write', failures);
 
   // Change persisted preferences through the dialog and verify runtime application.
@@ -447,14 +447,14 @@ async function main() {
     'closing settings must add zero global listeners', failures);
 
   // Remapped key drives the real mode authority; old key no longer triggers; Z still works.
-  await pressKey('KeyK', 'k', 75);
+  await pressKey('F6', 'F6', 117);
   const manual = await waitUntilExpression(`(() => {
     const v = window.sim.modes.getVehicle('vehicle:hero:0');
     if (!v || v.mode !== 'MANUAL') return null;
     return { mode: v.mode, segments: window.sim.modes.openSegments().map((s) => s.mode) };
   })()`);
   check(Boolean(manual) && manual.segments.includes('MANUAL'),
-    'remapped K key must produce TAKE_MANUAL and open a MANUAL segment', failures);
+    'remapped F6 key must produce TAKE_MANUAL and open a MANUAL segment', failures);
   await pressKey('KeyZ', 'z', 90);
   const auto = await waitUntilExpression(`(() => {
     const v = window.sim.modes.getVehicle('vehicle:hero:0');
@@ -468,7 +468,7 @@ async function main() {
     return { mode: v.mode, segments: window.sim.modes.openSegments().length };
   })()`);
   check(oldKeyIgnored.mode === 'AUTO' && oldKeyIgnored.segments === 0,
-    'old E key must stay unbound after remapping TAKE_MANUAL to K', failures);
+    'old E key must stay unbound after remapping TAKE_MANUAL to F6', failures);
 
   // Real reload: persisted settings load with REPOSITORY source and apply again.
   await send('Page.reload');
@@ -491,32 +491,32 @@ async function main() {
         runtimeCam: window.sim.params.cam,
         runtimeMuted: window.sim.params.muted,
         modesBinding: window.sim.modes.bindings.TAKE_MANUAL,
-        resolveK: window.sim.settings.resolveAction('KeyK'),
+        resolveK: window.sim.settings.resolveAction('F6'),
         resolveE: window.sim.settings.resolveAction('KeyE'),
       };
     })()`);
     check(reloaded.settingsSource === 'REPOSITORY' && reloaded.lastLoadCode === 'LOADED',
       'reload must load persisted settings with REPOSITORY source', failures);
     check(reloaded.version === 4, 'reload must keep the persisted monotonic version 4', failures);
-    check(reloaded.bindings.TAKE_MANUAL === 'KeyK',
+    check(reloaded.bindings.TAKE_MANUAL === 'F6',
       'reload must keep the remapped TAKE_MANUAL key K', failures);
     check(reloaded.preferences.cameraMode === 1 && reloaded.preferences.muted === true,
       'reload must keep persisted camera and audio preferences', failures);
     check(reloaded.storageRole === 'WRITER', 'reload must reclaim the writer role', failures);
     check(reloaded.runtimeCam === 1 && reloaded.runtimeMuted === true,
       'persisted preferences must apply to runtime params after reload', failures);
-    check(reloaded.modesBinding === 'KeyK' && reloaded.resolveK === 'TAKE_MANUAL'
+    check(reloaded.modesBinding === 'F6' && reloaded.resolveK === 'TAKE_MANUAL'
       && reloaded.resolveE === null,
     'reloaded remap must mirror to mode bindings and resolve the same action', failures);
 
-    await pressKey('KeyK', 'k', 75);
+    await pressKey('F6', 'F6', 117);
     manualAfterReload = await waitUntilExpression(`(() => {
       const v = window.sim.modes.getVehicle('vehicle:hero:0');
       if (!v || v.mode !== 'MANUAL') return null;
       return { mode: v.mode, segments: window.sim.modes.openSegments().map((s) => s.mode) };
     })()`);
     check(Boolean(manualAfterReload) && manualAfterReload.segments.includes('MANUAL'),
-      'remapped K key must still take manual control after reload', failures);
+      'remapped F6 key must still take manual control after reload', failures);
   }
 
   await evaluate(`(() => {

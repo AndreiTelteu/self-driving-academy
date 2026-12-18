@@ -1274,7 +1274,7 @@ test('keyboard-clear and controller-actuation faults are reported honestly with 
 
 test('abstract actions remap without base key collisions and new actions install no listeners', async () => {
   assert.deepEqual([...BASE_COMMAND_CODES], Object.keys(BASE_COMMAND_BINDINGS));
-  for (const code of ['KeyM', 'KeyL', 'KeyG', 'KeyR', 'KeyP', 'Escape', 'Tab']) {
+  for (const code of ['KeyM', 'KeyL', 'KeyG', 'KeyR', 'KeyP', 'KeyK', 'Escape', 'Tab']) {
     assert.ok(BASE_RESERVED_KEYS.includes(code), `${code} must be reserved`);
   }
   for (const action of MODE_ACTIONS) {
@@ -1404,7 +1404,7 @@ test('abstract actions remap without base key collisions and new actions install
   const commandMatch = mainSource.match(/const commands = \{([^}]+)\};/);
   assert.ok(commandMatch, 'base commands map must remain in src/main.js');
   const commandCodes = [...commandMatch[1].matchAll(/([A-Za-z0-9]+)\s*:/g)].map((match) => match[1]);
-  for (const expected of ['KeyM', 'KeyL', 'KeyG', 'KeyI', 'KeyX', 'F3', 'Home']) {
+  for (const expected of ['KeyM', 'KeyL', 'KeyG', 'KeyI', 'KeyX', 'KeyK', 'F3', 'Home']) {
     assert.ok(commandCodes.includes(expected), `${expected} base binding must remain`);
   }
   for (const codeName of commandCodes) {

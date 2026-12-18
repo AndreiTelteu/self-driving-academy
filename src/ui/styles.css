@@ -751,3 +751,259 @@ button {
 .missions-card[data-state="COMPLETED"] .missions-card-title {
   border-color: #3d7d70;
 }
+
+/* ---- live economy HUD, KPI/city panels and consequence strip (PBI 348) -- */
+
+.panel-trigger-bar {
+  position: fixed;
+  top: 10px;
+  right: 12px;
+  z-index: 4;
+  display: flex;
+  gap: 6px;
+  pointer-events: auto;
+}
+
+.panel-trigger-bar .panel-trigger {
+  min-height: 28px;
+  padding: 4px 12px;
+  font: 800 11px 'Segoe UI', Arial, sans-serif;
+  letter-spacing: .06em;
+  background: #0c1a2ad9;
+  border: 1px solid #3f5b73;
+  border-radius: 6px;
+  color: #e8f4ff;
+}
+
+.panel-trigger-bar .panel-trigger:hover {
+  background: #1f3a50;
+  border-color: #65f5e6;
+}
+
+.economy-hud {
+  position: fixed;
+  left: 12px;
+  bottom: 12px;
+  z-index: 3;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+  max-width: min(72vw, 980px);
+  padding: 5px 10px;
+  color: #e8f4ff;
+  background: #07111ee6;
+  border: 1px solid #35506a;
+  border-radius: 7px;
+  font: 700 11px Consolas, 'Segoe UI', monospace;
+  line-height: 1.35;
+  pointer-events: none;
+}
+
+.economy-hud-icon {
+  flex: none;
+  color: #65f5e6;
+}
+
+.economy-hud-line {
+  white-space: nowrap;
+}
+
+.economy-hud-detail {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+.consequence-hud {
+  position: fixed;
+  left: 50%;
+  bottom: 44px;
+  transform: translateX(-50%);
+  z-index: 3;
+  max-width: min(86vw, 1100px);
+  padding: 6px 12px;
+  color: #eff8ff;
+  background: #081625ee;
+  border: 1px solid #3b5a72;
+  border-radius: 7px;
+  font: 700 11.5px 'Segoe UI', Arial, sans-serif;
+  line-height: 1.45;
+  pointer-events: none;
+}
+
+.kpi-section,
+.city-section {
+  display: grid;
+  gap: 8px;
+  padding: 10px;
+  background: #0c1827;
+  border: 1px solid #2b4358;
+  border-radius: 8px;
+}
+
+.kpi-section-title,
+.city-section-title {
+  margin: 0;
+  font: 800 12px 'Segoe UI', Arial, sans-serif;
+  letter-spacing: .12em;
+  text-transform: uppercase;
+  color: #8ff1e2;
+}
+
+.kpi-summary,
+.kpi-line,
+.city-line,
+.kpi-empty,
+.city-empty {
+  margin: 0;
+  color: #dceaf6;
+  font-size: 12px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.kpi-selector-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  color: #b9cbd9;
+  font-size: 12px;
+}
+
+.kpi-select {
+  min-height: 30px;
+  padding: 4px 8px;
+  color: #f1f7ff;
+  background: #101d2c;
+  border: 1px solid #3f5b73;
+  border-radius: 6px;
+  font: 700 12px 'Segoe UI', Arial, sans-serif;
+}
+
+.kpi-chart {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 9px;
+  background: #101d2c;
+  border: 1px solid #2b4358;
+  border-radius: 7px;
+}
+
+.kpi-chart-caption {
+  margin: 0;
+  color: #eff7ff;
+  font: 800 12px 'Segoe UI', Arial, sans-serif;
+  line-height: 1.45;
+}
+
+.kpi-chart-bars {
+  display: grid;
+  gap: 4px;
+}
+
+.kpi-point {
+  display: grid;
+  grid-template-columns: minmax(110px, 1.1fr) minmax(120px, 2fr) minmax(96px, 1fr);
+  gap: 8px;
+  align-items: center;
+  padding: 5px 7px;
+  background: #0c1827;
+  border: 1px solid #2b4358;
+  border-radius: 5px;
+  color: #dceaf6;
+  font: 700 11px Consolas, 'Segoe UI', monospace;
+}
+
+.kpi-point:focus-visible {
+  outline: 2px solid #65f5e6;
+  outline-offset: 2px;
+}
+
+.kpi-point-label {
+  color: #eff7ff;
+}
+
+.kpi-bar-track {
+  display: block;
+  height: 8px;
+  background: #1c3042;
+  border-radius: 3px;
+  overflow: hidden;
+}
+
+.kpi-bar-fill {
+  display: block;
+  height: 100%;
+  background: #58d9d0;
+}
+
+.kpi-bar-fill-partial {
+  background: #ffb34e;
+}
+
+.kpi-bar-fill-projection {
+  background: #b99cff;
+}
+
+.kpi-point-value {
+  color: #ffd28c;
+  white-space: nowrap;
+}
+
+.kpi-point-note,
+.kpi-point-state,
+.kpi-projection-status {
+  grid-column: 1 / -1;
+  margin: 0;
+  color: #b9cbd9;
+  font-size: 11px;
+  line-height: 1.45;
+}
+
+.kpi-table-scroll {
+  overflow-x: auto;
+  max-width: 100%;
+}
+
+.kpi-table-scroll:focus-visible,
+.kpi-table:focus-visible {
+  outline: 2px solid #65f5e6;
+  outline-offset: 2px;
+}
+
+.kpi-table {
+  width: 100%;
+  border-collapse: collapse;
+  color: #dceaf6;
+  font: 600 11px Consolas, 'Segoe UI', monospace;
+}
+
+.kpi-table caption {
+  margin-bottom: 4px;
+  color: #b9cbd9;
+  font: 600 11px 'Segoe UI', Arial, sans-serif;
+  text-align: left;
+  line-height: 1.45;
+}
+
+.kpi-table th,
+.kpi-table td {
+  padding: 4px 6px;
+  border: 1px solid #2b4358;
+  text-align: left;
+  vertical-align: top;
+}
+
+.kpi-table thead th {
+  color: #8ff1e2;
+  background: #0c1827;
+}

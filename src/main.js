@@ -68,6 +68,14 @@ import {
   createMissionsUiService,
   MISSIONS_PANEL_HOTKEY,
 } from './ui/missions-panel.js';
+import { createEconomyClock } from './sim/economy-clock.js';
+import { createTariffProgram } from './sim/economy-tariff.js';
+import { createSettlementLedger } from './sim/economy-ledger.js';
+import { createReviewStore } from './sim/reviews.js';
+import { createKpiStore } from './sim/kpi.js';
+import { createEconomyHud, createEconomyHudService } from './ui/economy-hud.js';
+import { createKpiPanel, createKpiUiService } from './ui/kpi-panel.js';
+import { createCityPanel, createCityUiService, createConsequenceHud } from './ui/city-panel.js';
 
 const $ = (id) => document.getElementById(id);
 const url = new URLSearchParams(location.search);
@@ -280,6 +288,18 @@ let learning = null;
 let missionsPanel = null;
 let missionsService = null;
 let missions = null;
+let economy = null;
+let economyClock = null;
+let kpiStore = null;
+let economyHud = null;
+let economyHudService = null;
+let kpiPanel = null;
+let kpiService = null;
+let cityPanel = null;
+let cityService = null;
+let consequenceHud = null;
+let economyLastRide = null;
+let economyLastReview = null;
 let fleetActors = null;
 let autopilot = false;
 let cinema = false;
@@ -637,6 +657,10 @@ function action(a, dir = 1) {
     panelHost?.toggle('missions', { tick: simTick });
     return;
   }
+  if (a === 'kpi') {
+    panelHost?.toggle('kpi', { tick: simTick });
+    return;
+  }
   if (a === 'photo') {
     studio.enable(!studio.active);
     drag = null;
@@ -704,6 +728,11 @@ function action(a, dir = 1) {
   if (params.paused && !atlas.open) hud?.panel();
 }
 
+function isEditableTarget(target) {
+  const tag = target && typeof target.tagName === 'string' ? target.tagName.toLowerCase() : '';
+  return tag === 'input' || tag === 'textarea' || tag === 'select' || Boolean(target && target.isContentEditable);
+}
+
 function onKey(e) {
   const k = e.code;
   if (k === 'F5' || e.altKey || e.ctrlKey || e.metaKey) return;
@@ -741,8 +770,18 @@ function onKey(e) {
   if (k === 'Tab' && !params.paused) { atlas.toggle(); return; }
   if (k === 'Escape' || k === 'KeyP') { pause(); return; }
   if (params.paused) { hud?.key(k); return; }
+  if (k === 'KeyK') {
+    // Host-owned KPI hotkey: ignored in editable targets/IME, while another
+    // modal/studio/atlas/cinema is visible or whenever the host is not playing.
+    if (e.repeat || e.isComposing || e.keyCode === 229) return;
+    if (isEditableTarget(e.target)) return;
+    if (document.hidden || studio.active || atlas.open || cinema || params.paused || panelHost?.active) return;
+    e.preventDefault();
+    action('kpi');
+    return;
+  }
   keys.add(k);
-  const commands = { KeyI: 'photo', Home: 'home', KeyL: 'light', KeyJ: 'tour', KeyR: 'race', KeyY: 'demo', KeyQ: 'route', KeyT: 'weather', KeyC: 'cam', KeyO: 'settings', KeyG: 'vehicle', KeyV: 'color', KeyH: 'hud', KeyB: 'reset', KeyF: 'fullscreen', KeyM: 'muted', F3: 'fps', F2: 'learning', F4: 'missions', KeyX: 'free' };
+  const commands = { KeyI: 'photo', Home: 'home', KeyL: 'light', KeyJ: 'tour', KeyR: 'race', KeyY: 'demo', KeyQ: 'route', KeyT: 'weather', KeyC: 'cam', KeyO: 'settings', KeyG: 'vehicle', KeyV: 'color', KeyH: 'hud', KeyB: 'reset', KeyF: 'fullscreen', KeyM: 'muted', F3: 'fps', F2: 'learning', F4: 'missions', KeyK: 'kpi', KeyX: 'free' };
   if (commands[k]) { action(commands[k]); return; }
   if (k === 'Enter') { action('race'); return; }
   const modeAction = settings.resolveAction(k);
@@ -939,6 +978,19 @@ function advance(dt) {
     if (learningService) learningService.tick(simTick);
     if (learningNotifications) learningNotifications.sync(simTick);
     simTick += 1;
+    if (economyClock) {
+      economyClock.setHostState({
+        paused: params.paused || studio.active,
+        focused: true,
+        visible: !document.hidden,
+        offline: false,
+        panelPaused: Boolean(panelHost?.active),
+      });
+      economyClock.step();
+    }
+    if (kpiStore && simTick > kpiStore.tick()) kpiStore.advanceTo(simTick);
+    if (economyHud) economyHud.update(simTick);
+    if (consequenceHud) consequenceHud.update(simTick);
     if (panelHost?.active) panelHost.update(simTick);
     dtBank -= step;
   }
@@ -1420,6 +1472,88 @@ missions = {
 api.missions = missions;
 api.missionsPanel = missionsPanel;
 api.missionsUi = missionsService;
+
+/* ---- live economy HUD, KPI history panel and city dashboard (PBI 348) ---- */
+const triggerBar = $('panel-triggers');
+economyClock = createEconomyClock({ startTick: 0 });
+const economyTariff = createTariffProgram({ tick: 0 });
+const economyLedger = createSettlementLedger({ tariff: economyTariff, tick: 0 });
+const economyReviews = createReviewStore({ tick: 0 });
+kpiStore = createKpiStore({ tick: 0 });
+economyHudService = createEconomyHudService({
+  kpi: kpiStore,
+  ledger: economyLedger,
+  reviews: economyReviews,
+  clock: economyClock,
+  getTick: () => simTick,
+  getLastRide: () => economyLastRide,
+});
+economyHud = createEconomyHud({
+  document,
+  parent: document.body,
+  service: economyHudService,
+  isActive: () => params.hud && !studio.active && !cinema,
+});
+kpiService = createKpiUiService({ kpi: kpiStore, getTick: () => simTick });
+kpiPanel = createKpiPanel({ host: panelHost, service: kpiService, triggerParent: triggerBar });
+cityService = createCityUiService({
+  kpi: kpiStore,
+  fleetActors,
+  passengers,
+  getTick: () => simTick,
+  getControlMode: () => {
+    const seat = modes.seat;
+    if (seat && typeof seat.mode === 'string') return seat.mode;
+    const hero = modes.getVehicle?.('vehicle:hero:0');
+    if (hero && typeof hero.mode === 'string') return hero.mode;
+    const vehicles = modes.listVehicles?.();
+    return Array.isArray(vehicles) && vehicles[0] && typeof vehicles[0].mode === 'string'
+      ? vehicles[0].mode
+      : null;
+  },
+  getLastReview: () => economyLastReview,
+});
+cityPanel = createCityPanel({ host: panelHost, service: cityService, triggerParent: triggerBar });
+consequenceHud = createConsequenceHud({
+  document,
+  parent: document.body,
+  service: cityService,
+  isActive: () => params.hud && !studio.active && !cinema,
+});
+// The host owns the native KPI/City triggers; hide any legacy duplicate button
+// if a future shell still renders one.
+for (const panelId of ['kpi', 'city']) {
+  for (const legacy of document.querySelectorAll(`[data-legacy-panel="${panelId}"], #legacy-${panelId}-button`)) {
+    legacy.hidden = true;
+  }
+}
+economy = {
+  clock: economyClock,
+  tariff: economyTariff,
+  ledger: economyLedger,
+  reviews: economyReviews,
+  kpi: kpiStore,
+  hud: economyHud,
+  hudService: economyHudService,
+  kpiPanel,
+  kpiService,
+  cityPanel,
+  cityService,
+  consequenceHud,
+  get lastRide() { return economyLastRide; },
+  set lastRide(value) { economyLastRide = value ?? null; },
+  get lastReview() { return economyLastReview; },
+  set lastReview(value) { economyLastReview = value ?? null; },
+};
+api.economy = economy;
+api.economyHud = economyHud;
+api.kpiPanel = kpiPanel;
+api.kpiUi = kpiService;
+api.cityPanel = cityPanel;
+api.cityUi = cityService;
+api.consequenceHud = consequenceHud;
+economyHud.update(0);
+consequenceHud.update(0);
 settings.init().catch(() => {});
 await stage('CALCULATING REFLECTIONS', 0.81);
 weather(0);
