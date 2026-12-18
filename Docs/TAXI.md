@@ -49,9 +49,9 @@ in [ECONOMY.md](ECONOMY.md).
 
 `Status: Planned` — not present in the base:
 
-- ride requests/schedule and the bounded demand queue are implemented as pure
-  data in `src/sim/ride-demand.js` (PBI 314); dispatch, taxi claims and the ride
-  lifecycle FSM remain planned;
+- ride requests/schedule, the bounded demand queue and taxi dispatch with
+  claims are implemented as pure data in `src/sim/ride-demand.js` (PBI 314) and
+  `src/sim/dispatcher.js` (PBI 315); the ride lifecycle FSM remains planned;
 - service-zone generation and lane/route anchors are implemented as pure data
   in `src/sim/service-zones.js` (PBI 313); pickup/dropoff gate proofs,
   ETA/progress and passenger markers remain planned;
@@ -84,13 +84,14 @@ rules in [ARCHITECTURE.md](ARCHITECTURE.md):
   seeds and stable IDs.
 
 Proposed files (except `src/sim/fleet-registry.js`, implemented in PBI 308,
-`src/sim/service-zones.js`, implemented in PBI 313, and
-`src/sim/ride-demand.js`, implemented in PBI 314):
+`src/sim/service-zones.js`, implemented in PBI 313,
+`src/sim/ride-demand.js`, implemented in PBI 314, and
+`src/sim/dispatcher.js`, implemented in PBI 315):
 
 | Proposed path | Responsibility |
 | --- | --- |
 | `src/sim/ride-demand.js` (implemented, PBI 314) | deterministic ride request plan, validation, bounded FIFO queue |
-| `proposed: src/sim/dispatcher.js` | taxi availability, candidate scoring, claims and releases |
+| `src/sim/dispatcher.js` (implemented, PBI 315) | taxi availability, candidate scoring, claims and releases |
 | `proposed: src/sim/ride-fsm.js` | ride records, closed state machine, terminal reasons, snapshot/restore |
 | `proposed: src/sim/taxi-service.js` | pickup/dropoff gate evaluation, ETA/progress, live ride composition |
 | `proposed: src/sim/taxi-autopilot.js` | route-following AI taxi driver with anchor stop/dwell |
@@ -312,7 +313,10 @@ Limits: 256 windows per plan, 1024 requests per plan, 256 requests per window,
 
 ## 5. Dispatch and taxi claims
 
-`Status: Planned` — `proposed: src/sim/dispatcher.js`
+`Status: Implemented in base` — pure data in `src/sim/dispatcher.js` (PBI 315)
+over `src/sim/ride-demand.js`, `src/sim/service-zones.js`, the route planner,
+the fleet registry and explicit position/demand ports; not yet wired into the
+live frame loop.
 
 Links the queue to real fleet taxis and the route planner. Candidates are only
 registry vehicles with `driverKind: 'TAXI'`, sorted by stable `vehicleId`.
@@ -407,6 +411,55 @@ again without duplicate live allocations.
 | Release journal entries | 128 |
 | Rejection journal entries | 128 |
 | Requests assigned from one plan | plan capacity 1024 |
+
+### 5.5 Implemented contract (PBI 315)
+
+`createDispatcher({ registry, serviceZones, demand, positions, planner?,
+playerVehicleId?, keepPlayerClaims?, assignmentsPerStep?, routeSearchesPerStep?,
+namespace?, tick? })` is a pure `createX` factory. `registry` exposes
+`list()`, `get()` and `state()`; `serviceZones` is the PBI 313 domain
+(`graph.lane()`, `anchors()`, optional `createPlanner()`); `demand` exposes
+`peek()` and `dequeue()` (the PBI 314 queue); `positions` is a function or port
+(`positionOf`/`position`/`get`) returning `{ laneId }`, `{ anchorId }`,
+`{ zoneId }` or a lane ID string for a taxi's real `TAXI` lane. `planner` is
+caller-owned when injected, otherwise an internal planner is created through
+`serviceZones.createPlanner()` and rebuilt on `reset()`.
+
+`step(tick)` returns frozen `{ tick, reason, assignments, rejections, releases,
+attempts, routeSearches, assignmentsCount, budgets }`. Each assignment keeps
+`assignmentId = dispatchAssignmentId(namespace, requestId, taxiId)`, the
+request snapshot and zones (`originZoneId`/`destinationZoneId` plus
+`pickupZoneId`/`dropoffZoneId`), `pickupRoute`, `tripRoute`,
+`pickupCostSeconds`, `tripCostSeconds`, `totalCostSeconds`, `graphVersion` and
+`costVersion`. Each attempt reports `outcome` (`ASSIGNED`/`REJECTED`/`QUEUED`),
+`reason`, costs for assignments and raw `routeStatus` for rejected trip legs;
+`reason` at the top level mirrors the final non-assignment attempt (or `null`).
+`TRIP_UNREACHABLE` permanently removes the head (`demand.dequeue()`), marks it
+dispatched and records a bounded rejection journal entry; transient reasons
+(`NO_TAXI`, `NO_POSITION`, `PICKUP_UNREACHABLE`, `ROUTE_BUDGET_EXHAUSTED`) keep
+the head queued and spend zero searches when refused before the scan.
+
+API: `tick()`, `availableTaxis()`, `claim(taxiId)`, `claims()`,
+`claimForRequest(requestId)`, `status(taxiId)`, `setTaxiStatus(taxiId, status)`,
+`setPlayerVehicleId(id)`, `playerVehicleId()`, `step(tick)`,
+`release(taxiId, reason, tick)`, `releases()`, `rejections()`, `stats()`,
+`snapshot()`, `reset({ tick, preserveStats })`, `dispose()`. The fleet-health
+ports (`claim`, `claims`, `status`, `setTaxiStatus`, `release`, `reset`,
+`tick`) are satisfied directly. `dispose()` is idempotent, releases only an
+owned planner and zeroes owned state; injected ports stay caller-owned.
+Exported constants/helpers: `dispatchAssignmentId()`, `DISPATCHER_VERSION`,
+`DISPATCHER_SCHEMA_VERSION`, `DISPATCHER_UNITS`, `DISPATCHER_TICK_HZ`,
+`DISPATCHER_CADENCE_TICKS`, `DISPATCH_TAXI_STATUSES`, `DISPATCH_STATUS_LIST`,
+`DISPATCH_SETTABLE_STATUSES`, `DISPATCH_REASONS`, `DISPATCH_RELEASE_REASONS`,
+`DISPATCH_RELEASE_NEXT_STATUS`, `DISPATCH_LIVE_CAUSES`, `DISPATCHER_LIMITS`,
+`DISPATCHER_DEFAULTS`, `DISPATCHER_LIVE_DEFAULTS`, `DISPATCHER_ERROR_REASONS`,
+`DispatcherError`. Limits: 4 assignments/step default (2 live, max 16), 30
+candidates/request, 128 route searches/step default (max 256), 128 release and
+128 rejection journal entries, tick monotonic non-decreasing. `TRIP_UNREACHABLE`
+uses `ORIGIN_UNKNOWN` without a search when the pickup anchor is missing. A
+claim whose taxi was removed from the registry stays visible to `claim()`/
+`claims()` until explicit `release(taxiId, TAXI_REMOVED|FAILED, tick)`; `step`
+never silently releases it.
 
 ---
 

@@ -45,6 +45,7 @@ Most of the planned systems in those files do not exist in `src/` yet;
 `src/sim/fleet-registry.js` (PBI 308), `src/sim/fleet-health.js` (PBI 309),
 `src/sim/traffic-presentation.js` (PBI 312, pure actor->instanced traffic
 presentation planner), `src/sim/service-zones.js` (PBI 313), `src/sim/ride-demand.js` (PBI 314),
+`src/sim/dispatcher.js` (PBI 315),
 `src/sim/learning.js` (PBI 297), `src/sim/missions.js` (PBI 328, pure mission
 tracker foundation) and `src/sim/progress.js` (PBI 329, pure PlayerProgress
 micro-XP ledger, levels, active-time exclusions, mission reward settlement/
@@ -283,11 +284,18 @@ reads the same overlay state.
   deterministic grid-aligned taxi service zones with exclusions, lane anchors,
   pairwise/circulation routes, caller-owned `createPlanner()` and explicit
   closed no-access reports as frozen pure data; not yet wired into the frame
-  loop), and `ride-demand` (PBI 314: deterministic ride request schedule
+  loop), `ride-demand` (PBI 314: deterministic ride request schedule
   and default 8 x 8 live plan, semantic request IDs, pre-allocation validation
   over service zones and the route planner, bounded 64-entry FIFO queue with
   `REJECT_NEWEST` overflow, closed rejection reasons, stats/snapshot/reset;
-  never selects taxis or creates rides and not yet wired live).
+  never selects taxis or creates rides and not yet wired live), and
+  `dispatcher` (PBI 315: real planner cost to pickup with both assignment legs
+  replanned, availability/player-driven/civilian filtering through the fleet
+  registry and fleet-health ports, stable `vehicleId` tie-break, FIFO head
+  blocking and permanent `TRIP_UNREACHABLE` rejection, idempotent claims and
+  releases with the closed release-reason/next-status table, bounded
+  release/rejection journals, per-step assignment/route-search budgets, player
+  claim policy and reset/dispose; pure module not yet wired live).
 - **world** — `city` (retail fabric, 4096² procedural atlas, plots), `streets`
   (kerbs, sidewalks, signals, vending, viaduct, 2048² street atlas), `arcology`
   (Senbon/Suiren towers, arcades, skybridges), `tidal` (cliffs, canal, cascades,
