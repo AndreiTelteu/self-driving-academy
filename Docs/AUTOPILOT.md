@@ -75,7 +75,7 @@ Status: Planned
   - `proposed: src/sim/autonomy/scheduler.js`
   - `src/sim/autonomy/live-rules.js` (implemented pure rules adapter, PBI 311; see TRAFFIC.md §3; `src/main.js` composition planned)
   - `src/sim/autonomy/scenarios.js` (implemented, PBI 307: browser-free acceptance suite)
-  - `src/sim/autonomy/taxi-autopilot.js` (implemented pure module, PBI 320: assigned-route taxi follower with anchor stop/dwell, shared policy/controller rules, blocked reroute/recovery reporting without teleport; live main composition remains PBI 321)
+  - `src/sim/autonomy/taxi-autopilot.js` (implemented pure module, PBI 320; composed live by `src/sim/taxi-service.js` PBI 321: assigned-route taxi follower with anchor stop/dwell, shared policy/controller rules, blocked reroute/recovery reporting without teleport)
 - Pure modules never own physics bodies, meshes, materials, cameras, timers
   or document state. `src/main.js` constructs and wires them; any cross-domain
   handle added to `src/core/runtime.js` MUST be justified by at least two
@@ -133,9 +133,10 @@ Status: Partial
   controllers, live-rules signals/STOP/priority/yield, pickup/dropoff gates and
   blocked recovery on the fixed 120 Hz tick, including real anchor approach at
   2.4 m/s² (0.01 m tolerance), dwell, dropoff route resume, blocked reroute/
-  recovery reporting without teleport and ambient resume. Live fleet/main
-  composition and rendering remain planned (PBI 321); `src/sim/autopilot.js`
-  (`pursue`) remains the separate race/demo helper.
+  recovery reporting without teleport and ambient resume. PBI 321 composes it
+  live in `src/sim/taxi-service.js` for AUTO rides on the authoritative fleet
+  actor pose (rendered through the fleet actor adapter; no separate autopilot
+  mesh); `src/sim/autopilot.js` (`pursue`) remains the separate race/demo helper.
 - Target rule: an autonomy decision MUST be reproducible from declared inputs
   and tick numbers. Rendering must interpolate state, never drive decisions.
 
@@ -155,9 +156,11 @@ composes the controller with the hero vehicles and advances it on the fixed
 tick without new keys or global listeners. PBI 310 registers the live 24 + 40
 fleet actors into this single authority (`src/sim/fleet-actors.js`), exposes
 camera-only selection and explicit takeover/release/reconcile over one PLAYER
-seat, and freezes/reconciles actor state at the accepted tick. Live host
-driving-key/HUD mode labels, full fleet takeover UX and telemetry/profile
-consumers remain planned (PBI 291/321/345/346/347).
+seat, and freezes/reconciles actor state at the accepted tick. PBI 321 wires
+the host driving mode actions (`E`/`U`/`Z` settings defaults) to live fleet-taxi
+takeover/manual driving/return, `src/sim/taxi-service.js` to MANUAL/LEARNING
+segment telemetry intake, and recovery/reset; HUD mode labels, full fleet/rides
+panels and full profile consumers remain planned (PBI 291/346/347).
 
 Define authority mode per vehicle as exactly one of `AUTO`, `MANUAL`,
 `LEARNING`. At most one `PLAYER` control seat exists across the fleet; vehicle

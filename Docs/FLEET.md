@@ -98,8 +98,10 @@ become on top of the current Three.js base in
   idempotent `factId` memory (1024) and bounded fact journal (256), per-taxi
   claim/ride release coordination, availability filtering (excludes
   blocked/damaged/offline/claimed/player-driven), the integrity `report()`
-  oracle and idempotent scenario reset with stats/profiles policies. It is not
-  yet wired into live actors, physical fact producers or dispatch composition.
+  oracle and idempotent scenario reset with stats/profiles policies. PBI 321
+  composes it live through `src/sim/taxi-service.js` (explicit health facts,
+  live block flags, dispatch/ride release coordination and scenario reset);
+  physical damage/collision fact producers remain planned.
 - `src/sim/ride-fsm.js` (`Status: Implemented in base`, PBI 316): pure ride
   lifecycle FSM over the dispatcher claim/release port (closed
   `TO_PICKUP -> PICKUP -> TO_DROPOFF -> DROPOFF -> COMPLETED` plus
@@ -107,30 +109,33 @@ become on top of the current Three.js base in
   eventId replay/conflict idempotency, monotonic ticks, exact terminal claim
   release, verified active-only snapshot/restore and bounded limits). It
   satisfies the fleet-health lifecycle port (`tick`, `activeRides`, `closeRide`,
-  `reset`) directly and is not yet wired into live composition.
+  `reset`) directly and is composed live by `src/sim/taxi-service.js` since
+  PBI 321 (with the dispatcher, gates, ETA, health and fleet actors).
 - `src/sim/pickup-dropoff.js` (`Status: Implemented in base`, PBI 317): pure
   physical pickup/dropoff gates over the ride FSM and service zones
   (boundary-inclusive XZ zone membership, neighbor/wrong-kind refusal,
   inclusive 0.3 m/s speed threshold, 360-interval 120 Hz stationary dwell proof
   with displacement tolerance and reset on leave/speed/movement/gap/stale tick,
   closed reasons/check order, one-shot events with stable IDs, exact claim
-  release at dropoff, retained duplicate replay and bounded reset/dispose). It is
-  not yet wired into live composition.
+  release at dropoff, retained duplicate replay and bounded reset/dispose).
+  PBI 321 composes it live for AUTO and MANUAL/LEARNING rides through one
+  shared gate instance in `src/sim/taxi-service.js`.
 - `src/sim/autonomy/taxi-autopilot.js` (`Status: Implemented in base` pure
   module, PBI 320): pure autonomous taxi route follower/controller for assigned
   rides (real planner/lane/TURN route following, 2.4 m/s² anchor approach with
   0.01 m stop tolerance and real 360-tick gate dwell, dropoff route resume,
   shared live-rules signals/STOP/priority/yield, blocked-route planner reroute/
   recovery reporting without teleport and ambient resume on terminal), verified
-  by deterministic tests and `tools/probe-taxi-autopilot.mjs`. Live fleet/main
-  composition remains planned (PBI 321); the race/demo `src/sim/autopilot.js`
-  stays separate.
+  by deterministic tests and `tools/probe-taxi-autopilot.mjs`. PBI 321 composes
+  it live in `src/sim/taxi-service.js` for AUTO rides on the authoritative fleet
+  actor pose; the race/demo `src/sim/autopilot.js` stays separate.
 - `src/sim/modes.js` (`Status: Partial`, PBI 290): pure control authority
   and mode controller (six `AUTO`/`MANUAL`/`LEARNING` transitions, one `PLAYER`
   seat, selection/camera separation, vehicle-change release, same-tick segment
   records, remappable abstract actions and host input gates). `src/main.js`
-  composes a passive controller on the fixed tick; visible HUD labels remain
-  planned.
+  composes the controller on the fixed tick; PBI 321 wires fleet-taxi takeover/
+  manual physics/return through the shared mode actions, while visible HUD mode
+  labels and full panels remain planned (PBI 347).
 - `src/sim/fleet-actors.js` (`Status: Partial`, PBI 310): authoritative live
   fleet actors over the real registry, fleet health, mode/PLAYER-seat
   controller, common-tick profile activation controller, procedural 120 m lane
@@ -143,24 +148,33 @@ become on top of the current Three.js base in
   (`src/sim/traffic-presentation.js` + `src/world/actor-traffic.js`) and wires
   it in `src/main.js` over the existing 15 × 112 instanced pool; `life.traffic`
   is now a derived compatibility view of the authoritative actors, and the
-  legacy ambient lane circuit is opt-in fallback only. Live rules composition
-  in `src/main.js` and full fleet UI/input takeover wiring remain planned.
+  legacy ambient lane circuit is opt-in fallback only. PBI 321 adds additive
+  service-pose APIs (`applyServicePose`/`releaseServicePose`) and an
+  `externalDriver` guard so live taxi autopilot/manual poses are not
+  overwritten, and composes selected-taxi host takeover/return; full live rules
+  composition for all actors, the fleet panel and remaining UI wiring remain
+  planned.
 
 `Status: Planned` — the following target pieces remain planned:
 
-- live wiring of fleet health facts to physical/world producers and dispatch/ride
-  composition (the pure `src/sim/fleet-health.js` contract exists; legacy
-  driver/race `contact`/`yield` compatibility fields are not actor facts yet);
+- physical/world health fact producers (collision/damage/immobilization) and
+  their wiring to live fleet actors (PBI 321 composes explicit health facts,
+  live block flags, dispatch/ride release coordination and scenario reset
+  through `src/sim/taxi-service.js`);
 - `src/main.js` composition of the live traffic rules adapter
   (`src/sim/autonomy/live-rules.js`, PBI 311 pure module implemented: signals,
   STOP, priority/yield/queue, lane change via real planner, blocked recovery,
   player violations and bounded deadlock/cost reporting); live actors consume
   explicit `rules` port facts and default to NONE when no rules port is
-  injected, and fleet tests exercise the adapter through that port;
-- fleet panel, fleet markers on minimap/atlas and host driving-key/UI takeover
-  flow (selection/takeover/release APIs exist on the live fleet handle,
-  PBI 310; UI/input composition is PBI 321/347);
-- fleet persistence, save/restore or fleet economy integration.
+  injected, and fleet tests exercise the adapter through that port; PBI 321
+  composes taxi-autopilot rules and an explicit default priority sidecar per
+  active taxi, while all-actor live rules composition remains planned;
+- fleet panel, fleet markers on minimap/atlas and remaining HUD ride/mode UI
+  (selected-taxi takeover/return actions are host-wired since PBI 321 via PBI
+  345 settings bindings; PBI 347 covers panels/HUD);
+- fleet persistence, save/restore, class-catalog mechanics and full fleet
+  economy/purchase integration (live ride tariff/ledger settlement exists from
+  PBI 321).
 
 No legacy implementation claim in the old notes applies to the base.
 `npm run verify` enforces the new base architecture, so planned modules must
@@ -355,7 +369,9 @@ fleet.
 `Status: Partial` — read/binding implemented in `src/sim/fleet-registry.js`
 (PBI 308); pure common-tick activation controller/continuity/profile-source
 primitives exist in `src/sim/profiles.js` (PBI 296) over an injected registry
-port, while live fleet composition and reset propagation remain planned.
+port, while live profile activation on fleet actors and reset propagation
+remain planned (PBI 321 composes live fleet actors/health/service poses, but
+not learned profile activation from closed segments).
 
 - Configuration binds the fleet to `profileId` of the common city profile.
 - The version applied at vehicle creation is read from the injected
@@ -466,8 +482,9 @@ signals/STOP lines and emits NONE facts. PBI 311 implements the pure live rules
 adapter (`src/sim/autonomy/live-rules.js`) and tests it through the `rules`
 port; PBI 312 renders the live actors through the existing instanced pool/LOD/
 FX adapter and feeds the derived near-camera compatibility view to HUD,
-player contacts, race AI and reflections. `src/main.js` live rules composition,
-fleet UI/takeover wiring and class-catalog mechanics remain planned; the
+player contacts, race AI and reflections. PBI 321 adds live taxi service/
+autopilot rules and host takeover/return; full `src/main.js` rules composition
+for all actors, fleet panel UI and class-catalog mechanics remain planned; the
 provisional class technical limits and the taxi/compact/sedan -> design 0/1,3/2,4
 rendering map are not authored calibration, and the <8 ms p95 budget has not
 been measured.
@@ -530,9 +547,12 @@ transition on the next tick with one PLAYER seat (releasing any previous seat
 in the same batch), `reconcile` adopts driven poses, and `returnToAuto` keeps or
 replans the route to the same destination at the projected lane without
 teleporting, refusing unprojectable poses explicitly. Service/ride bindings are
-preserved opaquely across mode changes. Host driving-key/HUD/panel takeover UX
-and physical class-driver mechanics for player-driven fleet vehicles remain
-planned (PBI 321/347).
+preserved opaquely across mode changes. PBI 321 wires host driving mode actions
+(`E`/`U`/`Z` settings defaults) through `src/sim/taxi-service.js` and
+`src/main.js` to live fleet-taxi takeover/manual physics/return (with one
+`PLAYER` seat), while HUD/panel/DOM takeover UX remains PBI 347 and generalized
+class-catalog driver mechanics remain planned (the live host uses a provisional
+compact->Kai/else->Akari hero driver mapping seeded at the exact actor pose).
 
 - **Selection is camera-only.** Clicking a row, a map marker or pressing
   Enter/Space on a native row sets `selectedVehicleId`; it changes only the camera
@@ -577,18 +597,20 @@ planned (PBI 321/347).
   state unchanged. The base `race.mode` values are `free`, `countdown`,
   `racing`, `finish`, and photo studio is `studio.active`.
 - **Player hero physics vs fleet classes.** Base `createDriver(0|1)` supports
-  only the two hero cars. Target player takeover of a fleet actor must use that
-  actor's real class mechanics from the class catalog (or an explicitly shared
-  class driver), starting from the actor's exact state; until that generalized
-  driver exists this remains planned and must not be faked with a second body or
-  a pose jump.
+  only the two hero cars. PBI 321 host takeover currently uses a provisional
+  hero-driver mapping (`compact` -> index 1, other classes -> index 0) seeded
+  from the actor's exact state in the single player authority (no second body,
+  no pose jump; the first tick skips driver integration to preserve pose).
+  Target actor-class mechanics from a class catalog remain planned.
 
 ### 4.6 Proposed keys and current bindings
 
-`Status: Partial` — proposed, not bound in the base, except the mode actions
-`E`/`U`/`Z` now persisted and remappable through PBI 345 Settings
-(`src/core/settings.js`, `src/ui/settings-panel.js`): `E` takes manual control,
-`U` requests learning and `Z` returns to auto; `LEAVE_LEARNING` starts unbound.
+`Status: Partial` — mode actions are bound via PBI 345 Settings; remaining
+proposed keys are unbound. `E`/`U`/`Z` are persisted and remappable through
+`src/core/settings.js` and `src/ui/settings-panel.js` and wired since PBI 321
+to live fleet-taxi takeover/manual/return in `src/main.js`: `E` takes manual
+control, `U` requests learning and `Z` returns to auto; `LEAVE_LEARNING` starts
+unbound.
 The learning/profile panel is opened by `F2` (PBI 346,
 `src/ui/learning-panel.js`, also reserved in `BASE_COMMAND_BINDINGS` and the
 Pit Lane menu). Current `src/main.js` `commands` already use `KeyI, Home, KeyL,
@@ -746,14 +768,17 @@ the first-frame boot rule intact.
    actor view feeds `driver.step` opponents and race AI. Off-camera actors
    continue to simulate; selection/camera never mutates them. Low quality
    changes LOD/FX presentation only. Race rivals stay separate and excluded
-   from fleet counts. Full live rules/context composition (signals, STOP,
-   priority, yield, lane, recovery) remains planned (PBI 321).
-4. **Service, authority and commerce integration.** Wire health facts to
-   dispatch/lifecycle/ETA ([TAXI.md](TAXI.md)); wire takeover/release and single
-   `PLAYER` seat; wire purchase/upgrade commands from [ECONOMY.md](ECONOMY.md)
-   so an accepted purchase adds a taxi to the same registry and spawns its real
-   actor/route; lock fast travel during active rides; add fleet/rides panels and
-   markers.
+   from fleet counts. PBI 321 composes taxi-autopilot live rules/context
+   (signals, STOP, priority, yield, lane, recovery) via
+   `src/sim/taxi-service.js`; full all-actor live rules/context composition
+   remains planned.
+4. **Service, authority and commerce integration (largely implemented, PBI
+   321).** `src/sim/taxi-service.js` wires live health facts, demand/dispatch/
+   lifecycle/ETA/gates/autopilot, selected-taxi takeover/release with one
+   `PLAYER` seat, tariff/ledger settlement, recovery and scenario reset
+   ([TAXI.md](TAXI.md)); purchase/upgrade commands from [ECONOMY.md](ECONOMY.md),
+   fast-travel lock during active rides and fleet/rides panels/markers remain
+   planned (PBI 347).
 5. **Retire duplicate traffic simulation (largely implemented, PBI 312).**
    The live composition no longer runs the closed-circuit car simulation; it is
    retained only as an explicit standalone opt-in fallback. Only one simulation
@@ -767,10 +792,12 @@ the first-frame boot rule intact.
 
 ## 7. Scenario reset
 
-`Status: Implemented in base` — pure reset orchestration through
-`src/sim/fleet-health.js` `reset(...)` (PBI 309); live composition wiring with
-the real demand/dispatcher/lifecycle/ETA modules remains scheduled with those
-modules.
+`Status: Partial` — pure reset orchestration exists in
+`src/sim/fleet-health.js` `reset(...)` (PBI 309) and live composition since
+PBI 321 runs through `src/sim/taxi-service.js` `resetScenario(...)`/Home reset
+(demand/dispatcher/lifecycle/gates/ETA/health/passengers/autopilot cleanup, no
+invented revenue, idempotent same tick). Menu/UI reset flows beyond Home remain
+planned.
 
 `reset({ tick, stats, profiles })` is the only operation that rewinds the fleet
 scenario. Policies are explicit and do not leak across domains:
@@ -914,8 +941,11 @@ already establishes this testing style):
    destination when off-route, and refuses an unprojectable pose without moving
    the car; service/ride bindings keep the same IDs across mode changes;
    `tools/probe-fleet-actors.mjs` verifies the live 24 + 40 browser composition.
-   Hero-car physical takeover driving and full ride FSM continuity remain
-   planned (PBI 321).
+   PBI 321 adds `tests/live-rides.test.mjs` (AUTO/MANUAL/LEARNING completion with
+   identical gates, takeover identity continuity, passenger recovery and state
+   reset) and `tools/probe-live-rides.mjs` (live AUTO ride, host takeover/manual
+   physics/return, recovery with zero revenue and Home reset). Generalized
+   class-catalog physics and fleet/rides panels remain planned.
 4. **Purchases/actors:** accepted purchase creates a taxi entry in the same
    registry with a real slot/class and a real actor with route; total taxis ≤30;
    refused purchase leaves registry, actor composition and cash unchanged.

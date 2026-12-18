@@ -427,6 +427,7 @@ test('constants, closed state/event/reason vocabularies and limits match TAXI.md
     SERVICE_TIMEOUT: 'SERVICE_TIMEOUT',
     PLAYER_ABANDONED: 'PLAYER_ABANDONED',
     SCENARIO_RESET: 'SCENARIO_RESET',
+    RECOVERED_WITH_PASSENGER: 'RECOVERED_WITH_PASSENGER',
   });
   assert.deepEqual({ ...RIDE_CANCELLATION_REASONS }, {
     PLAYER_CANCELLED: 'PLAYER_CANCELLED',

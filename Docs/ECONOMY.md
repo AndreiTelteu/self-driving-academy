@@ -95,8 +95,8 @@ Follow [ARCHITECTURE.md](ARCHITECTURE.md) and
 | Proposed path | Responsibility |
 | --- | --- |
 | `src/sim/economy-clock.js` (implemented foundation, PBI 322) | versioned simulated economic clock/calendar, exact 120 Hz day/month rollover events, host suspension gates, history-preserving reporting epochs, separate explicit full reset and verified bounded snapshot/restore; pure module not yet wired live |
-| `src/sim/economy-tariff.js` (implemented foundation, PBI 323) | versioned SDA tariff schedules with closed fixed-point rounding, planned-route distance helper, frozen quote at accept, versioned service fee and verified bounded schedule/quote snapshot/restore; pure module not yet wired live |
-| `src/sim/economy-ledger.js` (implemented foundation, PBI 323) | commercial settlement ledger over frozen quotes and terminal rides: idempotent `ride-settled:<rideId>` collection, explicit signed refunds/adjustments, passenger-cancellation service fee, civilian rejection, `SCENARIO_RESET` skip, bounded FIFO registries, incremental totals (`historyScans: 0`) and verified snapshot/restore; pure module not yet wired live |
+| `src/sim/economy-tariff.js` (implemented foundation, PBI 323; live for taxi rides since PBI 321) | versioned SDA tariff schedules with closed fixed-point rounding, planned-route distance helper, frozen quote at accept, versioned service fee and verified bounded schedule/quote snapshot/restore; composed live for taxi ride quotes by `src/sim/taxi-service.js` |
+| `src/sim/economy-ledger.js` (implemented foundation, PBI 323; live for taxi rides since PBI 321) | commercial settlement ledger over frozen quotes and terminal rides: idempotent `ride-settled:<rideId>` collection, explicit signed refunds/adjustments, passenger-cancellation service fee, civilian rejection, `SCENARIO_RESET` skip, bounded FIFO registries, incremental totals (`historyScans: 0`) and verified snapshot/restore; composed live for taxi ride settlement by `src/sim/taxi-service.js` |
 | `src/sim/reviews.js` (implemented foundation, PBI 324) | simulated review model, deterministic preference seed, closed reason/error vocabularies, comfort/incident separation, explicit historical reissue, bounded review/idempotency registries, cumulative aggregates with `UNAVAILABLE`/`NO_REVIEWS`, verified snapshot/restore and structural zero XP/profile/demand side effects; pure module not yet wired live |
 | `proposed: src/sim/economy-kpi.js` | day/month KPI buckets, history selector, partial-period projection, weighted aggregation |
 | `proposed: src/sim/company-finance.js` | separate company ledger: operating costs, fixed monthly costs, adjustments, profit and cash |
@@ -184,13 +184,14 @@ physics, braking, ride timing, controllers or race timing.
 
 ## 4. Revenue and tariff schedules
 
-`Status: Partial` — implemented pure foundations in `src/sim/economy-tariff.js`
-and `src/sim/economy-ledger.js` (PBI 323, `tests/tariffs.test.mjs`): versioned
+`Status: Partial` — implemented foundations in `src/sim/economy-tariff.js`
+and `src/sim/economy-ledger.js` (PBI 323, `tests/tariffs.test.mjs`) and
+composed live for taxi rides by `src/sim/taxi-service.js` (PBI 321): versioned
 tariff schedules, frozen quotes at accept, planned-route distance helper,
 idempotent terminal settlement, explicit signed refunds/adjustments, bounded
-FIFO registries, incremental totals and verified snapshot/restore. Both modules
-are pure and not yet wired into the live frame loop; the target remainder is
-described below.
+FIFO registries, incremental totals and verified snapshot/restore. The
+remaining target economy composition (economic clock, KPI buckets, reviews,
+company) is described below.
 
 ### 4.1 Revenue definition
 
