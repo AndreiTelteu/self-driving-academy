@@ -100,7 +100,13 @@ de taste/axe.
 - `src/sim/` — `driver.js` (fizica mașinii), `race.js` (rute, porți, AI rival,
   timpi), `autopilot.js` (pure pursuit pentru demo), `events.js` (event bus
   validat cu payload tipat + scheduler deterministic pe tick fix 120 Hz,
-  loguri/cozi mărginite), `modes.js` (autoritate de control și moduri
+  loguri/cozi mărginite), `economy-clock.js` (PBI 322: ceas economic simulat
+  deterministic la 120 Hz — zi de 1.200 s / 144.000 tick-uri, lună de 30 zile /
+  4.320.000 tick-uri, tranziții de zi/lună închise, porți pauză/focus/
+  visibilitate/offline/panou, epoch-uri de raportare care păstrează istoricul,
+  reset complet explicit separat, serie nouă la schimbarea configurației și
+  snapshot/restore verificat; modul pur neconectat încă la bucla live),
+  `modes.js` (autoritate de control și moduri
   `AUTO`/`MANUAL`/`LEARNING`: șase tranziții, un singur scaun `PLAYER`,
   segmente deschise/închise pe același tick, acțiuni abstracte remapabile,
   porți de input și evenimente opționale `CONTROL_MODE_CHANGED`),

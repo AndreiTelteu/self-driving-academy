@@ -94,6 +94,7 @@ Follow [ARCHITECTURE.md](ARCHITECTURE.md) and
 
 | Proposed path | Responsibility |
 | --- | --- |
+| `src/sim/economy-clock.js` (implemented foundation, PBI 322) | versioned simulated economic clock/calendar, exact 120 Hz day/month rollover events, host suspension gates, history-preserving reporting epochs, separate explicit full reset and verified bounded snapshot/restore; pure module not yet wired live |
 | `proposed: src/sim/economy-tariff.js` | versioned tariff schedules, quote at accept, planned-distance/reference-duration calculation, service fee |
 | `proposed: src/sim/economy-ledger.js` | commercial settlement ledger, refunds/adjustments, bounded idempotency, incremental totals |
 | `proposed: src/sim/economy-reviews.js` | simulated review model, preference seed, closed reason codes, reissue, bounded review/idempotency memory |
@@ -143,7 +144,17 @@ and pause duration never become economic ticks.
 
 ## 3. Economic clock and accounting periods
 
-`Status: Planned` — part of `proposed: src/sim/economy-kpi.js` and composition
+`Status: Partial` — implemented pure foundation in `src/sim/economy-clock.js`
+(PBI 322, `tests/economy-clock.test.mjs`): versioned clock configuration
+(`economy-clock-v1`, fixed 120 Hz, 1,200 s/144,000-tick day and 30-day/
+4,320,000-tick month), pure `economyDateAtTick`/day/month period helpers,
+closed `DAY_ROLLOVER`/`MONTH_ROLLOVER`/`EPOCH_OPENED` events, host suspension
+gates (`PAUSED`, `FOCUS_LOST`, `PAGE_HIDDEN`, `OFFLINE`, `PANEL_PAUSED`),
+history-preserving `openEpoch` (`SESSION_RETURN`/`EXPLICIT_RESET`),
+`reconfigure` opening a new `CLOCK_CONFIG_CHANGE` reporting series, an explicit
+separate low-level `reset` for clean fixtures, and verified bounded
+`snapshot`/`restore`. It is not wired into `src/main.js`; `proposed:
+src/sim/economy-kpi.js` buckets and live composition remain planned.
 
 The economic calendar is **reporting compression only**. It does not change
 physics, braking, ride timing, controllers or race timing.
@@ -472,6 +483,14 @@ projectedMonthlyRevenue =
   resetting a driving profile has no effect on revenue, reviews, buckets,
   company ledger or XP. Importing a session may replace company data only
   through the versioned save/checkpoint contract with preview and confirmation.
+- **Implemented clock boundary (PBI 322).** `src/sim/economy-clock.js` keeps
+  every epoch record (`{ index, startTick, resets, reason, economyClockVersion,
+  configId, config }`, where `resets` counts cumulative `EXPLICIT_RESET`
+  boundaries) and opens a new reporting calendar series at the current tick for
+  `SESSION_RETURN` or `EXPLICIT_RESET` without clearing prior epoch/event
+  history; the low-level full `reset()` is explicit and separate for clean test
+  fixtures. Ledger, review and KPI bucket reset behavior over this boundary
+  remains planned.
 
 ### 7.2 Persistence and migration
 

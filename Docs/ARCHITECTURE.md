@@ -53,8 +53,10 @@ unlocks and verified snapshots), `src/sim/challenges.js` (PBI 334, V1
 challenge catalog, pure evaluators, planning/preflight validation and daily
 bridge) and `src/sim/daily.js` (PBI 333, pure daily calendar/generator,
 capability snapshot/fallbacks, progress/expiry/rollback and idempotent
-rewards) are the implemented pure contracts listed under sim below. Do not
-cite planned module paths as implemented.
+rewards), and `src/sim/economy-clock.js` (PBI 322, pure simulated economic
+clock/calendar, day/month rollovers, suspension gates, reporting epochs and
+verified bounded snapshots) are the implemented pure contracts listed under
+sim below. Do not cite planned module paths as implemented.
 [README.md](README.md) indexes all documents.
 
 ## Repository layout
@@ -301,7 +303,14 @@ reads the same overlay state.
   plus FAILED/CANCELLED with closed reasons, stable ride/transition IDs, eventId
   replay/conflict idempotency, monotonic ticks, exact terminal claim release,
   verified active-only snapshot/restore, bounded limits, reset/dispose and
-  fleet-health lifecycle port compatibility; not yet wired live).
+  fleet-health lifecycle port compatibility; not yet wired live), and
+  `economy-clock` (PBI 322: pure deterministic simulated economic clock and
+  reporting calendar at fixed 120 Hz — 1,200 s / 144,000-tick day and 30-day /
+  4,320,000-tick month, closed day/month rollover events, host pause/focus/
+  visibility/offline/panel suspension gates with zero offline or reload credit,
+  history-preserving reporting epochs with separate explicit full reset,
+  clock-configuration change reporting series and verified bounded
+  snapshot/restore; not yet wired live).
 - **world** — `city` (retail fabric, 4096² procedural atlas, plots), `streets`
   (kerbs, sidewalks, signals, vending, viaduct, 2048² street atlas), `arcology`
   (Senbon/Suiren towers, arcades, skybridges), `tidal` (cliffs, canal, cascades,

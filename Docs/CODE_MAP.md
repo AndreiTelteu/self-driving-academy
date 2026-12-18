@@ -199,6 +199,11 @@ Deterministic taxi dispatcher: real planner cost to pickup, availability filteri
 Player car physics: a fixed-step dynamic bicycle model with a dual-clutch gearbox, saturating tyre forces, three-disc hull collision against streets and traffic, and a damped sprung mass for heave/pitch/roll.
 - Exports: `createDriver()`, `BASE_VEHICLE_PHYSICS`
 
+### `src/sim/economy-clock.js`
+Deterministic simulated economic clock, day/month rollovers, host suspension gates and reporting epochs (PBI 322).
+- Exports: `EconomyClockError()`, `createEconomyClockConfig()`, `economyTicksForSeconds()`, `economySecondsForTicks()`, `economyDateAtTick()`, `economyDayPeriodAtTick()`, `economyMonthPeriodAtTick()`, `economyNextMonthStartTick()`, `createEconomyClock()`, `ECONOMY_CLOCK_VERSION`, `ECONOMY_CLOCK_SCHEMA_VERSION`, `ECONOMY_CLOCK_UNITS`, `ECONOMY_CLOCK_MODEL_VERSION`, `ECONOMY_CLOCK_TICK_HZ`, `ECONOMY_DAY_SECONDS`, `ECONOMY_DAY_TICKS`, `ECONOMY_DAYS_PER_MONTH`, `ECONOMY_MONTH_SECONDS`, `ECONOMY_MONTH_TICKS`, `ECONOMY_PROJECTION_MIN_EXPOSURE_SECONDS`, `ECONOMY_PROJECTION_MIN_EXPOSURE_TICKS`, `ECONOMY_CLOCK_EVENTS`, `ECONOMY_ROLLOVER_REASONS`, `ECONOMY_EPOCH_REASONS`, `ECONOMY_OPEN_EPOCH_REASONS`, `ECONOMY_SUSPENSION_REASONS`, `ECONOMY_SUSPENSION_REASON_LIST`, `ECONOMY_CLOCK_LIMITS`, `ECONOMY_CLOCK_DEFAULTS`, `ECONOMY_CLOCK_ERROR_REASONS`, `DEFAULT_ECONOMY_CLOCK_CONFIG`
+- Imports: `./events.js`
+
 ### `src/sim/estimators.js`
 V1 per-key style estimators for the 24 initial learning target (M) keys: speed/pacing, acceleration/braking, following, signals, STOP/yield and lane change families (PBI 295).
 - Exports: `listEstimators()`, `getEstimator()`, `validateEstimatorCandidate()`, `validateEstimatorCandidates()`, `toConfidenceCandidate()`, `estimateKey()`, `estimateSpeedPacing()`, `estimateLongitudinal()`, `estimateFollowing()`, `estimateSignals()`, `estimateStopYield()`, `estimateLaneChange()`, `estimateAll()`, `ESTIMATORS_VERSION`, `ESTIMATORS_SCHEMA_VERSION`, `ESTIMATORS_UNITS`, `ESTIMATORS_TICK_HZ`, `ESTIMATORS_FIXED_DT`, `ESTIMATOR_FAMILIES`, `ESTIMATOR_STATUS`, `ESTIMATOR_BOUNDS`, `STOP_CAUSES`, `ESTIMATOR_LIMITS`, `SEDAN_REFERENCE_CLASS`, `ESTIMATOR_REASONS`, `ESTIMATORS`, `estimateStopAndYield`
