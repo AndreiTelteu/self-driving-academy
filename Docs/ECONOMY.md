@@ -97,7 +97,7 @@ Follow [ARCHITECTURE.md](ARCHITECTURE.md) and
 | `src/sim/economy-clock.js` (implemented foundation, PBI 322) | versioned simulated economic clock/calendar, exact 120 Hz day/month rollover events, host suspension gates, history-preserving reporting epochs, separate explicit full reset and verified bounded snapshot/restore; pure module not yet wired live |
 | `src/sim/economy-tariff.js` (implemented foundation, PBI 323) | versioned SDA tariff schedules with closed fixed-point rounding, planned-route distance helper, frozen quote at accept, versioned service fee and verified bounded schedule/quote snapshot/restore; pure module not yet wired live |
 | `src/sim/economy-ledger.js` (implemented foundation, PBI 323) | commercial settlement ledger over frozen quotes and terminal rides: idempotent `ride-settled:<rideId>` collection, explicit signed refunds/adjustments, passenger-cancellation service fee, civilian rejection, `SCENARIO_RESET` skip, bounded FIFO registries, incremental totals (`historyScans: 0`) and verified snapshot/restore; pure module not yet wired live |
-| `proposed: src/sim/economy-reviews.js` | simulated review model, preference seed, closed reason codes, reissue, bounded review/idempotency memory |
+| `src/sim/reviews.js` (implemented foundation, PBI 324) | simulated review model, deterministic preference seed, closed reason/error vocabularies, comfort/incident separation, explicit historical reissue, bounded review/idempotency registries, cumulative aggregates with `UNAVAILABLE`/`NO_REVIEWS`, verified snapshot/restore and structural zero XP/profile/demand side effects; pure module not yet wired live |
 | `proposed: src/sim/economy-kpi.js` | day/month KPI buckets, history selector, partial-period projection, weighted aggregation |
 | `proposed: src/sim/company-finance.js` | separate company ledger: operating costs, fixed monthly costs, adjustments, profit and cash |
 | `proposed: src/sim/company-evolution.js` | company level, levels/offers/upgrades, pending cost modifiers, refusals, snapshot/restore |
@@ -339,7 +339,9 @@ composition remain planned.
 
 ## 5. Simulated reviews
 
-`Status: Planned` — `proposed: src/sim/economy-reviews.js`
+`Status: Partial` — implemented pure foundation in `src/sim/reviews.js`
+(PBI 324, `tests/reviews.test.mjs`); live composition, KPI buckets and
+dashboard consumption remain planned.
 
 ### 5.1 Review record and uniqueness
 
@@ -442,9 +444,12 @@ The review reason vocabulary is closed. The baseline set is:
 
 A blocked-route penalty uses blocked seconds; legacy material also names
 `BLOCKED_ROUTE` as a reason while another section lists a closed set without it.
-**Open decision:** the target review model version must explicitly include or
-exclude `BLOCKED_ROUTE` in its reason enum before implementation. Until then no
-unversioned or unknown reason code may be emitted.
+**Resolved in `review-reasons-v1` (PBI 324):** the complete closed enum is
+`ON_TIME`, `SMOOTH_DRIVE`, `EFFICIENT_DELIVERY`, `LATE_ARRIVAL`,
+`HARD_BRAKING`, `COLLISION`, `BLOCKED_ROUTE`, `RIDE_FAILED`,
+`RIDE_CANCELLED`; `BLOCKED_ROUTE` is included and emitted only when the
+versioned blocked-route penalty is greater than zero. No unversioned or unknown
+reason code may be emitted.
 
 ### 5.6 Rating, demand and control modes
 
@@ -463,6 +468,97 @@ unversioned or unknown reason code may be emitted.
   aggressiveness parameter is forced in the acceptance story.
 - Comfort/`controlIntervals` and profile-activation markers let charts show
   interventions; a timeline suggests association, not exact attribution.
+
+### 5.7 Implemented contract (PBI 324)
+
+`src/sim/reviews.js` implements the pure deterministic review foundation
+(`tests/reviews.test.mjs`; not wired into `src/main.js`):
+
+- **Store and options.** `createReviewStore({ model?, maxReviews?,
+  maxIdempotencyKeys?, tick? })` returns `recordReview` (alias `record`),
+  `reissueReview`, `getReview` (alias `review`), `listReviews`, `aggregate`,
+  `readModel`, `setModel`, `snapshot`, `restore`, `reset`, `stats`, `tick` and
+  `dispose`. Bounded FIFO registries default/hard-cap at **4096 reviews** and
+  **8192 idempotency keys** (configured independently, with review-store
+  deduplication still active if a key evicts first); evictions are counted and
+  cumulative aggregates survive them.
+  `historyScans: 0` is structural and every read model/stats/snapshot reports
+  `sideEffects: { xpWrites: 0, xpDebits: 0, profileWrites: 0, learningJobs: 0,
+  demandWrites: 0, ratingToDemandFeedback: false }`: there is no XP penalty,
+  profile write or rating-to-demand path.
+- **Versioned model `reviews-v1` and provisional calibration.**
+  `DEFAULT_REVIEW_MODEL` is versioned via `createReviewModel(overrides)` with
+  `HALF_UP` rounding and authored provisional coefficients: delay
+  `1 point/minute` capped at 3; comfort uses the shared snapshot penalty capped
+  at 5; collisions `1 point/incident` capped at 3; blocked time has a 30 s
+  grace then `1 point/minute` capped at 2; combined incident cap 5; failed ride
+  penalty 3; cancelled-with-passenger penalty 2; preference uniform in
+  `[-0.5, 0.5]`. `computeReviewRating(terms, model)` is pure and clamps the
+  rounded result to an integer 0–5. `preferenceSeedFor(rideId, customerId)` is a
+  stable FNV-1a 64-bit hex seed over `rideId + NUL + customerId`;
+  `preferenceDrawFor(seed)` maps it to a deterministic 32-bit draw and
+  `preferenceAdjustmentFor(seed, model)` maps that draw into the model's
+  preference range, so the same facts and seed reproduce byte-identical reviews
+  across replays and model reissues reuse the same customer variation.
+- **Real facts and separation.** `recordReview` accepts closed terminal
+  `COMPLETED`/`FAILED`/`CANCELLED` outcomes with their FSM reasons, `passengerAboard`,
+  optional `vehicleKind`/`driverKind`, planned vs actual durations, an exact
+  `comfort` snapshot (derived once by shared `deriveComfortIntervals` or the
+  comfort ride record; the review module never derives comfort a second time,
+  validates the snapshot's penalty/score/intervals and retains
+  `excludedSamples`, `excludedIntervals` and `suppressionWindowCount` without
+  masking incidents), explicit incident facts (`incidentId`, closed
+  `COLLISION`/`IMPACT` kind, tick <= terminal tick, optional `impulseNs`/
+  `intensity`; capped at 64 and sorted deterministically), explicit
+  `blockedSeconds` or `blockedTicks` (1 tick = 1/120 s; omitted is unavailable,
+  never invented), optional `exposure`, closed `controlIntervals`
+  (`AUTO`/`MANUAL`/`LEARNING`) and read-only `profileVersions`. The record keeps
+  separate `delay`, `comfort`, `incident` (with `collisions` and `blocked`
+  sub-dimensions), `failure` and `preference` dimensions plus top-level applied
+  penalty terms (`delayPenalty`, `comfortPenalty`, `collisionPenalty`,
+  `blockedPenalty`, `incidentPenalty`, `failurePenalty`, `preferenceAdjustment`)
+  and immutable `evidence`/`reviewModel` provenance. Unavailable dimensions
+  have `state: 'UNAVAILABLE'`, closed reason, null source penalty/score and
+  applied term 0; a real empty array/zero is `AVAILABLE` zero; no-passenger
+  comfort stays `UNAVAILABLE`/`NO_EXPOSURE` with no `SMOOTH_DRIVE` reason.
+- **Eligibility, uniqueness and closed vocabularies.** Civilians are rejected
+  before fact evaluation with `CIVILIAN_REJECTED` and no stored key/review.
+  `SCENARIO_RESET` closures skip (`SCENARIO_RESET`) and passenger-less rides
+  skip (`NO_PASSENGER`) without inventing a rating, advancing the monotonic
+  tick. Duplicate delivery of an existing ride/key returns `DUPLICATE` with the
+  existing review (or null after bounded eviction), conflict flag when terminal
+  facts differ, and changes no review/totals/tick. Malformed inputs throw
+  `ReviewsError` with closed `REVIEWS_ERROR_REASONS`; emitted reasons use only
+  `review-reasons-v1`.
+- **Explicit historical reissue.** `setModel` changes only the active model for
+  future reviews; stored reviews are untouched. `reissueReview({ rideId, tick,
+  acknowledgeModelChange: true, model?, reviewModelVersion? })` is refused with
+  `ACKNOWLEDGEMENT_REQUIRED` without acknowledgement, `REVIEW_NOT_FOUND` for an
+  unknown/evicted ride, `REVISION_LIMIT` beyond 16 revisions per ride and
+  `STALE_TICK` for decreasing ticks. It keeps one review/idempotency key and
+  terminal `tick`, increments `revision`, records the new model version and
+  full model in `reviewModel`, preserves every prior revision (model, rating,
+  reasons, penalties, dimensions, ticks) in frozen `history`, recomputes from
+  the immutable evidence and original seed/draw, updates aggregate `ratingSum`
+  and histogram by exactly `new - old`, keeps `reviewCount` unchanged and
+  returns `previousReview` plus a `delta` (`reviewCountDelta: 0`,
+  `ratingSumDelta`, six-bucket `histogramDelta`, `terminalTick`, `reportedTick`)
+  for incremental KPI bucket/histogram consumption (PBI 325).
+- **Aggregate read model.** Empty stores return `state: 'UNAVAILABLE'`,
+  `reason: 'NO_REVIEWS'`, `meanRating: null` and an unavailable
+  `meanRatingMetric` (`value: null`, `sampleSize: 0`); with reviews,
+  `meanRating = ratingSum / reviewCount` exactly, `ratingHistogram` has six
+  0–5 buckets and `reviewCount` is cumulative across FIFO evictions. Initial
+  records and reissues return delta objects for incremental consumers.
+- **Persistence and fixtures.** `snapshot()` deep-freezes versioned canonical
+  state (tick, active model, retained reviews with full history/evidence,
+  idempotency keys, cumulative totals and counters, last refusal);
+  `restore()` requires a fresh instance, atomically verifies versions, model,
+  scoring recomputation, evidence normalization, histories, totals/histogram
+  consistency and key integrity, adopts the snapshot active model and leaves
+  state untouched on any failure (`SNAPSHOT_INVALID`/`SNAPSHOT_VERSION`).
+  `reset({ tick, preserveStats })` is the explicit low-level clean-fixture reset
+  (keeps the configured model) and `dispose()` is idempotent.
 
 ---
 
@@ -960,7 +1056,9 @@ closed-panel reads.
    authoritative ticks explicitly marked blocked; a missing tick is not a
    blocked second. Missing optional owner terms stay 0, never invented.
 5. Every emitted reason is in the closed, versioned vocabulary; the
-   `BLOCKED_ROUTE` open decision is resolved consistently before implementation.
+   `BLOCKED_ROUTE` decision is resolved in `review-reasons-v1` (`src/sim/reviews.js`,
+   PBI 324) by including it in the enum and emitting it only on a positive
+   blocked-route penalty.
 6. `MANUAL`/`LEARNING`/`AUTO` produce the same commercial event rules; ratings
    do not feed demand in V1.
 
@@ -1070,9 +1168,12 @@ closed-panel reads.
 - **Upgrade effect bound.** Legacy text mentions both a declared effect range
   of 5,000–10,000 basis points and a 50% (5,000 bp) maximum reduction. Resolve
   whether 10,000 is a pre-cap raw effect or an error before implementing.
-- **`BLOCKED_ROUTE` vocabulary.** Live-economy behavior emits a blocked-route
-  review penalty/reason, while the closed reason list omitted `BLOCKED_ROUTE`.
-  Define the target review model version's complete enum.
+- **`BLOCKED_ROUTE` vocabulary (resolved by PBI 324).** `review-reasons-v1` in
+  `src/sim/reviews.js` defines the complete closed enum including
+  `BLOCKED_ROUTE` alongside `ON_TIME`, `SMOOTH_DRIVE`, `EFFICIENT_DELIVERY`,
+  `LATE_ARRIVAL`, `HARD_BRAKING`, `COLLISION`, `RIDE_FAILED` and
+  `RIDE_CANCELLED`; it is emitted only when the versioned blocked-route penalty
+  is positive.
 - **KPI history capacity naming.** Capacity is listed as 512 days / 24 months,
   while another boundary mentions exact daily capacity of 4096 settlements.
   Clarify whether 512 is published bucket history and 4096 raw settlement FIFO,

@@ -76,8 +76,13 @@ versioned service fee and verified bounded snapshot/restore) and
 `src/sim/economy-ledger.js` (PBI 323, pure idempotent terminal settlement
 ledger over frozen quotes, explicit signed refunds/adjustments, bounded FIFO
 registries, incremental totals with zero history scans and verified
-snapshot/restore) are the implemented pure contracts listed under sim below. Do
-not cite planned module paths as implemented.
+snapshot/restore), `src/sim/reviews.js` (PBI 324, pure deterministic simulated
+0–5 reviews from real delay/comfort/incident/failure facts, seeded preference
+variation, closed reason/error vocabularies, explicit historical reissue with
+delta-only aggregate updates, bounded FIFO registries, verified snapshot/restore
+and structural zero XP/profile/demand side effects) are the implemented pure
+contracts listed under sim below. Do not cite planned module paths as
+implemented.
 [README.md](README.md) indexes all documents.
 
 ## Repository layout
@@ -361,7 +366,21 @@ reads the same overlay state.
   passenger CANCELLED versioned service fee, civilian rejection,
   `SCENARIO_RESET` skip, duplicate no-write, signed `applyAdjustment`, bounded
   FIFO settlements/adjustments/idempotency registries, incremental totals with
-  `historyScans: 0` and verified snapshot/restore; not yet wired live), and
+  `historyScans: 0` and verified snapshot/restore; not yet wired live),
+  `reviews` (PBI 324: pure deterministic simulated 0–5 customer review store
+  with versioned `reviews-v1` coefficients and `HALF_UP` integer rating,
+  deterministic FNV-1a preference seed from `(rideId, customerId)`, exact
+  shared comfort snapshot consumption with exclusion counters and no
+  re-derivation, explicit collision/incident and blocked-second facts kept
+  separate from comfort/delay/failure dimensions, closed `review-reasons-v1`
+  enum including resolved `BLOCKED_ROUTE`, one review per evaluable ride
+  keyed `ride-review:<rideId>`, civilian/scenario-reset/no-passenger refusals,
+  duplicate no-write, explicit acknowledged `reissueReview` preserving
+  `history` and returning delta-only ratingSum/histogram updates, cumulative
+  `ratingSum / reviewCount` aggregate with `UNAVAILABLE`/`NO_REVIEWS`, bounded
+  4096-review/8192-key FIFO registries, verified snapshot/restore, low-level
+  reset and structural zero XP/profile/demand side effects; not yet wired
+  live), and
   `pickup-dropoff` (PBI 317: pure physical pickup/dropoff gates over the ride
   FSM and service zones with boundary-inclusive XZ zone membership, neighbor
   zone/kind refusal, inclusive 0.3 m/s speed threshold, 360-interval 120 Hz
