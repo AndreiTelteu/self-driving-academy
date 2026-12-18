@@ -292,6 +292,7 @@ export const BASE_COMMAND_BINDINGS = Object.freeze({
   KeyF: 'fullscreen',
   KeyM: 'muted',
   F2: 'learning',
+  F4: 'missions',
   F3: 'fps',
   KeyX: 'free',
   KeyO: 'settings',

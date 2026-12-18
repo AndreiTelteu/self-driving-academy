@@ -96,7 +96,8 @@ src/world/                 city, streets, arcology, tidal, biome, population,
                            fleet, traffic, actor-traffic, taxi-markers, car,
                            wyrm, props, train
 src/fx/                    AudioWorklet synthesis, rain/spray/skid effects
-src/ui/                    canvas HUD, north-up atlas, photo studio, panel foundation, settings and learning/profile dialogs, styles
+src/ui/                    canvas HUD, north-up atlas, photo studio, panel foundation, settings,
+                           learning/profile and missions/progress dialogs, styles
 tools/                     static server, manifest, code map, verify, smoke
 Docs/                      base architecture + target design docs (see Docs/README.md)
 artifacts/                 ignored smoke-test output (smoke.png)
@@ -248,15 +249,17 @@ reads the same overlay state.
   lexicographic rank vectors, idempotent `challenge-reward(family,dailyDate)`
   settlement through PBI 329 without negative XP, fast retry, closed
   reactions, `challenge-panel-v1` read hooks and verified digest-protected
-  snapshot/restore; pure module not yet wired into `src/main.js`),
+  snapshot/restore; composed read-only in `src/main.js`/`src/ui/missions-panel.js`
+  for the UI flow (live event wiring remains planned)),
   `daily` (PBI 333: pure daily calendar with
   explicit IANA timezone/DST 23/24/25-hour day descriptors, deterministic
   three-mission `(playerId, dailyDate, versions)` generator with a
   MANUAL-without-learning guarantee and realizable fallbacks, capability
   snapshot/drift, progress/mode/window/incident evaluation, day-boundary
   expiry, rollback/forward-jump rules, idempotent `dailyRewardId` rewards and
-  verified bounded snapshot/restore; daily panel and live wiring remain
-  planned), and
+  verified bounded snapshot/restore; composed read-only in
+  `src/main.js`/`src/ui/missions-panel.js` for the UI flow (live event wiring
+  remains planned)), and
   `autonomy/` pure foundations not yet wired to the frame loop: `semantic-map` (`autonomy-map-v1`
   validation and 120 m grid builder), `lane-graph` (immutable directed graph,
   projection and bounded spatial index), `route-planner` (deterministic A*
@@ -686,6 +689,19 @@ fullscreen shader. `forceGL` (URL `?gl`) skips WebGPU.
   manual-tuning controller in the fixed 120 Hz loop for the UI read/write flow
   over the two hero vehicles; live telemetry/fleet actors and persistence remain
   planned.
+- `src/ui/missions-panel.js` mounts the single `missions` dialog (`F4` hotkey /
+  pause row) on the same host: read-only projections of the real campaign and
+  tutorial, three daily missions, XP progress/level/history (newest 12 rows)
+  and challenge director panel view, with semantic progress bars, applied
+  definition versions, objectives/rewards/windows/deadlines/states, real
+  refusal/settlement/reaction lines and native `type="button"` actions
+  (campaign start/replay, tutorial start/pause/resume/retry/skip, daily XP
+  claim, challenge request/toggle/accept/decline/retry/continue) sent through
+  panel intents. `src/main.js` minimally composes the real in-memory
+  `PlayerProgress`, campaign, tutorial, daily, challenge director, service and
+  panel instances (live world-event/persistence wiring remains planned).
+  Closed panels do zero reads/renders, open refresh stays <=10 Hz, focus is
+  trapped/restored through the pause port and no global listeners are added.
 - `src/ui/styles.css` styles the boot overlay, touch controls, pause panel,
   photo studio and the `.panel-*` dialog/trigger classes.
 
@@ -698,8 +714,9 @@ fullscreen shader. `forceGL` (URL `?gl`) skips WebGPU.
 - Keyboard commands in `main.js`: `KeyI` photo, `Home` home gate, `KeyL` sky,
   `KeyJ` tour, `KeyR`/`Enter` race, `KeyY` demo, `KeyQ` route, `KeyT` weather,
   `KeyC` cam, `KeyG` vehicle, `KeyV` color, `KeyH` hud, `KeyB` recover, `KeyF`
-  fullscreen, `KeyM` muted, `F2` learning/profile, `F3` fps, `KeyX` free drive,
-  `KeyO` settings, `Escape`/`KeyP` pause, `Tab` atlas. The remapped mode action
+  fullscreen, `KeyM` muted, `F2` learning/profile, `F3` fps, `F4`
+  missions/tutorial/daily/progress/challenges, `KeyX` free drive, `KeyO`
+  settings, `Escape`/`KeyP` pause, `Tab` atlas. The remapped mode action
   defaults (`KeyE` take manual, `KeyU` request learning, `KeyZ` return to auto,
   `LEAVE_LEARNING` unbound) resolve from persisted settings and submit intents
   to `sim.modes`. Gamepad buttons/axes and touch buttons feed the same bindings.
@@ -781,6 +798,13 @@ All other textures, atlases, HUD art and audio are procedural (see
   `MANUAL_TUNING` slider create/cancel/no-diff/stale flows, restore, style
   reset and new-profile barrier transitions with real refusal codes and zero
   progression/evidence/XP counters.
+- `tools/probe-missions-ui.mjs` — headless Chrome probe for PBI 350: opens the
+  missions dialog with `F4`, checks closed zero reads, focus trap/Escape/zero
+  global listeners and semantic progress bars, then drives real campaign,
+  tutorial, daily claim (granted + duplicate), progress history and challenge
+  offer/accept/duplicate/retry/decline/continuous-driving flows with real
+  refusal codes, zero XP change on failure/decline, truthful wording and a
+  still-advancing live game.
 - `tools/probe-passenger.mjs` — headless Chrome probe for PBI 319: attaches a
   real ride FSM + physical pickup/dropoff gates to the live passenger read
   model, verifies WAITING_PICKUP → BOARDING → ONBOARD → DROPPING_OFF →
@@ -798,7 +822,8 @@ handles: `params, options, race, action, pause, notice, controls, keys, state,
 car, studio, cinema, started, autopilot, modes, fleetActors, trafficAdapter,
 passengers, passengerMarkers, ui,
 panels, settings, settingsPanel, learning, learningPanel, learningUi,
-learningNotifications, data()` and, attached on first paint: `studioControls,
+learningNotifications, missions, missionsPanel, missionsUi, data()` and,
+attached on first paint: `studioControls,
 layers, train, wyrm, population, tidal, arcology, biome, props, scene,
 renderer, camera, resetAt, surface, life, city, streets, optics, driver,
 probeRT, envRT, advance, sync, atlas, hud, events, scheduler`.

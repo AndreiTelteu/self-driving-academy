@@ -46,9 +46,15 @@ snapshot/restore. PBI 332 adds the pure campaign and tutorial layer in
 `tools/probe-campaign.mjs`): the validated 8-stage catalog plus standalone
 comfort mission, specialised evaluator gate integration, PBI 329 reward
 settlement/XP credit, bounded journal and verified snapshot/restore, and the
-separate 5-step tutorial. The base still has no campaign/tutorial UI panels,
-challenge panel/live wiring, daily panel or live main-loop persistence wiring;
-those remain **Planned**. Proposed modules are marked `proposed: src/...`.
+separate 5-step tutorial. PBI 350 adds the accessible read-only missions
+dialog in `src/ui/missions-panel.js` (`tests/missions-ui.test.mjs`,
+`tools/probe-missions-ui.mjs`, `F4` hotkey/pause row): campaign/tutorial, three
+daily missions, progress/XP and challenge sections projected from the real
+read models over in-memory domain instances composed in `src/main.js`, with
+native intent buttons reporting real refusal/duplicate codes, closed zero work
+and <=10 Hz open refresh. Live world-event and durable persistence wiring for
+these systems remain **Planned**. Proposed modules are marked
+`proposed: src/...`.
 
 Authoritative ticks are 120 Hz. All tick windows and cooldowns below are
 expressed at 120 Hz; real-time values are marked seconds/milliseconds.
@@ -63,12 +69,12 @@ Related: [PRODUCT.md](PRODUCT.md), [ROADMAP.md](ROADMAP.md),
 | --- | --- | --- |
 | Validated facts | `proposed: src/sim/events.js` | Events carry stable ID, authoritative tick, session/world/learning identity and entity IDs. Only validated simulation facts feed missions. |
 | Mission definitions/tracker/rewards | `src/sim/missions.js` (implemented foundation, PBI 328) and `src/sim/progress.js` (implemented foundation, PBI 329) | Stable definition IDs/versions, instances, objective progress, failure reasons, idempotency registries; mission reward settlement (`mission-rewards-v1`), additive unlocks and XP credit rows. |
-| Daily missions | `src/sim/daily.js` (implemented foundation, PBI 333) | Calendar, deterministic set generation, live daily progress, family/day reward identity; panel/live wiring remain planned. |
+| Daily missions | `src/sim/daily.js` (implemented foundation, PBI 333); read-only panel in `src/ui/missions-panel.js` (PBI 350) | Calendar, deterministic set generation, live daily progress, family/day reward identity; live event/persistence wiring remains planned. |
 | XP and levels | `src/sim/progress.js` (implemented foundation, PBI 329) | Separate `PlayerProgress` micro-XP ledger, versioned levels, active-time accounting; never embedded in `DrivingProfile`. |
-| Challenges | `src/sim/challenges.js` (implemented catalog/evaluators/preflight foundation, PBI 334) | Catalog, objective vocabulary, pure evaluators, planning and named preflight refusals; director/offers/lifecycle, personal records and reactions remain planned. |
+| Challenges | `src/sim/challenges.js` (implemented catalog/evaluators/preflight foundation, PBI 334), `src/sim/challenge-director.js` (implemented director foundation, PBI 335), read-only panel in `src/ui/missions-panel.js` (PBI 350) | Catalog, objective vocabulary, pure evaluators, planning and named preflight refusals; director/offers/lifecycle, personal records and reactions; live world wiring remains planned. |
 | Free play/Chaos | `proposed: src/core/sessions.js` | Session kinds, profile copy, accounting isolation, recovery/reset coordination. |
 | Destructible world | `proposed: src/world/destructible.js` | Decor state, play zones, impacts, structural exclusions, feedback/replay descriptors. |
-| UI | `proposed: src/ui/mission-panel.js`, `daily-panel.js`, `progress-panel.js`, `challenge-panel.js`, etc. | Read-only projections; hosts perform actions through intent ports. |
+| UI | `src/ui/missions-panel.js` (implemented, PBI 350: single accessible read-only campaign/tutorial/daily/progress/challenge dialog, semantic progress bars, real intent ports and refusal/duplicate status, closed zero work and <=10 Hz open refresh; live event/persistence wiring remains planned); proposed mission/daily/progress/challenge micro-frontends are covered by the single `missions` dialog | Read-only projections; hosts perform actions through intent ports. |
 
 Cross-cutting rules:
 
@@ -828,8 +834,9 @@ read model reports `profileWrites: 0`.
 three-mission generator, capability snapshot and realizable fallbacks, live
 daily progress/mode/window/incident evaluation, day-boundary expiry, rollback
 and forward-jump rules, idempotent reward identities and verified bounded
-snapshot/restore. The daily panel and live persistence/main wiring remain
-planned.
+snapshot/restore. PBI 350 implements the read-only daily/progress/challenge
+panels in `src/ui/missions-panel.js`; live persistence/main event wiring
+remains planned.
 
 ### 7.1 Daily set and calendar
 
@@ -931,7 +938,8 @@ families, closed objective/zone/capability/observation vocabularies, unique
 titles and objective signatures, and fail-closed template/catalog validation.
 PBI 335 implements the pure director foundation in
 `src/sim/challenge-director.js` (`tests/challenge-director.test.mjs`) over that
-catalog. Challenge panels and live world wiring remain **Planned**.
+catalog. PBI 350 implements the accessible challenge panel in
+`src/ui/missions-panel.js`; live world wiring remains **Planned**.
 
 Catalog schema `challenge-templates-v1` / catalog
 `challenge-catalog-v1` / evaluators `challenge-evaluators-v1` /
@@ -970,7 +978,8 @@ until a versioned schema explicitly renames it.
 evaluators with closed reasons and order-independent fingerprints, fail-closed
 validation and named preflight refusals. PBI 335 implements the pure director
 contract in `src/sim/challenge-director.js`
-(`tests/challenge-director.test.mjs`); live world/UI wiring remains
+(`tests/challenge-director.test.mjs`); the read-only challenge panel is
+implemented in `src/ui/missions-panel.js` (PBI 350); live world wiring remains
 **Planned**.
 
 - Evaluators are pure over real facts: checkpoint crossings, zone entries,
@@ -1022,7 +1031,9 @@ The pure state machine exposes `requestOffer`, `acceptOffer`,
 `fastRetry`, `changeTaxi`, `advance`, `offerDue`, read models and verified
 snapshot/restore. Acceptance binds a real caller-supplied `rideRequestId`,
 pickup is the world's real pickup zone and dropoff is the first objective zone
-or declared fallback; live world/UI wiring remains planned.
+or declared fallback; the read-only challenge panel and intent ports are
+implemented in `src/ui/missions-panel.js` (PBI 350); live world wiring remains
+planned.
 
 - Director schema `challenge-director-v1`, persistable snapshot
   `challenge-director-state-v1`. It is a pure state machine over the
@@ -1088,8 +1099,10 @@ PBI 329 `PlayerProgress.creditMission` path without negative XP, explicit
 PBI 333 daily-calendar day resolution (rollback/timezone-backward handling,
 64 reward keys oldest-first eviction with counter), `challengeFastRetry`,
 closed deterministic reaction lines with `parseChallengeReaction`, and the
-`challenge-experience-v1`/`challenge-panel-v1` read hooks. UI panels and live
-wiring remain planned.
+`challenge-experience-v1`/`challenge-panel-v1` read hooks. The single
+read-only challenge dialog is implemented in `src/ui/missions-panel.js`
+(PBI 350: real reactions/xpStatement/records/action disabled reasons with
+duplicate/refusal codes); live world wiring remains planned.
 
 - Experience schema `challenge-experience-v1`, snapshot
   `challenge-experience-state-v1`, panel `challenge-panel-v1`.
@@ -1276,6 +1289,28 @@ wiring remain planned.
   state, challenge/director state, Chaos decor/records and session epochs.
   Restore re-verifies snapshots via real owners, never reapplies rewards, and
   keeps Chaos and Academy progress separate.
+- **Implemented (PBI 350).** `src/ui/missions-panel.js` mounts the single
+  accessible `missions` dialog (`F4` hotkey/pause row) on the PBI 336 panel
+  host, with campaign/tutorial, daily, progress/XP and challenge sections
+  projected read-only from the real domain read models (`campaign.readModel`,
+  `tutorial.readModel`, `daily.readModel`, `progress.readModel`,
+  `director.panelView`). Mission rows expose `data-state`,
+  `data-attempt-state`, `data-failure`, `data-replay` and the applied
+  definition version; objectives, rewards, windows, gates, settlements,
+  `levelProgress`, active time, newest 12 ledger rows, daily timezone/offset/
+  reset/expiry/window/reward fields and challenge records/reactions/XP
+  statements are displayed verbatim (semantic `role="progressbar"` bars, no
+  local objective/XP/verdict computation). Native `type="button"` controls
+  send intents through the panel host (`campaignStart/Replay`,
+  `tutorialStart/Pause/Resume/Retry/SkipStep/SkipTutorial`, `dailyClaim`,
+  `challengeRequestOffer/SetOffersEnabled/Accept/Decline/Retry/ContinueDriving`)
+  to the real in-memory domains composed in `src/main.js`, displaying the
+  real returned status/refusal/duplicate codes; text never promises lost XP,
+  penalties or ungranted rewards. Closed panels do zero reads/renders, open
+  refresh is capped at 10 Hz, focus traps/restores through the pause port and
+  no global listeners are added. Verified by `tests/missions-ui.test.mjs` and
+  `tools/probe-missions-ui.mjs`; live world-event mapping and durable
+  persistence remain planned.
 
 ## 11. Acceptance checklist (target)
 
@@ -1286,6 +1321,10 @@ wiring remain planned.
 - [x] Mission schema states/failures/windows/budgets and both idempotency
       registries satisfy fixed limits and snapshot/restore rules (PBI 328,
       `src/sim/missions.js`, `tests/missions.test.mjs`).
+- [x] Campaign/tutorial/daily/progress/challenge panels are accessible read-only
+      projections with real intent ports, closed zero work, <=10 Hz open
+      refresh and zero global listeners (PBI 350, `src/ui/missions-panel.js`,
+      `tests/missions-ui.test.mjs`, `tools/probe-missions-ui.mjs`).
 - [x] Comfort, follow, signals, city-copy, habit and fleet evaluators pass
       their dedicated pass/fail/refusal cases with structural read-only
       counters and 120 Hz windows (PBI 330, `tests/mission-evaluators-1.test.mjs`;
