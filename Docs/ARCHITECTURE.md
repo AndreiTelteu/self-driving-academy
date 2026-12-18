@@ -61,7 +61,13 @@ real `rideRequestId`, 120 Hz cooldowns/offer window/8-attempt cap, PBI 334
 preflight, anti-repetition, records, family/day rewards via PBI 329, calendar
 rollback, fast retry, reactions, panel read hooks and verified snapshots),
 `src/sim/daily.js` (PBI 333, pure daily calendar/generator, capability
-snapshot/fallbacks, progress/expiry/rollback and idempotent rewards), and
+snapshot/fallbacks, progress/expiry/rollback and idempotent rewards),
+`src/sim/campaign.js` (PBI 332, pure 8-stage validated mission catalog with
+standalone comfort mission, specialised evaluator gate integration, sequential
+unlock, idempotent PBI 329 reward/XP settlement, journal and verified
+snapshot/restore) and `src/sim/tutorial.js` (PBI 332, pure separate 5-step
+ordered tutorial with attempt identity, eligible LEARNING refusal, skip/pause/
+retry facts and verified snapshot/restore), and
 `src/sim/economy-clock.js` (PBI 322, pure simulated economic clock/calendar,
 day/month rollovers, suspension gates, reporting epochs and verified bounded
 snapshots), `src/sim/economy-tariff.js` (PBI 323, pure versioned SDA tariff
