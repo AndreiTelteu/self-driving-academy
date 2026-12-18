@@ -316,6 +316,11 @@ Deterministic ride demand: request plan, pre-allocation validation and bounded F
 - Exports: `rideRequestId()`, `rideRequestSpawnTick()`, `createDefaultRideDemandPlan()`, `parseRideDemandPlan()`, `createRideDemand()`, `RIDE_DEMAND_VERSION`, `RIDE_DEMAND_SCHEMA_VERSION`, `RIDE_DEMAND_UNITS`, `RIDE_DEMAND_LEVELS`, `RIDE_DEMAND_DEFAULT_LEVELS`, `RIDE_DEMAND_OVERFLOW_POLICY`, `RIDE_DEMAND_VALIDATION_STATUS_LIST`, `RIDE_REQUEST_VALIDATION_STATUSES`, `RIDE_DEMAND_VALIDATION_STATUSES`, `RIDE_DEMAND_REJECTION_REASONS`, `RIDE_DEMAND_REQUEST_STATES`, `RIDE_DEMAND_LIMITS`, `RIDE_DEMAND_DEFAULTS`, `demandLevels`, `DEFAULT_RIDE_DEMAND_PLAN`
 - Imports: `./service-zones.js`, `./autonomy/route-planner.js`, `./fleet-registry.js`
 
+### `src/sim/ride-fsm.js`
+Deterministic ride lifecycle FSM: closed ride states/transitions, terminal reason vocabularies, stable ride/transition identities, eventId idempotency, monotonic authoritative ticks, claim ownership through the dispatche
+- Exports: `RideFsmError()`, `rideFsmId()`, `rideTransitionId()`, `createRideFsm()`, `RIDE_FSM_VERSION`, `RIDE_FSM_SCHEMA_VERSION`, `RIDE_FSM_UNITS`, `RIDE_FSM_TICK_HZ`, `RIDE_STATES`, `RIDE_STATE_LIST`, `RIDE_ACTIVE_STATES`, `RIDE_TERMINAL_STATES`, `RIDE_EVENTS`, `RIDE_EVENT_LIST`, `RIDE_PROGRESS_TRANSITIONS`, `RIDE_TRANSITION_TABLE`, `RIDE_FAILURE_REASONS`, `RIDE_CANCELLATION_REASONS`, `RIDE_RELEASE_REASONS`, `RIDE_FSM_LIMITS`, `RIDE_FSM_DEFAULTS`, `RIDE_FSM_ERROR_REASONS`
+- Imports: `./autonomy/semantic-map.js`
+
 ### `src/sim/segments.js`
 Segment identity, headers, lifecycle and segment-ID deduplication (PBI 291).
 - Exports: `deriveSegmentId()`, `createSegmentHeader()`, `isLearningEligibleSegment()`, `isClosedLearningSegment()`, `segmentChangeReason()`, `createSegmentLedger()`, `compareSegmentIds()`, `SEGMENTS_VERSION`, `SEGMENTS_SCHEMA_VERSION`, `SEGMENTS_UNITS`, `SEGMENTS_TICK_HZ`, `SEGMENTS_FIXED_DT`, `SEGMENT_STATES`, `SEGMENT_MODES`, `SEGMENT_INPUT_SOURCES`, `SEGMENT_ELIGIBILITY_REASONS`, `SEGMENT_CLOSE_REASONS`, `SEGMENT_LIMITS`, `SEGMENT_REASONS`

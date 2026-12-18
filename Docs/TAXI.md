@@ -49,9 +49,10 @@ in [ECONOMY.md](ECONOMY.md).
 
 `Status: Planned` — not present in the base:
 
-- ride requests/schedule, the bounded demand queue and taxi dispatch with
-  claims are implemented as pure data in `src/sim/ride-demand.js` (PBI 314) and
-  `src/sim/dispatcher.js` (PBI 315); the ride lifecycle FSM remains planned;
+- ride requests/schedule, the bounded demand queue, taxi dispatch with claims
+  and the ride lifecycle FSM are implemented as pure data in
+  `src/sim/ride-demand.js` (PBI 314), `src/sim/dispatcher.js` (PBI 315) and
+  `src/sim/ride-fsm.js` (PBI 316); live composition remains planned;
 - service-zone generation and lane/route anchors are implemented as pure data
   in `src/sim/service-zones.js` (PBI 313); pickup/dropoff gate proofs,
   ETA/progress and passenger markers remain planned;
@@ -85,14 +86,15 @@ rules in [ARCHITECTURE.md](ARCHITECTURE.md):
 
 Proposed files (except `src/sim/fleet-registry.js`, implemented in PBI 308,
 `src/sim/service-zones.js`, implemented in PBI 313,
-`src/sim/ride-demand.js`, implemented in PBI 314, and
-`src/sim/dispatcher.js`, implemented in PBI 315):
+`src/sim/ride-demand.js`, implemented in PBI 314,
+`src/sim/dispatcher.js`, implemented in PBI 315, and
+`src/sim/ride-fsm.js`, implemented in PBI 316):
 
 | Proposed path | Responsibility |
 | --- | --- |
 | `src/sim/ride-demand.js` (implemented, PBI 314) | deterministic ride request plan, validation, bounded FIFO queue |
 | `src/sim/dispatcher.js` (implemented, PBI 315) | taxi availability, candidate scoring, claims and releases |
-| `proposed: src/sim/ride-fsm.js` | ride records, closed state machine, terminal reasons, snapshot/restore |
+| `src/sim/ride-fsm.js` (implemented, PBI 316) | ride records, closed state machine, terminal reasons, verified snapshot/restore |
 | `proposed: src/sim/taxi-service.js` | pickup/dropoff gate evaluation, ETA/progress, live ride composition |
 | `proposed: src/sim/taxi-autopilot.js` | route-following AI taxi driver with anchor stop/dwell |
 | `src/sim/fleet-registry.js` (implemented, PBI 308) | stable taxi/civilian identities, classes and per-vehicle state |
@@ -465,7 +467,9 @@ never silently releases it.
 
 ## 6. Ride lifecycle FSM
 
-`Status: Planned` — `proposed: src/sim/ride-fsm.js`
+`Status: Implemented in base` — pure data in `src/sim/ride-fsm.js` (PBI 316)
+over the PBI 315 dispatcher claim/release port; not yet wired into the live
+frame loop.
 
 A ride exists only after dispatch claims a taxi for a request. It starts in
 `TO_PICKUP` (there is no `AVAILABLE` ride state; `AVAILABLE` belongs to taxi
@@ -548,6 +552,50 @@ Terminal reason vocabularies are closed:
   tick monotonic and reports `discardedActive` so the composition can prove
   active rides were closed with `SCENARIO_RESET` first; it never releases claims
   by itself.
+
+### 6.5 Implemented contract (PBI 316)
+
+`createRideFsm({ dispatcher, namespace?, tick? })` is a pure `createX` factory
+over the dispatcher `claim(taxiId)` and `release(taxiId, reason, tick)` port
+(`namespace` default `'shuto'`, initial `tick` default `0`). `begin({ assignment,
+eventId, tick })` creates a ride only from a real matching claim and copies
+`taxiId`, `assignmentId`, `requestId`, pickup/dropoff/origin/destination zone
+IDs, both real routes, both costs, `totalCostSeconds`, `graphVersion`,
+`costVersion` and the full assignment snapshot. `applyEvent({ rideId, event,
+reason?, eventId, tick })` applies the six non-creation events;
+`closeRide(rideId, { event, reason, tick, eventId })` accepts only `FAILED` or
+`CANCELLED` for the fleet-health lifecycle port. Each transition returns frozen
+`{ rideId, transitionId, eventId, event, fromState, toState, state, reason, tick,
+duplicate, terminal, release, taxiId, assignmentId, requestId }`.
+
+API: `tick()`, `begin()`, `applyEvent()`, `closeRide()`, `getRide()`,
+`activeRides()`, `terminalRides()`, `listRides()`, `rideForTaxi()`,
+`rideForRequest(requestId, namespace?)`, `history()`, `explain()`, `stats()`,
+`snapshot()`, `restore()`, `reset({ tick, preserveStats })`, `dispose()`. The
+fleet-health lifecycle port (`tick`, `activeRides`, `closeRide`, `reset`) is
+satisfied directly. `snapshot()` returns frozen `{ version:
+'316-ride-fsm-v1', schemaVersion: 1, units: 'SI', tick, rides }` with only
+active rides sorted by `rideId`; `restore(snapshot)` requires an empty lifecycle
+and atomically verifies the canonical version/tick/ride records, history chain,
+derived transition IDs, `appliedEventIds`/`updatedTick`, unique identities and
+every exact dispatcher claim, returning `{ restored: true, tick, rides }`.
+`reset` returns `{ tick, discardedActive, clearedTerminal, clearedEvents,
+preserveStats }` and never releases claims; `dispose()` is idempotent and also
+never releases claims.
+
+Exported helpers/constants: `rideFsmId(namespace, requestId)` (readable
+length-prefixed `ride:<namespaceLength>:<namespace>:<requestId>` or bounded
+16-hex deterministic hash, max 512 code units), `rideTransitionId(rideId,
+eventId)` (readable length-prefixed form or bounded hash, max 512),
+`RIDE_FSM_VERSION`, `RIDE_FSM_SCHEMA_VERSION`, `RIDE_FSM_UNITS`,
+`RIDE_FSM_TICK_HZ`, `RIDE_STATES`, `RIDE_STATE_LIST`, `RIDE_ACTIVE_STATES`,
+`RIDE_TERMINAL_STATES`, `RIDE_EVENTS`, `RIDE_EVENT_LIST`,
+`RIDE_PROGRESS_TRANSITIONS`, `RIDE_TRANSITION_TABLE`, `RIDE_FAILURE_REASONS`,
+`RIDE_CANCELLATION_REASONS`, `RIDE_RELEASE_REASONS`, `RIDE_FSM_LIMITS`,
+`RIDE_FSM_DEFAULTS`, `RIDE_FSM_ERROR_REASONS`, `RideFsmError`. Event IDs are
+global domain identities: replaying an `eventId` with the same ride/event/reason
+returns the original transition with `duplicate: true`; any other reuse throws
+`Ride event id conflict`. `RideFsmError` carries a closed `reason` code.
 
 ---
 

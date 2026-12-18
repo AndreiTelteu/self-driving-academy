@@ -889,3 +889,107 @@ hash fallback, max 256 code units), `DISPATCHER_VERSION`,
 `DISPATCH_RELEASE_NEXT_STATUS`, `DISPATCH_LIVE_CAUSES`, `DISPATCHER_LIMITS`,
 `DISPATCHER_DEFAULTS`, `DISPATCHER_LIVE_DEFAULTS`, `DISPATCHER_ERROR_REASONS`,
 `DispatcherError`.
+
+## 12. Ride lifecycle FSM (`316-ride-fsm-v1`)
+
+`src/sim/ride-fsm.js` (PBI 316) is the pure ride lifecycle and snapshot contract
+over the PBI 315 dispatcher `claim(taxiId)` / `release(taxiId, reason, tick)`
+port. It is pure CPU ES module code (no Three.js, DOM, wall clock, timers or
+unseeded randomness), is not yet wired into the live frame loop and satisfies
+the PBI 309 fleet-health lifecycle port (`tick`, `activeRides`, `closeRide`,
+`reset`) directly.
+
+### 12.1 Closed states, events and terminal reasons
+
+States: `TO_PICKUP`, `PICKUP`, `TO_DROPOFF`, `DROPOFF`, `COMPLETED`, `FAILED`,
+`CANCELLED`; the first four are active, the last three are terminal with no
+outgoing edges. Events: creation `ASSIGNED` (via `begin`) plus
+`ARRIVED_PICKUP`, `PICKUP_COMPLETE`, `ARRIVED_DROPOFF`, `DROPOFF_COMPLETE`,
+`CANCELLED`, `FAILED`. Closed edges are `TO_PICKUP -> PICKUP/CANCELLED/FAILED`,
+`PICKUP -> TO_DROPOFF/CANCELLED/FAILED`,
+`TO_DROPOFF -> DROPOFF/CANCELLED/FAILED`, `DROPOFF -> COMPLETED/FAILED`;
+after `DROPOFF` cancellation is impossible. Failure reasons:
+`TAXI_BLOCKED`, `TAXI_DAMAGED`, `TAXI_REMOVED`, `ROUTE_UNAVAILABLE`,
+`SERVICE_TIMEOUT`, `PLAYER_ABANDONED`, `SCENARIO_RESET`. Cancellation reasons:
+`PLAYER_CANCELLED`, `PASSENGER_CANCELLED`, `DISPATCH_WITHDRAWN`. Progress
+events accept no reason; wrong-vocabulary reasons are rejected. Terminal
+transitions map to dispatcher release reasons `COMPLETED`/`CANCELLED`/`FAILED`.
+
+### 12.2 Factory, identities and transition result
+
+`createRideFsm({ dispatcher, namespace?, tick? })` (default namespace
+`'shuto'`, initial tick `0`) validates options, the dispatcher port, namespace
+and non-negative safe tick. `rideFsmId(namespace, requestId)` produces
+`ride:<namespaceLength>:<namespace>:<requestId>` when within 512 code units or
+a bounded `ride:<16-hex-hash>` fallback; `rideTransitionId(rideId, eventId)`
+produces a length-prefixed `ride-transition:...` form or bounded hash within 512.
+`begin({ assignment, eventId, tick })` validates the assignment summary
+(`assignmentId`, `requestId`, `taxiId`, zone IDs, READY pickup/trip routes with
+path/laneCount/cost consistency, matching pickup/trip/total costs, optional
+`assignedTick`), requires the exact matching dispatcher claim, refuses duplicate
+request/assignment/taxi active rides, and starts `TO_PICKUP` with the `ASSIGNED`
+transition. `applyEvent({ rideId, event, reason?, eventId, tick })` applies the
+six non-creation events; `closeRide(rideId, { event, reason, tick, eventId })`
+accepts only `FAILED`/`CANCELLED`.
+
+Every transition returns frozen `{ rideId, transitionId, eventId, event,
+fromState, toState, state, reason, tick, duplicate, terminal, release, taxiId,
+assignmentId, requestId }`. Idempotent replay of an existing `eventId` with the
+same ride/event/reason returns the original transition with `duplicate: true`,
+no state change and no second release; any other reuse throws
+`Ride event id conflict` (`EVENT_ID_CONFLICT`). Replaying `begin` requires the
+same assignment payload; a second `begin` with another eventId for an existing
+request/assignment/taxi is refused. New events require tick `>=` the global
+authoritative tick and the ride `updatedTick` (non-decreasing; stale ticks throw
+`STALE_TICK`); replays are recognized before freshness checking. A missing or
+mismatched claim refuses progress and terminal closes (`CLAIM_MISSING`/
+`CLAIM_MISMATCH`) without mutating state or dropping the active ride; terminal
+closes call the exact `dispatcher.release`, require the matching released
+assignment and only then record the frozen `RideRelease`. Events carrying
+unknown fields (including `taxiId`) are refused; there is no retarget API.
+
+### 12.3 Snapshot schema, restore and API
+
+`snapshot()` returns frozen `{ version: '316-ride-fsm-v1', schemaVersion: 1,
+units: 'SI', tick, rides }` containing only active ride records sorted by
+`rideId`. Each ride record is frozen with `rideId`, `namespace`, `requestId`,
+`assignmentId`, `taxiId`, `state`, `terminal: false`, `startedTick`,
+`updatedTick`, null terminal/release fields, pickup/dropoff/origin/destination
+zone IDs, normalized `pickupRoute`/`tripRoute`, pickup/trip/total cost seconds,
+`graphVersion`, `costVersion`, full `assignment` snapshot, `appliedEventIds`
+and the transition `history` (`rideId`, `transitionId`, `eventId`, `event`,
+`fromState`, `toState`, `reason`, `tick`, `release: null`).
+
+`restore(snapshot)` requires an empty live lifecycle, version/schema/units
+exact match, a non-negative safe `tick >=` the target authoritative tick, 0..64
+dense rides sorted by `rideId` with unique rideId/namespace+requestId/
+assignmentId/taxiId/eventId, canonical active ride records, continuous history
+chains from `ASSIGNED` with derived `transitionId`, exact `updatedTick`/
+`appliedEventIds`, non-terminal states and every exact dispatcher claim present.
+Any terminal ride, corrupt/mismatched field, missing claim or non-empty
+lifecycle is refused atomically without mutating the target; success installs
+the rides/event memory at snapshot tick with zeroed counters and returns frozen
+`{ restored: true, tick, rides }`.
+
+API: `version`, `schemaVersion`, `units`, `tick()`, `begin()`, `applyEvent()`,
+`closeRide()`, `getRide()`, `activeRides()`, `terminalRides()`, `listRides()`,
+`rideForTaxi()`, `rideForRequest(requestId, namespace?)`, `history()`,
+`explain()`, `stats()`, `snapshot()`, `restore()`,
+`reset({ tick, preserveStats })`, `dispose()`. `reset` clears active/retained
+rides and event memory, keeps tick monotonic, returns `{ tick, discardedActive,
+clearedTerminal, clearedEvents, preserveStats }` and never releases claims;
+`dispose()` is idempotent, zeroes owned state/counters and never releases
+claims. `stats()` reports tick, active/retained/known/event-memory counts,
+capacities, `droppedTerminal`, disposed flag and cumulative counters (`begins`,
+`transitions`, `duplicates`, `claimReleases`, `droppedTerminal`, `completed`,
+`failed`, `cancelled`, `resets`, `discardedActive`). Limits: 64 active rides,
+128 retained terminal rides (oldest evicted FIFO and counted in
+`droppedTerminal`), 16 events per ride, 256 code units per `requestId`/`eventId`/
+`namespace`/opaque ID, 512 per `rideId`/`transitionId`, 256 lanes per route
+path. Exported constants/helpers: `rideFsmId()`, `rideTransitionId()`,
+`RIDE_FSM_VERSION`, `RIDE_FSM_SCHEMA_VERSION`, `RIDE_FSM_UNITS`,
+`RIDE_FSM_TICK_HZ`, `RIDE_STATES`, `RIDE_STATE_LIST`, `RIDE_ACTIVE_STATES`,
+`RIDE_TERMINAL_STATES`, `RIDE_EVENTS`, `RIDE_EVENT_LIST`,
+`RIDE_PROGRESS_TRANSITIONS`, `RIDE_TRANSITION_TABLE`, `RIDE_FAILURE_REASONS`,
+`RIDE_CANCELLATION_REASONS`, `RIDE_RELEASE_REASONS`, `RIDE_FSM_LIMITS`,
+`RIDE_FSM_DEFAULTS`, `RIDE_FSM_ERROR_REASONS`, `RideFsmError`.

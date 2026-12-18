@@ -100,6 +100,14 @@ become on top of the current Three.js base in
   blocked/damaged/offline/claimed/player-driven), the integrity `report()`
   oracle and idempotent scenario reset with stats/profiles policies. It is not
   yet wired into live actors, physical fact producers or dispatch composition.
+- `src/sim/ride-fsm.js` (`Status: Implemented in base`, PBI 316): pure ride
+  lifecycle FSM over the dispatcher claim/release port (closed
+  `TO_PICKUP -> PICKUP -> TO_DROPOFF -> DROPOFF -> COMPLETED` plus
+  `FAILED`/`CANCELLED`, closed terminal reasons, stable ride/transition IDs,
+  eventId replay/conflict idempotency, monotonic ticks, exact terminal claim
+  release, verified active-only snapshot/restore and bounded limits). It
+  satisfies the fleet-health lifecycle port (`tick`, `activeRides`, `closeRide`,
+  `reset`) directly and is not yet wired into live composition.
 - `src/sim/modes.js` (`Status: Partial`, PBI 290): pure control authority
   and mode controller (six `AUTO`/`MANUAL`/`LEARNING` transitions, one `PLAYER`
   seat, selection/camera separation, vehicle-change release, same-tick segment
