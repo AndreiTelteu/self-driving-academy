@@ -60,7 +60,10 @@ in [ECONOMY.md](ECONOMY.md).
 - live fleet actors and taxi integration of the pure fleet registry (PBI 308)
   and fleet health (PBI 309) modules in `src/sim/fleet-registry.js` and
   `src/sim/fleet-health.js` remain planned;
-- tarifare/settlement, reviews, KPI, company finance/evolution/panels.
+- tariff/settlement are implemented as pure foundations in
+  `src/sim/economy-tariff.js` and `src/sim/economy-ledger.js` (PBI 323,
+  `tests/tariffs.test.mjs`; see [ECONOMY.md](ECONOMY.md) §4.4); simulated
+  reviews, KPI buckets, company finance/evolution and panels remain planned.
 
 ---
 

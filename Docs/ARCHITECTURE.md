@@ -61,8 +61,14 @@ rollback, fast retry, reactions, panel read hooks and verified snapshots),
 snapshot/fallbacks, progress/expiry/rollback and idempotent rewards), and
 `src/sim/economy-clock.js` (PBI 322, pure simulated economic clock/calendar,
 day/month rollovers, suspension gates, reporting epochs and verified bounded
-snapshots) are the implemented pure contracts listed under sim below. Do not
-cite planned module paths as implemented.
+snapshots), `src/sim/economy-tariff.js` (PBI 323, pure versioned SDA tariff
+schedules, closed fixed-point rounding, planned-route distance, frozen quotes,
+versioned service fee and verified bounded snapshot/restore) and
+`src/sim/economy-ledger.js` (PBI 323, pure idempotent terminal settlement
+ledger over frozen quotes, explicit signed refunds/adjustments, bounded FIFO
+registries, incremental totals with zero history scans and verified
+snapshot/restore) are the implemented pure contracts listed under sim below. Do
+not cite planned module paths as implemented.
 [README.md](README.md) indexes all documents.
 
 ## Repository layout
@@ -328,7 +334,19 @@ reads the same overlay state.
   visibility/offline/panel suspension gates with zero offline or reload credit,
   history-preserving reporting epochs with separate explicit full reset,
   clock-configuration change reporting series and verified bounded
-  snapshot/restore; not yet wired live), and
+  snapshot/restore; not yet wired live), `economy-tariff` (PBI 323: pure
+  versioned SDA tariff schedules with exact BigInt per-term closed rounding,
+  real-lane planned-route distance helper, frozen quote snapshot at accept that
+  survives detours/waiting/new tariff versions, civilian rejection before
+  quoting, versioned service fee and verified bounded snapshot/restore; not yet
+  wired live), `economy-ledger` (PBI 323: pure commercial settlement ledger over
+  frozen quotes and terminal ride facts with idempotency key
+  `ride-settled:<rideId>`, COMPLETED fare collected once, FAILED/passenger-less
+  CANCELLED zero net revenue plus explicit signed full-refund adjustments,
+  passenger CANCELLED versioned service fee, civilian rejection,
+  `SCENARIO_RESET` skip, duplicate no-write, signed `applyAdjustment`, bounded
+  FIFO settlements/adjustments/idempotency registries, incremental totals with
+  `historyScans: 0` and verified snapshot/restore; not yet wired live), and
   `pickup-dropoff` (PBI 317: pure physical pickup/dropoff gates over the ride
   FSM and service zones with boundary-inclusive XZ zone membership, neighbor
   zone/kind refusal, inclusive 0.3 m/s speed threshold, 360-interval 120 Hz

@@ -95,8 +95,8 @@ Follow [ARCHITECTURE.md](ARCHITECTURE.md) and
 | Proposed path | Responsibility |
 | --- | --- |
 | `src/sim/economy-clock.js` (implemented foundation, PBI 322) | versioned simulated economic clock/calendar, exact 120 Hz day/month rollover events, host suspension gates, history-preserving reporting epochs, separate explicit full reset and verified bounded snapshot/restore; pure module not yet wired live |
-| `proposed: src/sim/economy-tariff.js` | versioned tariff schedules, quote at accept, planned-distance/reference-duration calculation, service fee |
-| `proposed: src/sim/economy-ledger.js` | commercial settlement ledger, refunds/adjustments, bounded idempotency, incremental totals |
+| `src/sim/economy-tariff.js` (implemented foundation, PBI 323) | versioned SDA tariff schedules with closed fixed-point rounding, planned-route distance helper, frozen quote at accept, versioned service fee and verified bounded schedule/quote snapshot/restore; pure module not yet wired live |
+| `src/sim/economy-ledger.js` (implemented foundation, PBI 323) | commercial settlement ledger over frozen quotes and terminal rides: idempotent `ride-settled:<rideId>` collection, explicit signed refunds/adjustments, passenger-cancellation service fee, civilian rejection, `SCENARIO_RESET` skip, bounded FIFO registries, incremental totals (`historyScans: 0`) and verified snapshot/restore; pure module not yet wired live |
 | `proposed: src/sim/economy-reviews.js` | simulated review model, preference seed, closed reason codes, reissue, bounded review/idempotency memory |
 | `proposed: src/sim/economy-kpi.js` | day/month KPI buckets, history selector, partial-period projection, weighted aggregation |
 | `proposed: src/sim/company-finance.js` | separate company ledger: operating costs, fixed monthly costs, adjustments, profit and cash |
@@ -184,8 +184,13 @@ physics, braking, ride timing, controllers or race timing.
 
 ## 4. Revenue and tariff schedules
 
-`Status: Planned` — `proposed: src/sim/economy-tariff.js`,
-`proposed: src/sim/economy-ledger.js`
+`Status: Partial` — implemented pure foundations in `src/sim/economy-tariff.js`
+and `src/sim/economy-ledger.js` (PBI 323, `tests/tariffs.test.mjs`): versioned
+tariff schedules, frozen quotes at accept, planned-route distance helper,
+idempotent terminal settlement, explicit signed refunds/adjustments, bounded
+FIFO registries, incremental totals and verified snapshot/restore. Both modules
+are pure and not yet wired into the live frame loop; the target remainder is
+described below.
 
 ### 4.1 Revenue definition
 
@@ -219,9 +224,10 @@ fareMinorUnits = baseFare
   new version: already-settled entries keep the tariff/version with which they
   were recorded; changing coefficients never rewrites history.
 - Exact `baseFare`, `distanceRate`, `timeRate`, service fee and rounding
-  constants are **not implemented in the base** and must be authored and
-  calibrated as a versioned schedule before implementation. The legacy example
-  values are acceptance examples, not fixed defaults.
+  constants are **authored provisional calibration data** in the versioned
+  default schedule `tariffs-sda-v1` (`src/sim/economy-tariff.js`); the legacy
+  example values are acceptance examples, not market-confirmed defaults. Any
+  recalibration is a new versioned schedule that never rewrites history.
 
 ### 4.3 Settlement rules
 
@@ -255,6 +261,79 @@ Rules and edge cases:
   live commercial ledger.
 - Revenue totals are aggregated from actual settlements, never from UI
   projections or future estimates.
+
+### 4.4 Implemented contract (PBI 323)
+
+`src/sim/economy-tariff.js` and `src/sim/economy-ledger.js` implement the pure
+foundation (`tests/tariffs.test.mjs`); PBI 324+ reviews/KPI/company and live
+composition remain planned.
+
+- **Tariff program.** `createTariffProgram({ schedules?, activePricingVersion?,
+  maxSchedules?, maxQuotes?, tick? })` owns bounded versioned schedules
+  (default `tariffs-sda-v1`, max 64 / hard 256) and a bounded FIFO quote
+  registry (default/hard 4096 / 8192). `createTariffSchedule()` validates the
+  closed schedule fields (`pricingVersion`, `currency: 'SDA'`, `roundingMode`,
+  `baseFareMinorUnits`, `distanceRateMinorUnitsPerKm`,
+  `timeRateMinorUnitsPerMinute`, `serviceFeeMinorUnits`); unknown fields,
+  negative/non-integer rates and non-SDA currency are rejected.
+  `registerSchedule()` and `setActivePricingVersion()` version and activate
+  schedules without rewriting prior quotes.
+- **Authored provisional calibration.** `DEFAULT_TARIFF_SCHEDULE` is
+  `tariffs-sda-v1`: `SDA` with 100 minor units per major unit, `HALF_UP`,
+  base fare **12,000** minor units, distance rate **8,500** minor units/km,
+  time rate **5,500** minor units/minute and service fee **16,500** minor units.
+  These values are explicit provisional versioned data, not market-confirmed
+  rates; tests cover custom schedules and closed rounding modes `HALF_UP`,
+  `HALF_EVEN`, `CEIL` and `FLOOR`.
+- **Pricing.** `computeTariffFare(schedule, { plannedDistanceM,
+  referenceDurationSeconds })` quantizes inputs to integer millimetres and
+  milliseconds and uses exact BigInt rational arithmetic, rounding each rate
+  term with the schedule mode: `fareMinorUnits = baseFare + distanceCharge +
+  timeCharge`. `plannedRouteDistanceM(route, graph)` sums real lane lengths for
+  a route's lane IDs and refuses missing, non-`TAXI` or invalid lanes.
+- **Frozen quote.** `quote({ rideId, requestId?, taxiId?, vehicleKind |
+  driverKind, pricingVersion?, plannedDistanceM, referenceDurationSeconds,
+  tick })` returns a frozen `TARIFF_QUOTE` snapshot (`quoteId: ride-quote:<rideId>`,
+  schedule coefficients, planned/reference inputs, exact components, fare,
+  service fee, version and tick). Re-quoting the same `rideId` with a detour,
+  longer wait or new tariff version returns `DUPLICATE` with the original frozen
+  quote and changes nothing; a stale tick for a new quote is `STALE_TICK`.
+  Civilians (`CIVILIAN`) are rejected before quoting with
+  `CIVILIAN_REJECTED` and no quote is stored.
+- **Settlement ledger.** `createSettlementLedger({ tariff, maxSettlements?,
+  maxAdjustments?, maxIdempotencyKeys?, tick? })` consumes frozen quotes
+  through the `{ quoteFor(rideId) }` port and terminal facts `{ rideId, state,
+  reason?, tick, passengerAboard, requestId?, taxiId?, vehicleKind? |
+  driverKind? }` closed over the ride-FSM vocabularies. The idempotency key is
+  `ride-settled:<rideId>`. `COMPLETED` settles the frozen fare once
+  (`SETTLED`, `revenueMinorUnits = fare`). `FAILED` and `CANCELLED` without a
+  passenger book the tariff gross amount and record an explicit signed `REFUND`
+  adjustment (`-fare`, `adjustmentId: ride-refund:<rideId>`, causes
+  `RIDE_FAILED_REFUND` / `CANCELLED_WITHOUT_PASSENGER_REFUND`) so net revenue
+  is **0**. `CANCELLED` with a passenger collects only the frozen quote's
+  versioned service fee. Re-delivery returns `DUPLICATE` (`duplicate: true`,
+  conflict flag when facts differ) before freshness checks and changes no
+  balance; `SCENARIO_RESET` returns `SKIPPED` with no settlement record (while
+  advancing the monotonic terminal tick without history writes); civilians are
+  `REJECTED` (`CIVILIAN_REJECTED`); a missing quote is `REJECTED`
+  (`QUOTE_MISSING`). Every settlement and adjustment is deeply frozen and
+  references the original `settlementId` and `rideId`.
+- **Adjustments and increments.** `applyAdjustment({ adjustmentId, rideId,
+  amountMinorUnits, cause, tick })` appends a signed explicit adjustment
+  (`ADJUSTED`; idempotent replay `DUPLICATE`; conflicting reuse
+  `ADJUSTMENT_ID_CONFLICT`; negative adjustments beyond collected revenue are
+  `ADJUSTMENT_EXCEEDS_COLLECTED`; missing settlement `SETTLEMENT_NOT_FOUND`).
+  `totals()` is incremental (`historyScans: 0`) with gross revenue, automatic
+  refunds, signed manual adjustments, canonical net `revenueMinorUnits` and
+  terminal ride counts; read models expose `getSettlement`, `settlements`,
+  `adjustments`, `adjustmentsFor` and `settlementReadModel`.
+- **Bounds and persistence.** Settlements FIFO 4096, adjustments FIFO 4096,
+  idempotency keys FIFO 8192 (configurable below the hard cap); evictions keep
+  cumulative totals and are counted. Both modules expose deep-frozen
+  `snapshot()`/`restore()` verification (restore requires a fresh instance) and
+  an explicit low-level `reset({ tick, preserveStats })` for clean fixtures;
+  reload/restore never double-collects. Ledger instances are isolated, so a
+  diagnostic/replay ledger cannot write another ledger's commercial history.
 
 ---
 
@@ -490,7 +569,10 @@ projectedMonthlyRevenue =
   `SESSION_RETURN` or `EXPLICIT_RESET` without clearing prior epoch/event
   history; the low-level full `reset()` is explicit and separate for clean test
   fixtures. Ledger, review and KPI bucket reset behavior over this boundary
-  remains planned.
+  remains planned. The PBI 323 tariff program and settlement ledger implement
+  bounded `snapshot()`/`restore()` and their own low-level full `reset()` for
+  clean fixtures (a skipped `SCENARIO_RESET` terminal is never settled);
+  composition of epochs over them remains planned.
 
 ### 7.2 Persistence and migration
 
@@ -973,11 +1055,13 @@ closed-panel reads.
 
 ## 12. Open decisions and ambiguities
 
-- **Tariff and service-fee calibration.** Base/legacy notes define the formula
-  and versioning but do not fix `baseFare`, `distanceRate`, `timeRate`,
-  rounding or the cancellation service fee. These must be versioned calibration
-  data; the legacy 551 SDA fare / 165 SDA fee examples are evidence examples,
-  not defaults.
+- **Tariff and service-fee calibration.** Base/legacy notes defined the formula
+  and versioning but no market-confirmed `baseFare`, `distanceRate`, `timeRate`,
+  rounding or cancellation service fee. PBI 323 authors provisional versioned
+  data (`tariffs-sda-v1`) so the domain is testable; real calibration remains
+  open and any change must be a new versioned schedule. The legacy 551 SDA fare
+  / 165 SDA fee examples are evidence examples, not defaults (the provisional
+  service fee is 16,500 minor units = 165 SDA; the fare is formula-derived).
 - **Cost formulas and catalogs.** Default rates are listed, but exact per-ride
   quantity formulas (class/style/mileage/incident inputs), six offer
   costs/levels/classes and five upgrade costs/levels/categories/effects are not

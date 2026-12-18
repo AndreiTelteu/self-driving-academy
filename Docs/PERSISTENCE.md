@@ -39,6 +39,10 @@ row wiring through the repository/savefile remains planned. PBI 322 adds the
 pure simulated economic clock/calendar and reporting-epoch domain with verified
 bounded snapshot/restore in `src/sim/economy-clock.js`
 (`tests/economy-clock.test.mjs`); durable economy row wiring remains planned.
+PBI 323 adds the pure versioned tariff quote domain and idempotent commercial
+settlement ledger with verified bounded snapshot/restore in
+`src/sim/economy-tariff.js` and `src/sim/economy-ledger.js`
+(`tests/tariffs.test.mjs`); durable economy row wiring remains planned.
 
 Numeric sizes, quotas and budgets are calibration/target proposals unless
 explicitly stated as existing base facts. Related documents:

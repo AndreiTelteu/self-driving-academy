@@ -106,6 +106,19 @@ de taste/axe.
   visibilitate/offline/panou, epoch-uri de raportare care păstrează istoricul,
   reset complet explicit separat, serie nouă la schimbarea configurației și
   snapshot/restore verificat; modul pur neconectat încă la bucla live),
+  `economy-tariff.js` (PBI 323: programe tarifare SDA versionate cu rotunjire
+  fixed-point închisă, distanță din rute reale pe lane graph, quote înghețat la
+  acceptare care nu se schimbă la detururi/așteptare/versiuni noi, respingerea
+  civililor înainte de quote, taxa de serviciu versionată și snapshot/restore
+  mărginit verificat; modul pur neconectat încă la bucla live),
+  `economy-ledger.js` (PBI 323: ledger comercial de decontare pe quote-uri
+  înghețate și curse terminale, idempotență `ride-settled:<rideId>`, încasare
+  unică la `COMPLETED`, venit net zero cu refund explicit semnat pentru
+  `FAILED`/`CANCELLED` fără pasager, doar taxa de serviciu pentru `CANCELLED`
+  cu pasager, respingere civili, skip `SCENARIO_RESET`, duplicat fără scriere,
+  ajustări semnate, registre FIFO mărginite, totaluri incrementale cu
+  `historyScans: 0` și snapshot/restore verificat; modul pur neconectat încă la
+  bucla live),
   `modes.js` (autoritate de control și moduri
   `AUTO`/`MANUAL`/`LEARNING`: șase tranziții, un singur scaun `PLAYER`,
   segmente deschise/închise pe același tick, acțiuni abstracte remapabile,
