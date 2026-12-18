@@ -51,6 +51,11 @@ import { createProfileStore, validateProfileDelta } from './sim/profiles.js';
 import { createLiveLearningLoop } from './sim/learning.js';
 import { createManualTuningController } from './sim/manual-tuning.js';
 import { createFleetActors, createLiveFleetConfiguration } from './sim/fleet-actors.js';
+import { createCampaign } from './sim/campaign.js';
+import { createTutorial } from './sim/tutorial.js';
+import { createDailyMissions, localDateFromEpochMs } from './sim/daily.js';
+import { createPlayerProgress } from './sim/progress.js';
+import { createChallengeDirector } from './sim/challenge-director.js';
 import {
   createLearningNotificationView,
   createLearningPanel,
@@ -58,6 +63,11 @@ import {
   createProfileActivationRouter,
   createProfileBarrierHost,
 } from './ui/learning-panel.js';
+import {
+  createMissionsPanel,
+  createMissionsUiService,
+  MISSIONS_PANEL_HOTKEY,
+} from './ui/missions-panel.js';
 
 const $ = (id) => document.getElementById(id);
 const url = new URLSearchParams(location.search);
@@ -65,6 +75,83 @@ const clamp = (x, l, h) => Math.max(l, Math.min(x, h));
 const lerp = (x, y, k) => x + (y - x) * k;
 const mix = (x, y, dt, f) => lerp(x, y, 1 - Math.exp(-dt * f));
 const angle = (x, y) => Math.atan2(Math.sin(y - x), Math.cos(y - x));
+
+/** Build the real local-calendar day descriptor consumed by src/sim/daily.js. */
+function currentLocalDayDescriptor(nowMs = Date.now()) {
+  const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
+  const formatter = new Intl.DateTimeFormat('en-US', {
+    timeZone,
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+    second: '2-digit',
+    hourCycle: 'h23',
+  });
+  const read = (ms) => {
+    const parts = {};
+    for (const part of formatter.formatToParts(new Date(ms))) {
+      if (part.type !== 'literal') parts[part.type] = part.value;
+    }
+    return {
+      year: Number(parts.year),
+      month: Number(parts.month),
+      day: Number(parts.day),
+      hour: Number(parts.hour) % 24,
+      minute: Number(parts.minute),
+      second: Number(parts.second),
+    };
+  };
+  const dateOf = (p) => `${String(p.year).padStart(4, '0')}-${String(p.month).padStart(2, '0')}-${String(p.day).padStart(2, '0')}`;
+  const now = Math.max(0, Math.floor(nowMs));
+  const today = dateOf(read(now));
+  const [year, month, day] = today.split('-').map(Number);
+  const approxUtc = Date.UTC(year, month - 1, day);
+  const step = 15 * 60 * 1000;
+  let dayStartMs = null;
+  for (let delta = -26 * 3600000; delta <= 26 * 3600000; delta += step) {
+    const candidate = approxUtc + delta;
+    if (candidate < 0) continue;
+    if (dateOf(read(candidate)) === today) {
+      dayStartMs = candidate;
+      break;
+    }
+  }
+  if (dayStartMs !== null) {
+    let nextStartMs = dayStartMs + step;
+    for (let index = 1; index <= 4 * 30; index += 1) {
+      nextStartMs = dayStartMs + index * step;
+      if (dateOf(read(nextStartMs)) !== today) break;
+    }
+    const rounded = Math.floor(dayStartMs / 1000) * 1000;
+    const startParts = read(rounded);
+    const utcOffsetMinutes = Math.round((
+      Date.UTC(startParts.year, startParts.month - 1, startParts.day, startParts.hour, startParts.minute, startParts.second) - rounded
+    ) / 60000);
+    if (localDateFromEpochMs(dayStartMs, utcOffsetMinutes) === today) {
+      return {
+        timeZone,
+        localDate: today,
+        dayStartMs,
+        dayLengthMs: nextStartMs - dayStartMs,
+        utcOffsetMinutes,
+        observedAtMs: Math.max(dayStartMs, Math.min(nextStartMs - 1, now)),
+      };
+    }
+  }
+  const utcDate = new Date(now).toISOString().slice(0, 10);
+  const [uy, um, ud] = utcDate.split('-').map(Number);
+  const utcStartMs = Date.UTC(uy, um - 1, ud);
+  return {
+    timeZone: 'UTC',
+    localDate: utcDate,
+    dayStartMs: utcStartMs,
+    dayLengthMs: 86_400_000,
+    utcOffsetMinutes: 0,
+    observedAtMs: Math.max(utcStartMs, Math.min(utcStartMs + 86_400_000 - 1, now)),
+  };
+}
 
 async function stage(label, k) {
   $('stage').innerText = label;
@@ -190,6 +277,9 @@ let learningPanel = null;
 let learningService = null;
 let learningNotifications = null;
 let learning = null;
+let missionsPanel = null;
+let missionsService = null;
+let missions = null;
 let fleetActors = null;
 let autopilot = false;
 let cinema = false;
@@ -543,6 +633,10 @@ function action(a, dir = 1) {
     panelHost?.toggle('learning', { tick: simTick });
     return;
   }
+  if (a === 'missions') {
+    panelHost?.toggle('missions', { tick: simTick });
+    return;
+  }
   if (a === 'photo') {
     studio.enable(!studio.active);
     drag = null;
@@ -634,7 +728,7 @@ function onKey(e) {
     }
     return;
   }
-  if (k.startsWith('Arrow') || ['Tab', 'Space', 'Enter', 'F3', 'Home'].includes(k)) e.preventDefault();
+  if (k.startsWith('Arrow') || ['Tab', 'Space', 'Enter', 'F3', 'F4', 'Home'].includes(k)) e.preventDefault();
   if (e.repeat) return;
   sound?.unlock();
   if (studio.active) { keys.add(k); studio.action(k); return; }
@@ -648,7 +742,7 @@ function onKey(e) {
   if (k === 'Escape' || k === 'KeyP') { pause(); return; }
   if (params.paused) { hud?.key(k); return; }
   keys.add(k);
-  const commands = { KeyI: 'photo', Home: 'home', KeyL: 'light', KeyJ: 'tour', KeyR: 'race', KeyY: 'demo', KeyQ: 'route', KeyT: 'weather', KeyC: 'cam', KeyO: 'settings', KeyG: 'vehicle', KeyV: 'color', KeyH: 'hud', KeyB: 'reset', KeyF: 'fullscreen', KeyM: 'muted', F3: 'fps', F2: 'learning', KeyX: 'free' };
+  const commands = { KeyI: 'photo', Home: 'home', KeyL: 'light', KeyJ: 'tour', KeyR: 'race', KeyY: 'demo', KeyQ: 'route', KeyT: 'weather', KeyC: 'cam', KeyO: 'settings', KeyG: 'vehicle', KeyV: 'color', KeyH: 'hud', KeyB: 'reset', KeyF: 'fullscreen', KeyM: 'muted', F3: 'fps', F2: 'learning', F4: 'missions', KeyX: 'free' };
   if (commands[k]) { action(commands[k]); return; }
   if (k === 'Enter') { action('race'); return; }
   const modeAction = settings.resolveAction(k);
@@ -1205,6 +1299,127 @@ api.learning = learning;
 api.learningPanel = learningPanel;
 api.learningUi = learningService;
 api.learningNotifications = learningNotifications;
+
+/* ---- missions, tutorial, daily, progress and challenges UI composition (PBI 350) ---- */
+const missionsPlayerId = 'player:local';
+const missionsProgress = createPlayerProgress({ playerId: missionsPlayerId });
+const missionsCampaign = createCampaign({ progress: missionsProgress });
+const missionsTutorial = createTutorial({});
+const missionsDaily = createDailyMissions({ playerId: missionsPlayerId });
+const missionsDailyBinding = missionsDaily.activate({ sessionId: 'session:local', worldEpoch: 0 });
+if (missionsDailyBinding.ok) {
+  const zonesDomain = (passengerZones ??= createServiceZones());
+  const dailyCapabilities = {
+    controls: ['AUTO', 'MANUAL', 'LEARNING'],
+    vehicleClasses: ['sedan', 'compact'],
+    learningKeys: ['following_time_headway', 'speed_delta_urban'],
+    campaignCompleted: [],
+    zones: zonesDomain.zones().map((zone) => zone.zoneId),
+  };
+  const localDay = currentLocalDayDescriptor(Date.now());
+  const calendarResult = missionsDaily.advanceCalendar(localDay, dailyCapabilities);
+  if (!calendarResult.ok) {
+    const fallbackNow = Date.now();
+    const utcDate = new Date(fallbackNow).toISOString().slice(0, 10);
+    const [utcYear, utcMonth, utcDay] = utcDate.split('-').map(Number);
+    const utcStartMs = Date.UTC(utcYear, utcMonth - 1, utcDay);
+    missionsDaily.advanceCalendar({
+      timeZone: 'UTC',
+      localDate: utcDate,
+      dayStartMs: utcStartMs,
+      dayLengthMs: 86_400_000,
+      utcOffsetMinutes: 0,
+      observedAtMs: Math.max(utcStartMs, Math.min(utcStartMs + 86_399_999, fallbackNow)),
+    }, dailyCapabilities);
+  }
+}
+const challengesWorld = () => {
+  const zonesDomain = (passengerZones ??= createServiceZones());
+  const zones = zonesDomain.zones();
+  const pickups = zonesDomain.pickupZones();
+  const dropoffs = zonesDomain.dropoffZones();
+  const taxis = fleetActors ? fleetActors.list().filter((actor) => actor.driverKind === 'TAXI') : [];
+  const taxi = taxis.find((actor) => actor.health === 'AVAILABLE') ?? taxis[0] ?? null;
+  const pickup = pickups[0] ?? zones[0] ?? null;
+  const dropoff = dropoffs[0] ?? zones[0] ?? null;
+  const taxiStatus = taxi && ['AVAILABLE', 'ASSIGNED', 'BLOCKED', 'DAMAGED', 'OFFLINE'].includes(taxi.health)
+    ? taxi.health
+    : 'AVAILABLE';
+  return {
+    sessionId: 'session:local',
+    sessionKind: 'ACADEMY',
+    worldEpoch: 0,
+    sessionTransferInProgress: false,
+    playerTaxiId: taxi ? taxi.vehicleId : null,
+    playerTaxi: taxi ? {
+      vehicleId: taxi.vehicleId,
+      driverKind: taxi.driverKind,
+      status: taxiStatus,
+      controlMode: taxi.controlMode,
+      classId: taxi.classId,
+    } : null,
+    dispatchClaim: null,
+    passenger: null,
+    rideRequestId: 'ride-request:academy-local',
+    pickupZone: pickup ? {
+      zoneId: pickup.zoneId,
+      zoneType: 'SERVICE',
+      kind: pickup.kind,
+      accessible: true,
+    } : null,
+    zones: zones.map((zone) => ({
+      zoneId: zone.zoneId,
+      zoneType: 'SERVICE',
+      kind: zone.kind,
+      accessible: true,
+    })),
+    capabilities: ['SERVICE_ZONES'],
+    controls: ['AUTO', 'MANUAL', 'LEARNING'],
+    vehicleClasses: ['sedan', 'compact'],
+    learningKeys: ['following_time_headway', 'speed_delta_urban'],
+    campaignCompleted: [],
+    fallbackDropoffZoneId: dropoff ? dropoff.zoneId : null,
+  };
+};
+const missionsDirector = createChallengeDirector({
+  playerId: missionsPlayerId,
+  seed: 20261217,
+  routePort: {
+    probeRoute(request) {
+      const zonesDomain = (passengerZones ??= createServiceZones());
+      const from = request && request.pickupZone ? request.pickupZone.zoneId : null;
+      const to = request && request.dropoffZone ? request.dropoffZone.zoneId : null;
+      if (!from || !to) return null;
+      if (from === to) return zonesDomain.circulationRoute(from);
+      return zonesDomain.routeBetween(from, to) ?? zonesDomain.circulationRoute(from);
+    },
+  },
+  progress: missionsProgress,
+});
+missionsService = createMissionsUiService({
+  campaign: missionsCampaign,
+  tutorial: missionsTutorial,
+  daily: missionsDaily,
+  progress: missionsProgress,
+  director: missionsDirector,
+  getWorld: challengesWorld,
+  getTick: () => simTick,
+});
+missionsPanel = createMissionsPanel({ host: panelHost, service: missionsService });
+missions = {
+  progress: missionsProgress,
+  campaign: missionsCampaign,
+  tutorial: missionsTutorial,
+  daily: missionsDaily,
+  director: missionsDirector,
+  world: challengesWorld,
+  service: missionsService,
+  panel: missionsPanel,
+  hotkey: MISSIONS_PANEL_HOTKEY,
+};
+api.missions = missions;
+api.missionsPanel = missionsPanel;
+api.missionsUi = missionsService;
 settings.init().catch(() => {});
 await stage('CALCULATING REFLECTIONS', 0.81);
 weather(0);
