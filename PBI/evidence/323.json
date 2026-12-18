@@ -1,0 +1,11 @@
+{
+  "id": "323",
+  "criteriaSatisfied": true,
+  "result": "Pure versioned tariffs and commercial settlement modules in src/sim/economy-tariff.js and src/sim/economy-ledger.js: versioned tariffs-sda-v1 schedules with integer minor units and closed BigInt per-term rounding, planned-route distance on real lane IDs and reference duration, frozen ride quotes immutable across detours/waiting/new tariffs, civilian rejection before quote/ledger write, idempotent rideId settlement with COMPLETED collected once, FAILED/passenger-less CANCELLED zero net revenue with explicit signed full-refund adjustment, passenger CANCELLED versioned service fee, SCENARIO_RESET skipped, duplicate no-write, signed explicit adjustments, bounded FIFO registries (4096 settlements/adjustments, 8192 idempotency keys), incremental totals with historyScans 0, verified snapshot/restore and low-level reset/dispose; deterministic pure ES modules with no wall clock/DOM/random. 19 deterministic tests and updated docs/CODE_MAP.",
+  "limitations": "Pure modules not wired into main.js/runtime yet. Default tariffs-sda-v1 coefficients are explicit provisional versioned calibration, not confirmed market rates; idempotency memory is bounded (8192 keys) so duplicate recognition after eviction is limited by documented capacity. Reviews, KPI buckets, company finance/evolution, live composition and durable economy persistence remain later PBIs. No browser smoke run because no runtime/UI changes.",
+  "checks": [
+    ["node", "tools/test.mjs", "tariffs"],
+    ["node", "tools/test.mjs"],
+    ["node", "tools/verify.mjs"]
+  ]
+}
