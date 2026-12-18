@@ -56,7 +56,11 @@ in [ECONOMY.md](ECONOMY.md).
   `src/sim/pickup-dropoff.js` (PBI 317) and `src/sim/eta-progress.js`
   (PBI 318); live composition remains planned;
 - service-zone generation and lane/route anchors are implemented as pure data
-  in `src/sim/service-zones.js` (PBI 313); passenger markers remain planned;
+  in `src/sim/service-zones.js` (PBI 313); passenger phases/occupancy/markers
+  are implemented in `src/sim/passengers.js` and the pooled Three.js layer
+  `src/world/taxi-markers.js` (PBI 319, ?9.3) with minimal live wiring for
+  projection/markers/reset; ETA/progress (PBI 318) and live ride composition
+  remain planned;
 - live fleet actors and taxi integration of the pure fleet registry (PBI 308)
   and fleet health (PBI 309) modules in `src/sim/fleet-registry.js` and
   `src/sim/fleet-health.js` remain planned;
@@ -90,8 +94,10 @@ Proposed files (except `src/sim/fleet-registry.js`, implemented in PBI 308,
 `src/sim/ride-demand.js`, implemented in PBI 314,
 `src/sim/dispatcher.js`, implemented in PBI 315,
 `src/sim/ride-fsm.js`, implemented in PBI 316,
-`src/sim/pickup-dropoff.js`, implemented in PBI 317, and
-`src/sim/eta-progress.js`, implemented in PBI 318):
+`src/sim/pickup-dropoff.js`, implemented in PBI 317,
+`src/sim/eta-progress.js`, implemented in PBI 318,
+`src/sim/passengers.js`, implemented in PBI 319, and
+`src/world/taxi-markers.js`, implemented in PBI 319):
 
 | Proposed path | Responsibility |
 | --- | --- |
@@ -100,12 +106,13 @@ Proposed files (except `src/sim/fleet-registry.js`, implemented in PBI 308,
 | `src/sim/ride-fsm.js` (implemented, PBI 316) | ride records, closed state machine, terminal reasons, verified snapshot/restore |
 | `src/sim/pickup-dropoff.js` (implemented, PBI 317) | physical pickup/dropoff gates: XZ zone/speed/dwell proof, closed reasons, one-shot events and claim release through the lifecycle |
 | `src/sim/eta-progress.js` (implemented, PBI 318) | interval ETA from the real planned stage route, closed service states/reasons, freshness checks, forward-only certified map progress with tolerance/window/direction guards, bounded read models |
-| `proposed: src/sim/taxi-service.js` | live ride composition over dispatch, lifecycle, gates and ETA/progress |
+| `src/sim/passengers.js` (implemented, PBI 319) | pure passenger phase/occupancy/visibility read model, stable P/S/D marker descriptors/omissions, duplicate-passenger guard and pooled marker controller |
+| `proposed: src/sim/taxi-service.js` | live ride composition over dispatch, lifecycle, gates, ETA/progress and passenger markers |
 | `proposed: src/sim/taxi-autopilot.js` | route-following AI taxi driver with anchor stop/dwell |
 | `src/sim/fleet-registry.js` (implemented, PBI 308) | stable taxi/civilian identities, classes and per-vehicle state |
 | `src/sim/fleet-health.js` (implemented, PBI 309) | availability facts and scenario reset |
 | `src/sim/service-zones.js` (implemented, PBI 313) | deterministic grid service zones, lane anchors, reachable routes and closed no-access reports |
-| `proposed: src/world/taxi-markers.js` | world markers `P`/`S`/`D`, passenger indicator, zone feedback |
+| `src/world/taxi-markers.js` (implemented, PBI 319) | pooled world-space marker sprites `P`/`S`/`D` and passenger indicator (built once, render-only) |
 | `proposed: src/ui/taxi-hud.js` | HUD ride strip, ETA interval, progress, phase, reason |
 | `proposed: src/ui/fleet-panel.js` | fleet/rides panel (read-only, 10 Hz, accessible) |
 | `proposed: src/core/save.js` | versioned persistence beyond sprint bests (see ECONOMY.md) |
@@ -950,8 +957,11 @@ pure CPU: no wall clock, DOM, Three.js, timers or unseeded randomness.
 
 ## 9. Passenger representation and world markers
 
-`Status: Partial` (props pack and instanced population exist; taxi passenger
-markers/passenger state do not) — `proposed: src/world/taxi-markers.js`
+`Status: Implemented (PBI 319)` — pure read model in `src/sim/passengers.js`
+and pooled Three.js layer in `src/world/taxi-markers.js`, minimally composed
+in `src/main.js` (120 Hz projection sync, render-only marker update, reset
+hooks and `?test` handles). Live ride control/autopilot composition that
+produces the ride records remains planned (PBI 321).
 
 The passenger is a read-model-driven representation, not a physical pedestrian
 system in V1. A simple character or indicator is allowed; style learning must
@@ -999,6 +1009,50 @@ never depend on passenger animation or meshes.
 - Limits: 2 markers per frame, 2 omissions, 5 accepted commands per frame, 512
   code units per identity, 64 per short label, 1024 per accessible text, 0
   V1 pedestrian actors.
+
+### 9.3 Implemented contract (PBI 319)
+
+`createPassengerState({ lifecycle?, serviceZones, tick?, sessionId?, taxiId? })`
+in `src/sim/passengers.js` is a pure `createX` factory over the PBI 316
+lifecycle read port (`activeRides()`, optional `getRide()`/`terminalRides()`/
+`stats()`) and PBI 313 service-zone port (`zone()`, `anchor()`).
+`sync(tick | { tick?, sessionId?, taxiId?, rideId? }, options?)` returns a
+frozen frame with `phase` (`WAITING_PICKUP`/`BOARDING`/`ONBOARD`/`DROPPING_OFF`/
+`NONE`), `occupancy`, `passengerVisible`, `phaseText`, `markerSummary` (`P`/
+`P+S`/`D`/empty), `markers`, `omissions`, `indicator`, `reset`/`resetReason`,
+terminal `finalText`/`terminalState` and `accessibleText`. Marker IDs are
+`passengerMarkerId(rideId, role)` (`passenger-marker:<role>:<rideId>` or a
+bounded deterministic hash); marker positions come only from real zone
+anchors. Missing zones/anchors produce frozen `ZONE_MISSING`/`ANCHOR_MISSING`
+omissions with the real zone id and no position field. `projectPassengerRide()`
+projects a single ride record without side effects; `taxiId` focus turns
+other-taxi rides foreign (`phase: NONE`, no passenger/markers). Duplicate active
+rides for the same taxi/request/assignment are ignored deterministically
+(lowest `rideId` wins, counted in `duplicatesIgnored`). The first `NONE` frame
+after activity, an explicit `reset({ tick, reason? })`, a session change
+(`setSessionId`/`sync({ sessionId })`) or a lifecycle reset counter change emits
+`reset: true` once; terminal rides retain `finalText` and `rideId` until a
+lifecycle reset yields a frame without `rideId`, and subsequent empty `NONE`
+frames write nothing. API: `sync()`, `reset()`, `frame()`, `setLifecycle()`,
+`setServiceZones()`, `setSessionId()`, `setTaxiId()`, `projectRide()`, `tick()`,
+`stats()`, `dispose()`.
+
+`createTaxiMarkers(scene, options?)` in `src/world/taxi-markers.js` builds the
+fixed pool once (two procedurally textured sprite slots for `P`/`S`/`D` and one
+low-LOD passenger indicator, no asset pack additions) and exposes `group`,
+`update(frame, camera, { visible?, subject? })`, `clear()`, `stats()`,
+`snapshot()` and `dispose()`. Updates mutate only pooled transforms/visibility
+and never create Three.js resources; the pure controller
+`createPassengerMarkerPool(backend, options?)` in `src/sim/passengers.js`
+reuses marker slots by stable ID, enforces the 5-command frame budget, hides
+behind-camera markers at their real anchor and hides the taxi indicator when no
+real taxi subject pose is supplied. `src/main.js` syncs `sim.passengers` on the
+fixed 120 Hz tick, updates `sim.passengerMarkers` render-only in `sync(dt)` with
+HUD/photo/cinema visibility, resets on the Home scenario reset, and exposes
+`sim.passengers`/`sim.passengerMarkers` plus `sim.data().passenger*` fields;
+the base HUD paints the active passenger phase/occupancy strip from the read
+model. Live ride creation/dispatch composition that drives this projection
+remains PBI 321, so in normal free drive the frame stays `NONE`.
 
 ---
 
@@ -1156,6 +1210,9 @@ impossible.
   missing or blocked route.
 - Shows passenger state `P`/`P+S`/`D` consistently with markers; no active ride
   leaves the free-drive HUD unchanged (implemented base HUD layout remains).
+  PBI 319 provides the agent read-model fields (`phase`, `occupancy`,
+  `markerSummary`) and paints a compact passenger strip from `app.passengers`
+  when a ride is active; the full ride/ETA strip remains planned for PBI 347.
 - Adaptive cadence ≤10 Hz (every 12 ticks) for text, while progress/ETA values
   update from authoritative snapshots; drift/race/finish overlays keep
   precedence in race modes.

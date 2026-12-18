@@ -7,7 +7,8 @@
  * Invariants: canvas backing store follows devicePixelRatio while layout uses
  *   the scaled W/H set by resize(); DOM ids come from index.html; no THREE.
  * Contract: createHud(app) -> {resize, draw, panel, key}; app supplies params,
- *   options, race, state, ui, autopilot, data(), action() and pause().
+ *   options, race, state, ui, autopilot, data(), action() and pause(), plus the
+ *   optional passenger read model handle `passengers` (PBI 319).
  */
 const tau=Math.PI*2,rad=Math.PI/180,abs=Math.abs,min=Math.min,max=Math.max,floor=Math.floor;
 const amber='#ffb34e',cyan='#58f5e9',white='#fff',dim='#c6d3df',dark='#0c1725';
@@ -202,6 +203,12 @@ export function createHud(app){
     text(weatherLabel,right,my+23,11.5,800,dim,'right',false,1.5);
     weather(right-146,my+13,ui.rain);
     if(ui.points)text(ui.points.toLocaleString('en-US')+'  DRIFT PTS',right,my+48,12,900,amber,'right',true,1);
+  }
+  const passenger=app.passengers?.frame?.();
+  if(passenger&&passenger.phase&&passenger.phase!=='NONE'){
+    const label='PASSENGER  '+passenger.phase+'  OCC '+passenger.occupancy+'  ['+(passenger.markerSummary||'-')+']';
+    shade(W/2,32,232,38,.62);
+    text(label,W/2,32,12,800,white,'center',false,1.15);
   }
   if(p.fps){
     const a=app.data(),x=W-m,y=my+101;
