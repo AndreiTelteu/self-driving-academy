@@ -1,0 +1,11 @@
+{
+  "id": "315",
+  "criteriaSatisfied": true,
+  "result": "Pure 315-dispatcher-v1 module in src/sim/dispatcher.js over service zones/real planner, ride-demand queue, fleet registry and explicit position/request ports: real pickup+dropoff leg cost recomputed at assignment, minimum pickupCostSeconds with stable vehicleId tie-break, unavailable/player-driven/claimed/civilian filtering, FIFO queue-head blocking, permanent TRIP_UNREACHABLE rejection journal, all-or-nothing per-step assignment/search budgets, idempotent claims/releases with closed release reason table and next statuses, keepPlayerClaims, reset/dispose, frozen read models and direct fleet-health dispatcher port compatibility. 22 deterministic tests and updated docs/CODE_MAP.",
+  "limitations": "Pure domain module not wired into main.js/live loop yet (live rides/takeover remain PBI 321). TRIP_UNREACHABLE removes the queue head via demand dequeue() because ride-demand has no separate discard API; permanent rejection recorded in dispatcher rejection journal. No browser smoke run because no runtime/UI changes.",
+  "checks": [
+    ["node", "tools/test.mjs", "dispatcher"],
+    ["node", "tools/test.mjs"],
+    ["node", "tools/verify.mjs"]
+  ]
+}
