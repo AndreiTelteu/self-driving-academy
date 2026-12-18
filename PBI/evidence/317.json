@@ -1,0 +1,11 @@
+{
+  "id": "317",
+  "criteriaSatisfied": true,
+  "result": "Pure physical pickup/dropoff gates in src/sim/pickup-dropoff.js over PBI 316 ride FSM and PBI 313 service zones: single evaluate with closed check order (tick/ride/claimed taxi/already-completed/terminal/trip state/inclusive XZ zone/speed <=0.3 m/s/360-interval 120 Hz dwell with 0.05 m displacement tolerance), WRONG_ZONE for neighbor/dropoff-only/incompatible/missing zones and NOT_AT_PICKUP/NOT_AT_DROPOFF outside zones, proof reset on leave/speed/movement/gap/stale tick, foreign-taxi non-interference, stable request-derived event IDs with one-shot ARRIVED/PICKUP_COMPLETE/ARRIVED_DROPOFF/DROPOFF_COMPLETE events, exact claim release with COMPLETED at dropoff, retained bounded duplicate replay (FIFO 128) with no second event/release and reset/dispose not releasing claims. 21 deterministic tests and updated docs/CODE_MAP.",
+  "limitations": "Pure domain module not wired into live main.js frame loop; ETA/progress, passenger markers, taxi autopilot and live rides/takeover composition remain PBI 318-321. No browser smoke run because no runtime/UI changes.",
+  "checks": [
+    ["node", "tools/test.mjs", "pickup-dropoff"],
+    ["node", "tools/test.mjs"],
+    ["node", "tools/verify.mjs"]
+  ]
+}

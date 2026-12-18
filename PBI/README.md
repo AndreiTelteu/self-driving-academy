@@ -4,7 +4,7 @@
 | Autonomie și trafic | Completed | 0 | 0 | 9 / 9 | `██████████` 100% |
 | Economie și companie | C | 5 | 0 | 1 / 6 | `█░░░░░░░░░` 17% |
 | Extensii V2 | G | 3 | 0 | 0 / 3 | `░░░░░░░░░░` 0% |
-| Flotă și taxi | B | 4 | 1 | 8 / 13 | `██████░░░░` 62% |
+| Flotă și taxi | B | 4 | 0 | 9 / 13 | `██████░░░░` 69% |
 | Fundație | Completed | 0 | 0 | 2 / 2 | `██████████` 100% |
 | Haos și conținut | F | 4 | 0 | 0 / 4 | `░░░░░░░░░░` 0% |
 | Interfață | B, C, D, E | 5 | 0 | 3 / 8 | `███░░░░░░░` 38% |
@@ -12,7 +12,7 @@
 | Moduri și learning | Completed | 0 | 0 | 10 / 10 | `██████████` 100% |
 | Persistență | E | 4 | 0 | 3 / 7 | `████░░░░░░` 43% |
 | Release | F, G | 2 | 0 | 0 / 2 | `░░░░░░░░░░` 0% |
-| Total | - | 28 | 2 | 42 / 72 | `█████░░░░░` 58% |
+| Total | - | 28 | 1 | 43 / 72 | `█████░░░░░` 60% |
 <!-- loop-pbi:progress:end -->
 
 # Backlog Kanban SHUTO / EDENFALL
