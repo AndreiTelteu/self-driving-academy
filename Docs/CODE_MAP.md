@@ -214,6 +214,11 @@ V1 per-key style estimators for the 24 initial learning target (M) keys: speed/p
 - Exports: `listEstimators()`, `getEstimator()`, `validateEstimatorCandidate()`, `validateEstimatorCandidates()`, `toConfidenceCandidate()`, `estimateKey()`, `estimateSpeedPacing()`, `estimateLongitudinal()`, `estimateFollowing()`, `estimateSignals()`, `estimateStopYield()`, `estimateLaneChange()`, `estimateAll()`, `ESTIMATORS_VERSION`, `ESTIMATORS_SCHEMA_VERSION`, `ESTIMATORS_UNITS`, `ESTIMATORS_TICK_HZ`, `ESTIMATORS_FIXED_DT`, `ESTIMATOR_FAMILIES`, `ESTIMATOR_STATUS`, `ESTIMATOR_BOUNDS`, `STOP_CAUSES`, `ESTIMATOR_LIMITS`, `SEDAN_REFERENCE_CLASS`, `ESTIMATOR_REASONS`, `ESTIMATORS`, `estimateStopAndYield`
 - Imports: `./events.js`, `./opportunities.js`, `./parameters.js`, `./evidence.js`, `./telemetry.js`
 
+### `src/sim/eta-progress.js`
+Deterministic ETA interval and forward-only certified route progress.
+- Exports: `EtaProgressError()`, `createEtaProgress()`, `ETA_PROGRESS_VERSION`, `ETA_PROGRESS_SCHEMA_VERSION`, `ETA_PROGRESS_UNITS`, `ETA_PROGRESS_TICK_HZ`, `ETA_PROGRESS_STATUSES`, `ETA_SERVICE_STATES`, `ETA_SERVICE_FACTORS`, `ETA_PROGRESS_REASONS`, `ETA_PROGRESS_RULES`, `ETA_PROGRESS_LIMITS`, `ETA_PROGRESS_ERROR_REASONS`
+- Imports: `./ride-fsm.js`
+
 ### `src/sim/events.js`
 Validated event bus and deterministic fixed-120-Hz scheduler.
 - Exports: `parseEventJSON()`, `defineEventType()`, `validateEvent()`, `createEventBus()`, `entityPhase()`, `ticksForFrequency()`, `frequencyForTicks()`, `phaseOffsetTicks()`, `isTickDue()`, `createScheduler()`, `EVENT_VERSION`, `TICK_HZ`, `FIXED_DT`, `DECISION_CADENCE_TICKS`, `ANALYSIS_CADENCE_TICKS`, `CONTEXT_CACHE_TICKS`, `ENTITY_PHASE_COUNT`, `EVENT_LIMITS`, `EVENT_REASON`
