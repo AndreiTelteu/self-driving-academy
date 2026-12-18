@@ -45,7 +45,7 @@ Most of the planned systems in those files do not exist in `src/` yet;
 `src/sim/fleet-registry.js` (PBI 308), `src/sim/fleet-health.js` (PBI 309),
 `src/sim/traffic-presentation.js` (PBI 312, pure actor->instanced traffic
 presentation planner), `src/sim/service-zones.js` (PBI 313), `src/sim/ride-demand.js` (PBI 314),
-`src/sim/dispatcher.js` (PBI 315),
+`src/sim/dispatcher.js` (PBI 315), `src/sim/ride-fsm.js` (PBI 316),
 `src/sim/learning.js` (PBI 297), `src/sim/missions.js` (PBI 328, pure mission
 tracker foundation) and `src/sim/progress.js` (PBI 329, pure PlayerProgress
 micro-XP ledger, levels, active-time exclusions, mission reward settlement/
@@ -295,7 +295,13 @@ reads the same overlay state.
   blocking and permanent `TRIP_UNREACHABLE` rejection, idempotent claims and
   releases with the closed release-reason/next-status table, bounded
   release/rejection journals, per-step assignment/route-search budgets, player
-  claim policy and reset/dispose; pure module not yet wired live).
+  claim policy and reset/dispose; pure module not yet wired live), and
+  `ride-fsm` (PBI 316: pure closed ride lifecycle over the dispatcher
+  claim/release port: TO_PICKUP -> PICKUP -> TO_DROPOFF -> DROPOFF -> COMPLETED
+  plus FAILED/CANCELLED with closed reasons, stable ride/transition IDs, eventId
+  replay/conflict idempotency, monotonic ticks, exact terminal claim release,
+  verified active-only snapshot/restore, bounded limits, reset/dispose and
+  fleet-health lifecycle port compatibility; not yet wired live).
 - **world** — `city` (retail fabric, 4096² procedural atlas, plots), `streets`
   (kerbs, sidewalks, signals, vending, viaduct, 2048² street atlas), `arcology`
   (Senbon/Suiren towers, arcades, skybridges), `tidal` (cliffs, canal, cascades,
