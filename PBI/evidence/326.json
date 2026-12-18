@@ -1,0 +1,11 @@
+{
+  "id": "326",
+  "criteriaSatisfied": true,
+  "result": "Pure separate company finance ledger in src/sim/company-finance.js: versioned cost schedule (costs-sda-v1) with four immutable per-ride category lines (ENERGY/MAINTENANCE/INCIDENT/SERVICE), idempotent rideId key (duplicate DUPLICATE changes nothing/no double cost or profit), signed explicit adjustments linked to original entry (including SERVICE_NOT_DELIVERED for passenger-less cancellation), monthly fixed INSURANCE/SALARIES/LICENSES applied once per simulated month with zero-ride months as real AVAILABLE negative-profit buckets (never NO_DATA), revenue copied read-only from accepted settlement, netCost = grossCost + adjustments, profit = revenue - netCost, cash clamped at zero with separately reported uncovered loss, separate versioned investments not reducing operating profit, bounded FIFO capacity, atomic tamper-rejecting snapshot/restore, reset/preserveStats/dispose, deterministic replay. Structural counters historyScans/xpWrites/economyWrites: 0 and investmentWrites only for investments; no negative-profit path to XP/profile/level. 18 deterministic tests, docs and regenerated CODE_MAP.",
+  "limitations": "Pure domain module only; not wired into main.js, runtime composition, durable persistence or UI panels. Company evolution (levels/offers/upgrades/modifiers) remains planned. Default rates are authored provisional versioned calibration, not market-confirmed; monthly fixed costs require explicit applyFixedCosts per simulated month (not auto-applied by recordRideCost). No UI/runtime changes, so no browser smoke test required.",
+  "checks": [
+    ["node", "tools/test.mjs", "company-finance"],
+    ["node", "tools/test.mjs"],
+    ["node", "tools/verify.mjs"]
+  ]
+}
