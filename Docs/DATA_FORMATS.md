@@ -993,3 +993,81 @@ path. Exported constants/helpers: `rideFsmId()`, `rideTransitionId()`,
 `RIDE_PROGRESS_TRANSITIONS`, `RIDE_TRANSITION_TABLE`, `RIDE_FAILURE_REASONS`,
 `RIDE_CANCELLATION_REASONS`, `RIDE_RELEASE_REASONS`, `RIDE_FSM_LIMITS`,
 `RIDE_FSM_DEFAULTS`, `RIDE_FSM_ERROR_REASONS`, `RideFsmError`.
+
+## 13. Pickup/dropoff gates (`317-pickup-dropoff-v1`)
+
+`src/sim/pickup-dropoff.js` (PBI 317) is the pure physical pickup/dropoff gate
+contract over the PBI 316 ride lifecycle FSM and PBI 313 service zones. It is
+pure CPU ES module code (no Three.js, DOM, wall clock, timers or unseeded
+randomness) and is not yet wired into the live frame loop.
+
+### 13.1 Rules, check order and reasons
+
+Thresholds are the documented provisional service rules: `tickRateHz = 120`,
+`speedThresholdMps = 0.3` (inclusive, speed magnitude),
+`dwellTicks = 360` (3.0 s measured as tick intervals) and
+`displacementToleranceM = 0.05` (inclusive max XZ movement between consecutive
+observations). Zone membership uses boundary-inclusive point-in-polygon XZ over
+the real assignment zone (`ride.pickupZoneId` for pickup,
+`ride.dropoffZoneId` for dropoff); there is no radius around a marker. Closed
+check order: tick freshness (module last observed tick, lifecycle tick, ride
+`updatedTick`) -> ride existence -> claimed taxi -> already boarded/completed
+(retained completion replay) -> terminal state -> trip state -> zone -> speed ->
+dwell. Closed decisions are `PENDING`, `ACCEPTED`, `REJECTED`; closed reasons
+are `STALE_TICK`, `WRONG_RIDE`, `FOREIGN_VEHICLE`, `RIDE_NOT_ON_TRIP`,
+`WRONG_ZONE`, `NOT_AT_PICKUP`, `NOT_AT_DROPOFF`, `TOO_FAST`, `NOT_STATIONARY`.
+
+A missing/malformed/kind-or-`TAXI`-access-incompatible target zone or a
+position inside another real service zone is `WRONG_ZONE` (the latter also
+reports `neighborZoneId`); a position outside every service zone is
+`NOT_AT_PICKUP`/`NOT_AT_DROPOFF`. The first stationary observation in the
+correct zone starts proof at 0; consecutive ticks continue only for the same
+taxi with speed at or below threshold and inclusive displacement tolerance.
+360 completed intervals emits completion; 359 is insufficient. Leaving the
+zone, wrong zone, exceeding speed, exceeding displacement, a missing tick or a
+stale tick resets proof; a foreign taxi never consumes or resets another ride's
+proof. Repeating the exact observation at the same tick returns the previous
+decision with `duplicate: true` and no double counting; a conflicting same-tick
+observation for the same claimed taxi is `STALE_TICK`.
+
+### 13.2 Decision, events and API
+
+`createPickupDropoffGates({ lifecycle, serviceZones, tick? })` accepts the ride
+FSM port (`getRide(rideId)`, `applyEvent({ rideId, event, eventId, tick })`,
+optional `tick()`) and service-zone port (`zone(zoneId)`, `zones()`).
+`evaluate({ rideId, taxiId, stage, tick, x, z, speedMps })` is the single
+evaluation function for manual and autonomous control (there is no mode field;
+unknown fields/options are rejected). It returns frozen `{ version:
+'317-pickup-dropoff-v1', schemaVersion: 1, status, reason, duplicate, rideId,
+requestId, taxiId, stage, state, tick, zoneId, zoneMatched, neighborZoneId,
+dwellTicks, dwellRequiredTicks, dwellRemainingTicks, dwellDurationS, arrived,
+completed, events, transition, release, detail }`.
+
+Stable event IDs derived from `requestId`: `pickup-arrived:<requestId>`,
+`pickup-boarded:<requestId>`, `dropoff-arrived:<requestId>`,
+`dropoff-complete:<requestId>` (bounded hash fallback if the readable form
+would exceed 256 code units). First valid stationary observation writes
+`ARRIVED_PICKUP` (`TO_PICKUP -> PICKUP`) or `ARRIVED_DROPOFF`
+(`TO_DROPOFF -> DROPOFF`); the 360-interval boundary writes `PICKUP_COMPLETE`
+(`PICKUP -> TO_DROPOFF`, claim kept) or `DROPOFF_COMPLETE`
+(`DROPOFF -> COMPLETED`, exact claim released with `COMPLETED` by the
+lifecycle). Completion does not mutate ride costs/zones/routes. Lifecycle
+refusal errors (e.g. missing claim at dropoff completion) propagate without
+committing local proof/completion state. Completed stages are retained (FIFO
+128) so replays return the same transition and `release` with `duplicate: true`
+and cannot complete twice.
+
+API: `evaluate()`, `getProof(rideId, stage)`, `tick()`, `stats()`,
+`reset({ tick, preserveStats })`, `dispose()`. `reset` clears proofs, retained
+completions and cached observations, keeps tick monotonic and never releases
+claims; `dispose()` is idempotent and never releases claims. Limits: 64 active
+proofs, 128 retained boardings/completions, 128 cached observations, 256
+polygon vertices, 512 code units per identity. Exported constants/helpers:
+`createPickupDropoffGates()`, `pickupDropoffEventId()`,
+`PICKUP_DROPOFF_VERSION`, `PICKUP_DROPOFF_SCHEMA_VERSION`,
+`PICKUP_DROPOFF_UNITS`, `PICKUP_DROPOFF_TICK_HZ`, `PICKUP_DROPOFF_STAGES`,
+`PICKUP_DROPOFF_STAGE_LIST`, `PICKUP_DROPOFF_RULES`,
+`PICKUP_DROPOFF_STATUSES`, `PICKUP_DROPOFF_REASONS`,
+`PICKUP_DROPOFF_EVENT_KINDS`, `PICKUP_DROPOFF_EVENT_NAMES`,
+`PICKUP_DROPOFF_LIMITS`, `PICKUP_DROPOFF_ERROR_REASONS`,
+`PickupDropoffError`.

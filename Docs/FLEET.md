@@ -108,6 +108,14 @@ become on top of the current Three.js base in
   release, verified active-only snapshot/restore and bounded limits). It
   satisfies the fleet-health lifecycle port (`tick`, `activeRides`, `closeRide`,
   `reset`) directly and is not yet wired into live composition.
+- `src/sim/pickup-dropoff.js` (`Status: Implemented in base`, PBI 317): pure
+  physical pickup/dropoff gates over the ride FSM and service zones
+  (boundary-inclusive XZ zone membership, neighbor/wrong-kind refusal,
+  inclusive 0.3 m/s speed threshold, 360-interval 120 Hz stationary dwell proof
+  with displacement tolerance and reset on leave/speed/movement/gap/stale tick,
+  closed reasons/check order, one-shot events with stable IDs, exact claim
+  release at dropoff, retained duplicate replay and bounded reset/dispose). It is
+  not yet wired into live composition.
 - `src/sim/modes.js` (`Status: Partial`, PBI 290): pure control authority
   and mode controller (six `AUTO`/`MANUAL`/`LEARNING` transitions, one `PLAYER`
   seat, selection/camera separation, vehicle-change release, same-tick segment

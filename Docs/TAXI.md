@@ -49,13 +49,14 @@ in [ECONOMY.md](ECONOMY.md).
 
 `Status: Planned` — not present in the base:
 
-- ride requests/schedule, the bounded demand queue, taxi dispatch with claims
-  and the ride lifecycle FSM are implemented as pure data in
-  `src/sim/ride-demand.js` (PBI 314), `src/sim/dispatcher.js` (PBI 315) and
-  `src/sim/ride-fsm.js` (PBI 316); live composition remains planned;
+- ride requests/schedule, the bounded demand queue, taxi dispatch with claims,
+  the ride lifecycle FSM and physical pickup/dropoff gates are implemented as
+  pure data in `src/sim/ride-demand.js` (PBI 314), `src/sim/dispatcher.js`
+  (PBI 315), `src/sim/ride-fsm.js` (PBI 316) and `src/sim/pickup-dropoff.js`
+  (PBI 317); live composition remains planned;
 - service-zone generation and lane/route anchors are implemented as pure data
-  in `src/sim/service-zones.js` (PBI 313); pickup/dropoff gate proofs,
-  ETA/progress and passenger markers remain planned;
+  in `src/sim/service-zones.js` (PBI 313); ETA/progress and passenger markers
+  remain planned;
 - live fleet actors and taxi integration of the pure fleet registry (PBI 308)
   and fleet health (PBI 309) modules in `src/sim/fleet-registry.js` and
   `src/sim/fleet-health.js` remain planned;
@@ -87,15 +88,17 @@ rules in [ARCHITECTURE.md](ARCHITECTURE.md):
 Proposed files (except `src/sim/fleet-registry.js`, implemented in PBI 308,
 `src/sim/service-zones.js`, implemented in PBI 313,
 `src/sim/ride-demand.js`, implemented in PBI 314,
-`src/sim/dispatcher.js`, implemented in PBI 315, and
-`src/sim/ride-fsm.js`, implemented in PBI 316):
+`src/sim/dispatcher.js`, implemented in PBI 315,
+`src/sim/ride-fsm.js`, implemented in PBI 316, and
+`src/sim/pickup-dropoff.js`, implemented in PBI 317):
 
 | Proposed path | Responsibility |
 | --- | --- |
 | `src/sim/ride-demand.js` (implemented, PBI 314) | deterministic ride request plan, validation, bounded FIFO queue |
 | `src/sim/dispatcher.js` (implemented, PBI 315) | taxi availability, candidate scoring, claims and releases |
 | `src/sim/ride-fsm.js` (implemented, PBI 316) | ride records, closed state machine, terminal reasons, verified snapshot/restore |
-| `proposed: src/sim/taxi-service.js` | pickup/dropoff gate evaluation, ETA/progress, live ride composition |
+| `src/sim/pickup-dropoff.js` (implemented, PBI 317) | physical pickup/dropoff gates: XZ zone/speed/dwell proof, closed reasons, one-shot events and claim release through the lifecycle |
+| `proposed: src/sim/taxi-service.js` | ETA/progress and live ride composition |
 | `proposed: src/sim/taxi-autopilot.js` | route-following AI taxi driver with anchor stop/dwell |
 | `src/sim/fleet-registry.js` (implemented, PBI 308) | stable taxi/civilian identities, classes and per-vehicle state |
 | `src/sim/fleet-health.js` (implemented, PBI 309) | availability facts and scenario reset |
@@ -601,7 +604,9 @@ returns the original transition with `duplicate: true`; any other reuse throws
 
 ## 7. Pickup and dropoff gates
 
-`Status: Planned` — part of `proposed: src/sim/taxi-service.js`
+`Status: Implemented in base` — pure data in `src/sim/pickup-dropoff.js`
+(PBI 317) over the PBI 316 ride FSM and PBI 313 service zones; not yet wired
+into the live frame loop.
 
 One evaluation function serves manual and autonomous control identically; there
 is **no mode field** and unknown fields are rejected.
@@ -668,6 +673,72 @@ Stable event IDs are derived from `requestId`:
 - Limits: 64 active attempts, 128 retained boardings/completions for replay,
   256 polygon vertices, 512 code units per identity. `dispose()` is idempotent
   and never releases the dispatcher's claim.
+
+### 7.4 Implemented contract (PBI 317)
+
+`createPickupDropoffGates({ lifecycle, serviceZones, tick? })` is a pure
+`createX` factory over the PBI 316 ride FSM port (`getRide(rideId)`,
+`applyEvent({ rideId, event, eventId, tick })`, optional `tick()`) and the
+PBI 313 service-zone port (`zone(zoneId)`, `zones()`). `evaluate(observation)`
+is the single evaluation function for manual and autonomous control; there is
+no mode field. Observation schema:
+`{ rideId, taxiId, stage, tick, x, z, speedMps }` with `stage` `PICKUP` or
+`DROPOFF`; malformed fields, unknown fields and unknown options throw
+`PickupDropoffError` with a closed reason.
+
+Check order is tick freshness (module last observed tick, lifecycle tick, ride
+`updatedTick`) → ride existence → claimed taxi → already boarded/completed
+(retained completion replay) → terminal state → trip state → zone → speed →
+dwell. The target zone is `ride.pickupZoneId` for pickup and
+`ride.dropoffZoneId` for dropoff; a missing, malformed or kind/`TAXI`-access
+incompatible target is `WRONG_ZONE`, a position in any other real service zone
+is `WRONG_ZONE` (with `neighborZoneId`), and a position outside every service
+zone is `NOT_AT_PICKUP`/`NOT_AT_DROPOFF`. Point-in-polygon is
+boundary-inclusive XZ. Speed is compared by magnitude against the inclusive
+`0.3 m/s` threshold; exceeding it is `TOO_FAST` and resets proof. Proof starts
+at 0 on the first stationary observation in the correct zone, continues only
+for the same taxi on consecutive ticks with inclusive XZ displacement
+`<= 0.05 m`, and completes at exactly `360` tick intervals (`359` insufficient).
+Leaving the zone, wrong zone, exceeding speed, exceeding displacement, a
+missing tick or a stale tick resets proof; a foreign taxi never consumes or
+resets another ride's proof. Repeating the exact observation at the same tick
+returns the previous decision with `duplicate: true` without double counting;
+a conflicting same-tick observation for the same claimed taxi is
+`STALE_TICK`. A `reset({ tick, preserveStats })` keeps tick monotonic and clears
+proofs/retained completions without releasing claims; `dispose()` is idempotent
+and never releases claims.
+
+`evaluate` returns frozen `{ version: '317-pickup-dropoff-v1',
+schemaVersion: 1, status, reason, duplicate, rideId, requestId, taxiId, stage,
+state, tick, zoneId, zoneMatched, neighborZoneId, dwellTicks,
+dwellRequiredTicks, dwellRemainingTicks, dwellDurationS, arrived, completed,
+events, transition, release, detail }`. Closed statuses are `PENDING`,
+`ACCEPTED`, `REJECTED`; closed reasons are `STALE_TICK`, `WRONG_RIDE`,
+`FOREIGN_VEHICLE`, `RIDE_NOT_ON_TRIP`, `WRONG_ZONE`, `NOT_AT_PICKUP`,
+`NOT_AT_DROPOFF`, `TOO_FAST`, `NOT_STATIONARY`. The first valid stationary
+observation writes `ARRIVED_PICKUP`/`ARRIVED_DROPOFF` at proof start;
+completion writes `PICKUP_COMPLETE`/`DROPOFF_COMPLETE` at the 360-interval
+boundary with stable event IDs `pickup-arrived:<requestId>`,
+`pickup-boarded:<requestId>`, `dropoff-arrived:<requestId>` and
+`dropoff-complete:<requestId>`. Dropoff completion releases the exact claim
+through the lifecycle (`COMPLETED`); lifecycle refusal errors (for example a
+missing claim) propagate without committing local proof/completion state. A
+ride cannot complete pickup or dropoff twice: retained completions (FIFO 128)
+return the same transition and `release` with `duplicate: true` and emit no
+second event or release.
+
+API: `evaluate()`, `getProof(rideId, stage)`, `tick()`, `stats()`,
+`reset({ tick, preserveStats })`, `dispose()`. Exported constants/helpers:
+`createPickupDropoffGates()`, `pickupDropoffEventId()`,
+`PICKUP_DROPOFF_VERSION`, `PICKUP_DROPOFF_SCHEMA_VERSION`,
+`PICKUP_DROPOFF_UNITS`, `PICKUP_DROPOFF_TICK_HZ`, `PICKUP_DROPOFF_STAGES`,
+`PICKUP_DROPOFF_STAGE_LIST`, `PICKUP_DROPOFF_RULES`,
+`PICKUP_DROPOFF_STATUSES`, `PICKUP_DROPOFF_REASONS`,
+`PICKUP_DROPOFF_EVENT_KINDS`, `PICKUP_DROPOFF_EVENT_NAMES`,
+`PICKUP_DROPOFF_LIMITS`, `PICKUP_DROPOFF_ERROR_REASONS`,
+`PickupDropoffError`. Limits: 64 active proofs, 128 retained
+boardings/completions, 128 cached observations, 256 polygon vertices, 512 code
+units per identity.
 
 ---
 
