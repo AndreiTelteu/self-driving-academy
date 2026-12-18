@@ -1,0 +1,11 @@
+{
+  "id": "324",
+  "criteriaSatisfied": true,
+  "result": "Pure deterministic reviews module in src/sim/reviews.js: versioned reviews-v1 rating formula clamp(round(5 - delay - comfort - incident - failure + preference)) HALF_UP integer 0-5, FNV-1a 64 preference seed over (rideId, customerId), closed review-reasons-v1 incl. resolved BLOCKED_ROUTE, separated delay/comfort/incident(collisions+blocked)/failure/preference dimensions with applied penalties so a good total never masks comfort/incident confusion, exact once-derived comfort snapshot with exclusion counters, one review per evaluable ride keyed by ride-review:rideId, civilian rejection, SCENARIO_RESET/no-passenger skipped without invented rating, DUPLICATE no-rewrite, explicit acknowledged reissue preserving history/revisions with delta-only aggregates, UNAVAILABLE/NO_REVIEWS aggregate with meanRating=ratingSum/reviewCount, bounded 4096-review/8192-key FIFO registries, verified atomic snapshot/restore refusing tampering, low-level reset/dispose and structural zero XP/profile/demand side effects. 18 deterministic tests and updated docs/CODE_MAP.",
+  "limitations": "Pure domain module not wired into main.js/live ride composition; KPI bucket consumption of review deltas and live producers remain PBI 325/composition. reviews-v1 coefficients and preference distribution are provisional versioned calibration values; changing them requires a new model version that preserves history. Review consumes the exact comfort snapshot produced once by shared deriveComfortIntervals/metrics rather than raw samples. No browser smoke run because no runtime/UI changes.",
+  "checks": [
+    ["node", "tools/test.mjs", "reviews"],
+    ["node", "tools/test.mjs"],
+    ["node", "tools/verify.mjs"]
+  ]
+}
