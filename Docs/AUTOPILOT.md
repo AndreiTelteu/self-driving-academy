@@ -75,6 +75,7 @@ Status: Planned
   - `proposed: src/sim/autonomy/scheduler.js`
   - `src/sim/autonomy/live-rules.js` (implemented pure rules adapter, PBI 311; see TRAFFIC.md §3; `src/main.js` composition planned)
   - `src/sim/autonomy/scenarios.js` (implemented, PBI 307: browser-free acceptance suite)
+  - `src/sim/autonomy/taxi-autopilot.js` (implemented pure module, PBI 320: assigned-route taxi follower with anchor stop/dwell, shared policy/controller rules, blocked reroute/recovery reporting without teleport; live main composition remains PBI 321)
 - Pure modules never own physics bodies, meshes, materials, cameras, timers
   or document state. `src/main.js` constructs and wires them; any cross-domain
   handle added to `src/core/runtime.js` MUST be justified by at least two
@@ -124,6 +125,17 @@ Status: Partial
 - Base already has the fixed-step loop, player vehicle model, race routes,
   three AI rivals, HUD, minimap/atlas, photo mode and `?test` handles that the
   target stack will integrate with.
+- The pure autonomous taxi route follower/controller is implemented in
+  `src/sim/autonomy/taxi-autopilot.js` (PBI 320, tests
+  `tests/taxi-autopilot.test.mjs`, browser probe
+  `tools/probe-taxi-autopilot.mjs`): it composes the real lane graph/route
+  planner, road context, behavior FSM, cruise/following/longitudinal/lateral
+  controllers, live-rules signals/STOP/priority/yield, pickup/dropoff gates and
+  blocked recovery on the fixed 120 Hz tick, including real anchor approach at
+  2.4 m/s² (0.01 m tolerance), dwell, dropoff route resume, blocked reroute/
+  recovery reporting without teleport and ambient resume. Live fleet/main
+  composition and rendering remain planned (PBI 321); `src/sim/autopilot.js`
+  (`pursue`) remains the separate race/demo helper.
 - Target rule: an autonomy decision MUST be reproducible from declared inputs
   and tick numbers. Rendering must interpolate state, never drive decisions.
 

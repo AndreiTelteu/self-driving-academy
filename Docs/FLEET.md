@@ -116,6 +116,15 @@ become on top of the current Three.js base in
   closed reasons/check order, one-shot events with stable IDs, exact claim
   release at dropoff, retained duplicate replay and bounded reset/dispose). It is
   not yet wired into live composition.
+- `src/sim/autonomy/taxi-autopilot.js` (`Status: Implemented in base` pure
+  module, PBI 320): pure autonomous taxi route follower/controller for assigned
+  rides (real planner/lane/TURN route following, 2.4 m/s² anchor approach with
+  0.01 m stop tolerance and real 360-tick gate dwell, dropoff route resume,
+  shared live-rules signals/STOP/priority/yield, blocked-route planner reroute/
+  recovery reporting without teleport and ambient resume on terminal), verified
+  by deterministic tests and `tools/probe-taxi-autopilot.mjs`. Live fleet/main
+  composition remains planned (PBI 321); the race/demo `src/sim/autopilot.js`
+  stays separate.
 - `src/sim/modes.js` (`Status: Partial`, PBI 290): pure control authority
   and mode controller (six `AUTO`/`MANUAL`/`LEARNING` transitions, one `PLAYER`
   seat, selection/camera separation, vehicle-change release, same-tick segment

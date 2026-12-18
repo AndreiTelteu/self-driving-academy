@@ -1071,3 +1071,61 @@ polygon vertices, 512 code units per identity. Exported constants/helpers:
 `PICKUP_DROPOFF_EVENT_KINDS`, `PICKUP_DROPOFF_EVENT_NAMES`,
 `PICKUP_DROPOFF_LIMITS`, `PICKUP_DROPOFF_ERROR_REASONS`,
 `PickupDropoffError`.
+
+## 14. Taxi autopilot (`320-taxi-autopilot-v1`)
+
+`src/sim/autonomy/taxi-autopilot.js` (PBI 320, pure module) exports
+`createTaxiAutopilot(options)` and closed constants
+(`TAXI_AUTOPILOT_VERSION = '320-taxi-autopilot-v1'`, `schemaVersion: 1`,
+`units: 'SI'`, `tickHz: 120`, defaults/limits/stages/statuses/reasons/event
+types/error reasons, `TaxiAutopilotError`). Options:
+`sessionId`, `taxiId`, `serviceZones`, `lifecycle`, `start: { laneId,
+longitudeM, lateralOffsetM?, speedMps? }`, optional `initialTick`,
+`worldEpoch`, `incarnation`, `classId` (`sedan`/`compact`), `vehicle`,
+`planner`, `rules`, `liveRulesOptions`, `signalPrograms`, `stopLines`,
+`stopRulesOptions`, `priorityPolicy`, `allWayIntersections`,
+`allowRecoveryEscalation`, `gates`, `profile`/`profileId`/`profileVersionId`,
+`ambientDestination` (`{ laneId }`/`{ zoneId }`, optional), and
+`contextCompleteness` (explicit authoritative completeness booleans; the
+default is all false so missing observations never become evidence of
+completeness). Internal `roadContext`/live-rules/gates/behavior FSM/
+longitudinal controller/planner are owned when not injected.
+
+`assignRide(assignment)` attaches a real active ride from the injected PBI 316
+lifecycle whose taxi/request/assignment match; it returns a frozen
+`{ ok, reason, ... }` outcome (`NO_ACTIVE_RIDE`, `FOREIGN_TAXI`,
+`ASSIGNMENT_MISMATCH`, `RIDE_TERMINAL`, `ROUTE_ACTIVE`,
+`TRANSITION_IN_PROGRESS`, `ZONE_MISSING`, `ANCHOR_MISSING`, `WRONG_ZONE_KIND`,
+`ROUTE_UNAVAILABLE`, `ROUTE_INVALID`, `ANCHOR_NOT_ON_ROUTE`, `ANCHOR_BEHIND`,
+`ROUTE_GEOMETRY_INVALID`, `OK`). The real assignment pickup route is adopted
+when it starts on the current lane and ends on the real pickup anchor lane,
+otherwise the real planner is queried from the current lane; on boarding the
+real dropoff route is commanded from the current lane to the dropoff anchor
+lane. No position is skipped or teleported.
+
+`step(tick, { vehicles?, blockedLaneIds?, blockedLaneAheadId?, routeBlocked? }?)`
+must be called on consecutive 120 Hz ticks starting at `initialTick` and returns
+a deeply frozen bounded read model:
+`{ version, schemaVersion, units, tick, taxiId, incarnation, status, pose: { x,
+y, z, headingRad, yaw, laneId, longitudeM, lateralOffsetM, speedMps, connector },
+route, service, behavior, rules, decision, control, recovery, events }`.
+`route` has `{ kind: 'SERVICE'|'AMBIENT', stage, status, path, laneCount,
+routeIndex, laneId, originLaneId, destination, estimatedCostSeconds,
+costVersion, graphVersion, progressM, totalLengthM, anchor, anchorProgressM,
+distanceToAnchorM, blockedLaneAheadId, blockedLaneIds, replans }` or `null`.
+`service` has `{ active, terminal, rideId, requestId, assignmentId, state,
+stage, pickupZoneId, dropoffZoneId, targetZoneId, targetAnchorId, targetLaneId,
+anchorStopped, anchorStopTick, distanceToAnchorM, routeMissingReason,
+terminalReason, releaseReason, completedTick, dwellTicks, dwellRequiredTicks,
+dwellRemainingTicks, gate }` using the PBI 317 gate decision summary.
+`control` exposes the shared longitudinal/lateral controller outputs, target
+speed, anchor target, rule-stop distance, guard, `anchorDecelerationMps2:
+2.4`, `stopToleranceM: 0.01`, `anchored`, `ruleStopped` and `hold`. `recovery`
+is the compact blocked-recovery decision (`teleportsVehicle: false`, optional
+`reroute`/`roadProof`, `requiresAuthority`, `nextState`). `events` carries this
+tick's bounded event records; `events()` returns the bounded 64-entry journal;
+`stats()` returns counters; `read()` returns the last read model. `setProfile()`
+validates and swaps the published profile version; `reset({ tick,
+preserveStats? })` requires no active service ride and keeps tick monotonic;
+`dispose()` is idempotent and never releases claims. `src/sim/autopilot.js`
+(`pursue`) remains the separate race/demo helper.

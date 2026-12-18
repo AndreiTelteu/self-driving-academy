@@ -49,7 +49,9 @@ presentation planner), `src/sim/service-zones.js` (PBI 313), `src/sim/ride-deman
 `src/sim/pickup-dropoff.js` (PBI 317), `src/sim/eta-progress.js` (PBI 318),
 `src/sim/passengers.js` (PBI 319, passenger read model + pooled marker
 controller), `src/world/taxi-markers.js` (PBI 319, pooled Three.js marker
-sprites and passenger indicator),
+sprites and passenger indicator), `src/sim/autonomy/taxi-autopilot.js`
+(PBI 320, pure autonomous taxi route follower and anchor stop/dwell
+controller),
 `src/sim/learning.js` (PBI 297), `src/sim/missions.js` (PBI 328, pure mission
 tracker foundation) and `src/sim/progress.js` (PBI 329, pure PlayerProgress
 micro-XP ledger, levels, active-time exclusions, mission reward settlement/
@@ -397,13 +399,20 @@ reads the same overlay state.
   progress with earlier/ambiguous-segment refusal, closed reasons, planner
   signature/stage-load freshness, `ARRIVED`/terminal handling, bounded
   active/last estimates and `referenceDuration` read model; not yet wired live),
-  and `passengers` (PBI 319: pure passenger phase/occupancy/visibility read model
+  `passengers` (PBI 319: pure passenger phase/occupancy/visibility read model
   from the ride FSM/service-zone ports with stable P/S/D marker descriptors,
   missing-zone/anchor omissions, foreign-taxi refusal, duplicate-passenger
   guard, terminal final text/single reset frame and a pooled marker controller
   with a 5-command frame budget; consumed by `world/taxi-markers.js` and
   minimally wired in `src/main.js`, while live ride events composition remains
-  PBI 321).
+  PBI 321), and `taxi-autopilot` (PBI 320: pure autonomous taxi route follower
+  over the real planner/lane geometry with 2.4 m/s? anchor approach, 0.01 m
+  stop tolerance, real gate dwell, dropoff route resume, live-rules signals/
+  STOP/priority/yield, blocked planner reroute/recovery reporting without
+  teleport, ambient resume on terminal, deterministic 120 Hz stepping and a
+  bounded frozen read model; live main/fleet composition remains PBI 321 and
+  `src/sim/autopilot.js` stays the separate race/demo helper; not yet wired
+  live).
 - **world** — `city` (retail fabric, 4096² procedural atlas, plots), `streets`
   (kerbs, sidewalks, signals, vending, viaduct, 2048² street atlas), `arcology`
   (Senbon/Suiren towers, arcades, skybridges), `tidal` (cliffs, canal, cascades,

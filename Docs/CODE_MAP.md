@@ -171,6 +171,11 @@ Authored STOP lines, approach/opportunity selection and stop-proof producer (PBI
 - Exports: `deriveStopOpportunityId()`, `createStopRules()`, `STOP_RULES_VERSION`, `STOP_RULES_DEFAULTS`, `STOP_RULES_LIMITS`, `STOP_LINE_KINDS`, `STOP_RULE_EVENT_TYPES`, `STOP_RULES_STATUS`, `STOP_RULES_REASON`
 - Imports: `../events.js`, `./semantic-map.js`, `./lane-graph.js`
 
+### `src/sim/autonomy/taxi-autopilot.js`
+Pure autonomous taxi route follower and anchor stop/dwell controller (PBI 320, TAXI.md §10.2, AUTOPILOT.md §2–§7).
+- Exports: `TaxiAutopilotError()`, `createTaxiAutopilot()`, `TAXI_AUTOPILOT_VERSION`, `TAXI_AUTOPILOT_SCHEMA_VERSION`, `TAXI_AUTOPILOT_UNITS`, `TAXI_AUTOPILOT_TICK_HZ`, `TAXI_AUTOPILOT_FIXED_DT`, `TAXI_AUTOPILOT_DEFAULTS`, `TAXI_AUTOPILOT_LIMITS`, `TAXI_AUTOPILOT_STAGES`, `TAXI_AUTOPILOT_STATUSES`, `TAXI_AUTOPILOT_REASONS`, `TAXI_AUTOPILOT_EVENT_TYPES`, `TAXI_AUTOPILOT_ERROR_REASONS`
+- Imports: `../events.js`, `./route-planner.js`, `./road-context.js`, `./behavior-fsm.js`, `./blocked-recovery.js`, `./cruise-targets.js`, `./following.js`, `./longitudinal.js`, `./lateral.js`, `./live-rules.js`, `./policy-profile.js`, `../parameters.js`, `../pickup-dropoff.js`, `../ride-fsm.js`, `../service-zones.js`, `../fleet-actors.js`
+
 ### `src/sim/autonomy/yield-policy.js`
 Pure deterministic yield accept/refuse policy, all-way queue rules and deadlock/stagnation detection for recovery (PBI 306, AUTOPILOT.md §7.5, TRAFFIC.md §3.3–§3.7).
 - Exports: `readYieldPolicyParameters()`, `evaluateYieldPolicy()`, `yieldBehaviorFacts()`, `evaluateAllWayQueue()`, `evaluateYieldStagnation()`, `YIELD_POLICY_VERSION`, `YIELD_POLICY_PARAMETER_KEYS`, `YIELD_POLICY_DEFAULTS`, `YIELD_POLICY_LIMITS`, `YIELD_POLICY_STATUS`, `YIELD_POLICY_REASON`, `YIELD_POLICY_DIAGNOSTIC`, `YIELD_ACTOR_STATUS`, `YIELD_PRIORITY_RELATION`, `YIELD_COVERAGE_KIND`, `YIELD_QUEUE_STATUS`, `YIELD_QUEUE_ACTION`, `YIELD_QUEUE_REASON`, `YIELD_RECOVERY_STATE`, `YIELD_RECOVERY_ACTION`, `YIELD_RECOVERY_REASON`, `YIELD_HOLD_KIND`
