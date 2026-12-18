@@ -46,7 +46,7 @@ Most of the planned systems in those files do not exist in `src/` yet;
 `src/sim/traffic-presentation.js` (PBI 312, pure actor->instanced traffic
 presentation planner), `src/sim/service-zones.js` (PBI 313), `src/sim/ride-demand.js` (PBI 314),
 `src/sim/dispatcher.js` (PBI 315), `src/sim/ride-fsm.js` (PBI 316),
-`src/sim/pickup-dropoff.js` (PBI 317),
+`src/sim/pickup-dropoff.js` (PBI 317), `src/sim/eta-progress.js` (PBI 318),
 `src/sim/learning.js` (PBI 297), `src/sim/missions.js` (PBI 328, pure mission
 tracker foundation) and `src/sim/progress.js` (PBI 329, pure PlayerProgress
 micro-XP ledger, levels, active-time exclusions, mission reward settlement/
@@ -319,7 +319,15 @@ reads the same overlay state.
   movement/gap/stale tick, closed reason/check order, one-shot
   ARRIVED/PICKUP_COMPLETE/ARRIVED_DROPOFF/DROPOFF_COMPLETE events with stable
   IDs, exact claim release at dropoff, retained duplicate replay, reset/dispose
-  and bounded limits; not yet wired live).
+  and bounded limits; not yet wired live), and `eta-progress` (PBI 318: pure
+  ETA interval and forward-only certified route progress over the ride FSM, lane
+  graph/planner and service-zone anchors: planned lane-time distribution from
+  stored `costSeconds`, junction gaps as distance without planned time, closed
+  `FREE_FLOW`/`CONGESTED`/`BLOCKED` service factors, interval ETA independent of
+  instantaneous speed, 4 m reprojection window/direction guards, monotonic
+  progress with earlier/ambiguous-segment refusal, closed reasons, planner
+  signature/stage-load freshness, `ARRIVED`/terminal handling, bounded
+  active/last estimates and `referenceDuration` read model; not yet wired live).
 - **world** — `city` (retail fabric, 4096² procedural atlas, plots), `streets`
   (kerbs, sidewalks, signals, vending, viaduct, 2048² street atlas), `arcology`
   (Senbon/Suiren towers, arcades, skybridges), `tidal` (cliffs, canal, cascades,

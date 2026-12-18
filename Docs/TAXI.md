@@ -50,13 +50,13 @@ in [ECONOMY.md](ECONOMY.md).
 `Status: Planned` — not present in the base:
 
 - ride requests/schedule, the bounded demand queue, taxi dispatch with claims,
-  the ride lifecycle FSM and physical pickup/dropoff gates are implemented as
-  pure data in `src/sim/ride-demand.js` (PBI 314), `src/sim/dispatcher.js`
-  (PBI 315), `src/sim/ride-fsm.js` (PBI 316) and `src/sim/pickup-dropoff.js`
-  (PBI 317); live composition remains planned;
+  the ride lifecycle FSM, physical pickup/dropoff gates and ETA/certified route
+  progress are implemented as pure data in `src/sim/ride-demand.js` (PBI 314),
+  `src/sim/dispatcher.js` (PBI 315), `src/sim/ride-fsm.js` (PBI 316),
+  `src/sim/pickup-dropoff.js` (PBI 317) and `src/sim/eta-progress.js`
+  (PBI 318); live composition remains planned;
 - service-zone generation and lane/route anchors are implemented as pure data
-  in `src/sim/service-zones.js` (PBI 313); ETA/progress and passenger markers
-  remain planned;
+  in `src/sim/service-zones.js` (PBI 313); passenger markers remain planned;
 - live fleet actors and taxi integration of the pure fleet registry (PBI 308)
   and fleet health (PBI 309) modules in `src/sim/fleet-registry.js` and
   `src/sim/fleet-health.js` remain planned;
@@ -89,8 +89,9 @@ Proposed files (except `src/sim/fleet-registry.js`, implemented in PBI 308,
 `src/sim/service-zones.js`, implemented in PBI 313,
 `src/sim/ride-demand.js`, implemented in PBI 314,
 `src/sim/dispatcher.js`, implemented in PBI 315,
-`src/sim/ride-fsm.js`, implemented in PBI 316, and
-`src/sim/pickup-dropoff.js`, implemented in PBI 317):
+`src/sim/ride-fsm.js`, implemented in PBI 316,
+`src/sim/pickup-dropoff.js`, implemented in PBI 317, and
+`src/sim/eta-progress.js`, implemented in PBI 318):
 
 | Proposed path | Responsibility |
 | --- | --- |
@@ -98,7 +99,8 @@ Proposed files (except `src/sim/fleet-registry.js`, implemented in PBI 308,
 | `src/sim/dispatcher.js` (implemented, PBI 315) | taxi availability, candidate scoring, claims and releases |
 | `src/sim/ride-fsm.js` (implemented, PBI 316) | ride records, closed state machine, terminal reasons, verified snapshot/restore |
 | `src/sim/pickup-dropoff.js` (implemented, PBI 317) | physical pickup/dropoff gates: XZ zone/speed/dwell proof, closed reasons, one-shot events and claim release through the lifecycle |
-| `proposed: src/sim/taxi-service.js` | ETA/progress and live ride composition |
+| `src/sim/eta-progress.js` (implemented, PBI 318) | interval ETA from the real planned stage route, closed service states/reasons, freshness checks, forward-only certified map progress with tolerance/window/direction guards, bounded read models |
+| `proposed: src/sim/taxi-service.js` | live ride composition over dispatch, lifecycle, gates and ETA/progress |
 | `proposed: src/sim/taxi-autopilot.js` | route-following AI taxi driver with anchor stop/dwell |
 | `src/sim/fleet-registry.js` (implemented, PBI 308) | stable taxi/civilian identities, classes and per-vehicle state |
 | `src/sim/fleet-health.js` (implemented, PBI 309) | availability facts and scenario reset |
@@ -744,7 +746,9 @@ units per identity.
 
 ## 8. ETA and certified progress
 
-`Status: Planned` — part of `proposed: src/sim/taxi-service.js`
+`Status: Implemented in base` — pure module `src/sim/eta-progress.js` (PBI 318)
+over the PBI 316 ride lifecycle, PBI 300 lane graph/planner and PBI 313
+service-zone anchors; live frame-loop composition remains planned.
 
 ETA turns the stored assignment routes and ride state into an estimate with a
 declared interval and a forward-only certified progress value. ETA is not a
@@ -851,6 +855,96 @@ reprojection window 8 lanes (max 64), lateral tolerance 4 m. Terminal rides
 release route/progress immediately; a bounded last estimate remains for the
 panel. `reset({ preserveStats })` clears routes/progress/estimates/tick, rebases
 planner signatures and restores initial service state.
+
+### 8.4 Implemented contract (PBI 318)
+
+`createEtaProgress({ lifecycle, graph, planner, serviceZones?, tick?,
+serviceState?, reprojectionWindowLanes? })` is a pure `createX` factory:
+
+- `lifecycle` (PBI 316 FSM port): `getRide(rideId)` and optional `tick()`.
+- `graph` (PBI 300 lane graph): `lane()`, `locateLane()`, `projectOnLane()`,
+  `connection()` (and `lanes()` for exact nearest-lane projection).
+- `planner` (PBI 300 route planner): `findRoute()` and `signatures()` (or the
+  `graphVersion`/`costVersion`/`blockedSignature`/`trafficSignature` getters).
+- `serviceZones?` (PBI 313 port): `anchor(zoneId)`; used to re-plan the trip
+  stage from the real pickup zone anchor. When omitted, the stored trip route's
+  `originLaneId` (or first lane) is used.
+- Options: initial `tick` (default 0, raised to the lifecycle tick),
+  `serviceState` (default `FREE_FLOW`), `reprojectionWindowLanes` (default 8,
+  valid 1..64). Unknown options/fields throw `EtaProgressError` with closed
+  reason codes.
+
+`evaluate({ rideId, taxiId, tick, x, z, y?, heading?, headingRad?, speedMps?,
+serviceState? })` returns a frozen snapshot. `y` defaults to 0; `heading` and
+`headingRad` are mutually exclusive; `speedMps` is validated and reported as
+`observedSpeedMps` but never used to replace the planned basis. Observation
+`serviceState` overrides the module service state for that call. Stage is
+derived from the ride state: `TO_PICKUP`/`PICKUP` use `pickupRoute`,
+`TO_DROPOFF`/`DROPOFF` use `tripRoute`.
+
+Check order: observation validation (throws) → tick freshness
+(`STALE_TICK` when below module last tick, lifecycle tick or `ride.updatedTick`)
+→ ride existence (`WRONG_RIDE`) → claimed taxi (`FOREIGN_VEHICLE`) → terminal
+(`RIDE_TERMINAL`, releases active estimate) → arrived state (`PICKUP`/`DROPOFF`
+returns `ARRIVED`) → route structure/cost (`ROUTE_MISSING`, `ROUTE_INVALID`) →
+active estimate planner-signature freshness (`ROUTE_STALE`) or stage load
+(connectivity `ROUTE_STALE`, exact-stage planner query `ROUTE_STALE`, stored
+route signature mismatch `ROUTE_STALE`) → blocked service (`SERVICE_BLOCKED`)
+→ position projection (`OFF_ROUTE` / `POSITION_INVALID`) → `AVAILABLE`.
+Non-stale results advance the module tick; stale ticks do not. Foreign/wrong
+observations do not mutate another ride's active estimate or progress.
+`ARRIVED` reports `etaSeconds`/`etaMin`/`etaMax` 0, `progressFraction` 1,
+`remainingDistanceM` 0 and null route/segment fields without inventing a route.
+`ROUTE_MISSING`/`ROUTE_STALE`/`ROUTE_INVALID` report null route fields including
+`remainingDistanceM`, `laneDistanceM`, `routeCostSeconds` and progress.
+`OFF_ROUTE`/`POSITION_INVALID`/`SERVICE_BLOCKED` keep `totalDistanceM`,
+`laneDistanceM`, `junctionDistanceM`, `routeCostSeconds`, last certified
+`traveledDistanceM`/`remainingDistanceM`/`progressFraction` and segment fields
+readable, with null ETA/planned times and no progress advance.
+
+Snapshot fields: `version`, `schemaVersion`, `status` (`AVAILABLE`, `ARRIVED`,
+`UNAVAILABLE`), `reason`, `rideId`, `requestId`, `taxiId`, `state`, `stage`
+(`PICKUP`/`DROPOFF`), `tick`, `serviceState`, `etaSeconds` (nominal),
+`etaMin`, `etaMax`, `plannedRemainingSeconds`, `plannedSpeedMps`
+(`laneDistanceM / routeCostSeconds`, null when cost 0), `speedBasisMps`,
+`observedSpeedMps`, `routeCostSeconds`, `laneDistanceM`, `junctionDistanceM`,
+`totalDistanceM`, `traveledDistanceM`, `remainingDistanceM`,
+`progressFraction`, `segmentIndex`, `laneId` (null for `CONNECTION`),
+`segmentKind` (`LANE`/`CONNECTION`), `segmentProgress` (fraction 0..1),
+`reprojected`, `offRouteDistanceM`, `detail`. Planned lane times use
+`freeFlowTime = lengthM / max(speedLimitMps, 1)` scaled by
+`costSeconds / Σ freeFlowTime`; connection gaps add 3D distance but zero
+planned time. `segmentIndex` is `2 * laneIndex` for `LANE` and
+`2 * laneIndex + 1` for the connection after that lane. Projection uses true
+point-to-polyline distance; direct projection requires the real lane at the
+current or a later route index (`reprojected: false`); a lane repeated earlier
+and later is ambiguous and refused `OFF_ROUTE`; reprojection scans forward
+window lane and connection segments within `4 m` and rejects candidates more
+than 90° opposite to the located lane direction (or observation heading when no
+real lane exists). A real lane with no candidate is `OFF_ROUTE`; no real lane
+and no candidate near an earlier route segment is `POSITION_INVALID`; near an
+earlier segment or behind certified progress is `OFF_ROUTE`. Forward progress
+is `max(previous, new)`.
+
+API: `evaluate()`, `getEstimate(rideId)` (active read model),
+`lastEstimate(rideId)`/`lastEstimates()` (bounded 128 snapshots for panels,
+including terminal/arrived results after active release), `referenceDuration(
+rideId)` (`{ rideId, requestId, taxiId, state, stage, pickupCostSeconds,
+tripCostSeconds, totalCostSeconds, stageCostSeconds }` read model for tariffs,
+null when ride/costs unavailable), `setServiceState(state)`, `serviceState()`,
+`signatures()` (current planner signatures), `baselineSignatures()` (rebased on
+factory creation/reset), `tick()`, `stats()`, `reset({ tick?, preserveStats? })`
+(clears active/last estimates, sets tick to `tick ?? 0`, restores initial
+service state, rebases planner signatures; preserves counters only when
+`preserveStats: true`), `dispose()` (idempotent; never mutates the lifecycle or
+planner). Exported constants: `ETA_PROGRESS_VERSION`,
+`ETA_PROGRESS_SCHEMA_VERSION`, `ETA_PROGRESS_UNITS`, `ETA_PROGRESS_TICK_HZ`,
+`ETA_PROGRESS_STATUSES`, `ETA_SERVICE_STATES`, `ETA_SERVICE_FACTORS`,
+`ETA_PROGRESS_REASONS`, `ETA_PROGRESS_RULES`, `ETA_PROGRESS_LIMITS`,
+`ETA_PROGRESS_ERROR_REASONS`, `EtaProgressError`. Limits: 64 active estimates,
+128 retained last estimates, 256 lanes per route, 512 code units per identity,
+8-lane configurable reprojection window (max 64), 4 m tolerance. The module is
+pure CPU: no wall clock, DOM, Three.js, timers or unseeded randomness.
 
 ---
 
