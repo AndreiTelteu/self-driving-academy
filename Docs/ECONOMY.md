@@ -94,17 +94,17 @@ Follow [ARCHITECTURE.md](ARCHITECTURE.md) and
 
 | Proposed path | Responsibility |
 | --- | --- |
-| `src/sim/economy-clock.js` (implemented foundation, PBI 322) | versioned simulated economic clock/calendar, exact 120 Hz day/month rollover events, host suspension gates, history-preserving reporting epochs, separate explicit full reset and verified bounded snapshot/restore; pure module not yet wired live |
+| `src/sim/economy-clock.js` (implemented foundation, PBI 322) | versioned simulated economic clock/calendar, exact 120 Hz day/month rollover events, host suspension gates, history-preserving reporting epochs, separate explicit full reset and verified bounded snapshot/restore; composed minimally in-memory in `src/main.js` for the live economy HUD/KPI/City panels since PBI 348, while live ride-event producers remain planned |
 | `src/sim/economy-tariff.js` (implemented foundation, PBI 323; live for taxi rides since PBI 321) | versioned SDA tariff schedules with closed fixed-point rounding, planned-route distance helper, frozen quote at accept, versioned service fee and verified bounded schedule/quote snapshot/restore; composed live for taxi ride quotes by `src/sim/taxi-service.js` |
 | `src/sim/economy-ledger.js` (implemented foundation, PBI 323; live for taxi rides since PBI 321) | commercial settlement ledger over frozen quotes and terminal rides: idempotent `ride-settled:<rideId>` collection, explicit signed refunds/adjustments, passenger-cancellation service fee, civilian rejection, `SCENARIO_RESET` skip, bounded FIFO registries, incremental totals (`historyScans: 0`) and verified snapshot/restore; composed live for taxi ride settlement by `src/sim/taxi-service.js` |
-| `src/sim/reviews.js` (implemented foundation, PBI 324) | simulated review model, deterministic preference seed, closed reason/error vocabularies, comfort/incident separation, explicit historical reissue, bounded review/idempotency registries, cumulative aggregates with `UNAVAILABLE`/`NO_REVIEWS`, verified snapshot/restore and structural zero XP/profile/demand side effects; pure module not yet wired live |
-| `src/sim/kpi.js` (implemented foundation, PBI 325) | incremental day/month KPI buckets, exact weighted aggregation, history selectors, certified exposure, profile activation markers/control-mode intervals, partial-period monthly projection and verified snapshot/restore; pure module not yet wired live |
-| `src/sim/company-finance.js` (implemented foundation, PBI 326) | separate company ledger: immutable per-ride cost entries with four versioned category lines, signed adjustments including `SERVICE_NOT_DELIVERED`, idempotent monthly fixed costs, revenue-linked profit, clamped cash with reported uncovered loss, separate versioned investments, bounded FIFO registries and verified snapshot/restore; pure module not yet wired live |
-| `src/sim/company-evolution.js` (implemented foundation, PBI 327) | versioned reinvested-profit company level, six one-time vehicle offers and five cost-reduction upgrades with explicit 50% basis-point cap, pending next-month `CompanyCostModifierEntry` derived schedules over company finance, closed atomic refusals, real registry + actor/route composition port adapters and verified finance/fleet snapshot/restore; pure module not yet wired live |
+| `src/sim/reviews.js` (implemented foundation, PBI 324) | simulated review model, deterministic preference seed, closed reason/error vocabularies, comfort/incident separation, explicit historical reissue, bounded review/idempotency registries, cumulative aggregates with `UNAVAILABLE`/`NO_REVIEWS`, verified snapshot/restore and structural zero XP/profile/demand side effects; composed minimally in-memory in `src/main.js` for the KPI/City read models since PBI 348, while live review producers remain planned |
+| `src/sim/kpi.js` (implemented foundation, PBI 325) | incremental day/month KPI buckets, exact weighted aggregation, history selectors, certified exposure, profile activation markers/control-mode intervals, partial-period monthly projection and verified snapshot/restore; composed minimally in-memory in `src/main.js` for the economy HUD/KPI/City panels since PBI 348, while live settlement ingestion remains planned |
+| `src/sim/company-finance.js` (implemented foundation, PBI 326; composed in-memory for the Company panel, PBI 349) | separate company ledger: immutable per-ride cost entries with four versioned category lines, signed adjustments including `SERVICE_NOT_DELIVERED`, idempotent monthly fixed costs, revenue-linked profit, clamped cash with reported uncovered loss, separate versioned investments, bounded FIFO registries and verified snapshot/restore; pure module composed minimally in `src/main.js` for Company panel read models and evolution purchases/upgrades; live ride-cost ingestion, fixed-cost scheduling and persistence remain planned |
+| `src/sim/company-evolution.js` (implemented foundation, PBI 327; composed over live fleet actors, PBI 349) | versioned reinvested-profit company level, six one-time vehicle offers and five cost-reduction upgrades with explicit 50% basis-point cap, pending next-month `CompanyCostModifierEntry` derived schedules over company finance, closed atomic refusals, real registry + actor/route composition port adapters and verified finance/fleet snapshot/restore; composed over live fleet actors in `src/main.js` for the Company panel purchase/upgrade port; live ride/settlement cost producers and persistence remain planned |
 | `proposed: src/sim/fleet-economy.js` | optional composition factory wiring tariff, ledger, reviews, KPI and company over terminal rides |
 | `src/ui/economy-hud.js` (implemented, PBI 348) | live role=status economy strip, <=10 Hz, changed lines only, simulated day/month labels, zero listeners, structural `historyScans: 0`; pure `projectEconomyHud`/service over real KPI/ledger/review read models |
 | `src/ui/kpi-panel.js` (implemented, PBI 348) | accessible KPI history dialog: six charts/tables, exact weighted `ratingSum / reviewCount` means, NO_DATA vs real zero, NO_REVIEWS, PARTIAL current month + separate projected bar, visual-only downsampling 60/max 90, projection thresholds/reasons, native `KPIs` trigger, host-owned hotkey `K`, focus/Escape through PBI 336 host, read-only |
-| `proposed: src/ui/company-panel.js` | company dashboard dialog: indicators, months, costs, offers/upgrades, confirmation and refusal display |
+| `src/ui/company-panel.js` (implemented, PBI 349) | accessible read-only company dashboard dialog over real company finance/evolution read models: revenue/net operating costs/negative-marked profit/cash/fleet value/company level indicators, chronological simulated months (default 12, max 24) with NO_DATA vs real zero vs negative, seven-category cost table and last costed ride category/quantity detail, all versioned offers/upgrades with cost/effect/cap/state and disabled reasons, explicit in-panel confirmation, real evolution-port refusals with closed code/detail, pending next-month modifiers, native `Company` trigger, host modal pause/focus/Escape, closed zero reads and <=10 Hz open refresh; no dedicated hotkey and no local state/ledger writes |
 | `src/ui/city-panel.js` (implemented, PBI 348) | accessible City dashboard and single role=status consequence HUD projecting existing ride/health/incident/exposure/ETA read models with UNAVAILABLE closed reasons, exact day-over-day copied buckets/directions, style fidelity, mission plan `NONE` and structural zero XP; hidden before first commercial event |
 | `proposed: src/core/save.js` | versioned checkpoint persistence/migration beyond sprint bests (shared with [TAXI.md](TAXI.md)) |
 
@@ -153,9 +153,10 @@ gates (`PAUSED`, `FOCUS_LOST`, `PAGE_HIDDEN`, `OFFLINE`, `PANEL_PAUSED`),
 history-preserving `openEpoch` (`SESSION_RETURN`/`EXPLICIT_RESET`),
 `reconfigure` opening a new `CLOCK_CONFIG_CHANGE` reporting series, an explicit
 separate low-level `reset` for clean fixtures, and verified bounded
-`snapshot`/`restore`. It is not wired into `src/main.js`; KPI buckets
-have a pure foundation in `src/sim/kpi.js` (PBI 325) and live composition
-remains planned.
+`snapshot`/`restore`. It is composed minimally in-memory in `src/main.js` for
+the live economy HUD/KPI/City read models (PBI 348); KPI buckets have a pure
+foundation in `src/sim/kpi.js` (PBI 325); live ride-event producers remain
+planned.
 
 The economic calendar is **reporting compression only**. It does not change
 physics, braking, ride timing, controllers or race timing.
@@ -267,8 +268,9 @@ Rules and edge cases:
 ### 4.4 Implemented contract (PBI 323)
 
 `src/sim/economy-tariff.js` and `src/sim/economy-ledger.js` implement the pure
-foundation (`tests/tariffs.test.mjs`); PBI 324+ reviews/KPI/company and live
-composition remain planned.
+foundation (`tests/tariffs.test.mjs`); later PBIs add the reviews/KPI/company
+foundations and the PBI 348/349 UI panels plus minimal live composition, while
+full live ride-event cost producers and persistence remain planned.
 
 - **Tariff program.** `createTariffProgram({ schedules?, activePricingVersion?,
   maxSchedules?, maxQuotes?, tick? })` owns bounded versioned schedules
@@ -475,7 +477,9 @@ reason code may be emitted.
 ### 5.7 Implemented contract (PBI 324)
 
 `src/sim/reviews.js` implements the pure deterministic review foundation
-(`tests/reviews.test.mjs`; not wired into `src/main.js`):
+(`tests/reviews.test.mjs`; composed minimally in-memory in `src/main.js` for
+the KPI/City read models since PBI 348, while live review producers remain
+planned):
 
 - **Store and options.** `createReviewStore({ model?, maxReviews?,
   maxIdempotencyKeys?, tick? })` returns `recordReview` (alias `record`),
@@ -642,7 +646,9 @@ projectedMonthlyRevenue =
 ### 6.4 Implemented contract (PBI 325)
 
 `src/sim/kpi.js` implements the pure deterministic KPI foundation in
-`tests/kpi.test.mjs` (not wired into `src/main.js`):
+`tests/kpi.test.mjs` (composed minimally in-memory in `src/main.js` for the
+economy HUD/KPI/City panels since PBI 348; live settlement ingestion remains
+planned):
 
 - **Store and calendar.** `createKpiStore({ clockConfig?, epochStartTick?,
   epochIndex?, tick?, maxDays?, maxMonths?, maxIdempotencyKeys?,
@@ -736,7 +742,9 @@ projectedMonthlyRevenue =
   `SNAPSHOT_VERSION`/`RESTORE_NOT_EMPTY`), and leaves state untouched on
   failure. `reset({ tick?, preserveStats? })` is the explicit low-level clean
   fixture reset; `dispose()` is idempotent. Company ledger (PBI 326),
-  company evolution, checkpoint/file persistence and UI panels remain planned.
+  company evolution (PBI 327) and the read-only Company panel (PBI 349) are
+  implemented foundations/UI; checkpoint/file persistence and live ride-cost
+  ingestion remain planned.
 
 ---
 
@@ -810,8 +818,10 @@ projectedMonthlyRevenue =
 
 `Status: Partial` — implemented pure foundations in `src/sim/company-finance.js`
 (PBI 326, `tests/company-finance.test.mjs`) and `src/sim/company-evolution.js`
-(PBI 327, `tests/company-evolution.test.mjs`; §9.5); live composition,
-persistence wiring and company UI panels remain planned.
+(PBI 327, `tests/company-evolution.test.mjs`; §9.5); PBI 349 composes a minimal
+live in-memory ledger/evolution over the live fleet actors in `src/main.js` and
+adds the accessible Company panel (§10.4). Live ride-cost ingestion, fixed-cost
+scheduling and durable persistence wiring remain planned.
 
 ### 8.1 Separation and definitions
 
@@ -897,7 +907,9 @@ value creates a new `costScheduleVersion` without rewriting history.
 ### 8.4 Implemented contract (PBI 326)
 
 `src/sim/company-finance.js` implements the pure deterministic separate company
-ledger in `tests/company-finance.test.mjs` (not wired into `src/main.js`). It
+ledger in `tests/company-finance.test.mjs` (composed minimally in-memory in
+`src/main.js` for the Company panel since PBI 349; live ride-cost ingestion,
+fixed-cost scheduling and persistence remain planned). It
 imports only pure lexicon helpers (`economy-clock.js`, currency constants from
 `economy-tariff.js`, `ride-fsm.js`); it never imports or writes the commercial
 settlement ledger, reviews, KPI, progression or profile stores. All events use
@@ -1038,8 +1050,11 @@ DOM, renderer, timer, network or `Math.random`.
   untouched; it adopts the snapshot calendar/schedules. `reset({ tick?,
   preserveStats? })` is the explicit low-level clean-fixture reset and
   `dispose()` is idempotent. Company evolution is implemented as a pure
-  foundation in §9.5 (PBI 327); live composition, durable save rows and company
-  UI remain planned.
+  foundation in §9.5 (PBI 327); PBI 349 composes a minimal live in-memory
+  company finance/evolution composition over the live fleet actors in
+  `src/main.js` and exposes it through the accessible Company panel (§10.4),
+  while live ride-cost ingestion/fixed-cost scheduling and durable save rows
+  remain planned.
 - Monthly reporting keeps revenue, cost per category, adjustments, profit and
   completeness separately, and reports `historyScans: 0` from incremental
   aggregates.
@@ -1053,8 +1068,9 @@ DOM, renderer, timer, network or `Math.random`.
 in `src/sim/company-finance.js` (PBI 326): company level, six one-time offers,
 five cost-reduction upgrades, pending next-month cost modifiers, closed atomic
 refusals, real fleet/actor route composition adapters and verified
-snapshot/restore. Live `src/main.js` composition, company panel UI and durable
-save rows remain planned.
+snapshot/restore. PBI 349 composes a minimal in-memory ledger/evolution over the
+live fleet actors in `src/main.js` and adds the accessible Company panel
+(§10.4); live ride-cost ingestion and durable save rows remain planned.
 
 Evolution uses the **same company ledger**, extended with an investment journal
 and versioned cost modifiers. There is no second ledger, second registry or
@@ -1140,8 +1156,10 @@ The refusal vocabulary is closed:
 ### 9.5 Implemented contract (PBI 327)
 
 `src/sim/company-evolution.js` implements the pure deterministic company
-evolution foundation (`tests/company-evolution.test.mjs`; not wired into
-`src/main.js`). It imports only `economy-clock.js`, currency constants from
+evolution foundation (`tests/company-evolution.test.mjs`; composed minimally
+over the live fleet actors in `src/main.js` for the Company panel since PBI
+349, while live ride/settlement cost producers and persistence remain planned).
+It imports only `economy-clock.js`, currency constants from
 `economy-tariff.js`, `company-finance.js` and `fleet-registry.js`; it never
 imports or writes PlayerProgress/XP, driving-profile, profile-store, commercial
 settlement-ledger, review, KPI or tariff-schedule modules. There is no wall
@@ -1246,8 +1264,10 @@ certified market data.
   finance/fleet reset), `dispose()` is idempotent and `stats()`/`readModel()`/
   `snapshot()` structurally report `historyScans: 0`, `xpWrites: 0`,
   `profileWrites: 0`, `economyWrites: 0`, `revenueLedgerWrites: 0`,
-  `profileStoreWrites: 0` and the zero `sideEffects` object. Live `src/main.js`
-  composition, company panel UI and durable save rows remain planned.
+  `profileStoreWrites: 0` and the zero `sideEffects` object. PBI 349 composes a
+  minimal in-memory finance/evolution instance over the live fleet actors in
+  `src/main.js` and adds the accessible Company panel (§10.4); live ride-cost
+  ingestion and durable save rows remain planned.
 
 ---
 
@@ -1257,8 +1277,13 @@ certified market data.
 in base`; §10.1 economy HUD, §10.2 KPI history and §10.3 City dashboard were
 implemented in PBI 348 (`src/ui/economy-hud.js`, `src/ui/kpi-panel.js`,
 `src/ui/city-panel.js`) and composed in `src/main.js` with native host-mounted
-`KPIs`/`City` triggers and host-owned hotkey `K`. §10.4 company panel and live
-ride/settlement/company/persistence wiring remain planned.
+`KPIs`/`City` triggers and host-owned hotkey `K`. PBI 349 implements §10.4
+(`src/ui/company-panel.js`, `tests/company-ui.test.mjs`,
+`tools/probe-company-panel.mjs`) with a native host-mounted `Company` trigger
+(no dedicated hotkey) over a minimal real in-memory company finance/evolution
+composition wired to the live fleet actors in `src/main.js`; live
+ride/settlement cost producers, fixed-cost scheduling and durable persistence
+remain planned.
 
 ### 10.1 Live economy HUD
 
@@ -1385,35 +1410,73 @@ owners report UNAVAILABLE with closed reasons; no second ledger/store is owned.
 
 ### 10.4 Company panel
 
-`proposed: src/ui/company-panel.js`
+`src/ui/company-panel.js` — `Status: Implemented` (PBI 349,
+`tests/company-ui.test.mjs`, `tools/probe-company-panel.mjs`). Contract:
+`formatMinorUnitsSda`, `formatAverageSdaMinorUnits`,
+`normalizeCompanyMonthWindow`, `buildCompanyProjection(input)`,
+`createCompanyUiService({ finance, evolution, getTick?, defaultMonths? })`,
+`createCompanyPanel({ host, service, triggerParent?, parent?, id?,
+windowMonths? })`. It is composed in `src/main.js` over a minimal real
+in-memory `createCompanyFinanceLedger` + `createCompanyEvolutionComposition`
+instance attached to the live fleet actors (`fleetActors`, real shared
+registry/actor spawn port); no fake read models or second ledger/store/clock
+exist. `?test` exposes `sim.company`, `sim.companyPanel` and `sim.companyUi`.
+The host advances the evolution tick on a 10 Hz cadence (12 fixed ticks) and
+the panel opens through the host's modal pause port; it has **no dedicated
+hotkey** (only the native `Company` trigger button in `#panel-triggers`), so
+no existing key binding is touched.
 
-- Native `Company` button mounted by the host; one dialog with proper name,
-  focus moved to Close, Tab/Shift+Tab trapped, Escape closes and restores focus.
-  No `window`/`document` listeners.
+- Native `Company` button mounted by the host; one `role="dialog"` with
+  `aria-modal="true"` and `aria-labelledby`/`aria-describedby`, focus moved to
+  Close on open, Tab/Shift+Tab trapped by the host, Escape closes through the
+  host surface and restores the previous focus/pause mode. Zero
+  `window`/`document` listeners are installed.
 - **Indicators:** revenue, net operating costs, profit (negative explicitly
-  marked, never hidden), cash, fleet value and company level, all from company
-  finance/evolution totals. It does not read XP/profile or write the commercial
-  ledger.
-- **Months:** default window **12 simulated months** built from the finance
-  months. A missing month is `NO_DATA` with null values/"no data"; a real zero
-  remains `0 SDA`; a real negative profit remains negative. Chart and table use
-  the same ordered month list, no averages of averages.
-- **Costs:** table of all seven categories with last month, window total and
-  share; last costed ride details each category and quantity.
-- **Investments:** every offer and upgrade shows cost, effect and state. An
-  available action requires an explicit confirmation in the panel; insufficient
-  cash/level or already-owned states disable the action and explain why. A
-  refusal returned by the evolution port is shown with its closed code and
-  detail. Purchase/upgrade commands go through the evolution port only; the
-  panel never owns a fleet/ledger/store/clock or invents an offer.
-- **Cost/pause:** reads at most 10 Hz only while open; closed `update()` and
-  `refresh()` return `SKIPPED_CLOSED` with zero reads/renders; `historyScans`
-  stays structural 0. Pause is owned by the host `panel` surface as in §10.2;
-  opening does not by itself advance or pause the economic clock outside the
-  host policy.
-- **Separation:** panel writes zero XP/profile/style/commercial-ledger state;
-  `economyWrites: 0`, `xpWrites: 0`; only evolution investment commands write
-  `investmentWrites` in the company ledger.
+  marked `(NEGATIVE)` and never hidden/clamped), cash, fleet value and company
+  level are copied verbatim from the real `company-finance` totals and
+  `company-evolution` read model (fleet value stays `UNAVAILABLE` with
+  `INITIAL_FLEET_ACQUISITION_BASIS_OPEN` while the initial fleet basis is open,
+  reporting owned purchase acquisition value separately). The panel never
+  reads/writes XP, profile, style, tariffs or the commercial ledger; projection
+  and service stats structurally report `historyScans: 0`, `xpWrites: 0`,
+  `economyWrites: 0`, `profileWrites: 0`, `tariffWrites: 0` and
+  `styleWrites: 0`.
+- **Months:** default window **12 simulated months** (maximum **24**), built
+  chronologically from the finance month history; only elapsed months are
+  listed. A missing month is `NO_DATA` with null values and "no data"; a real
+  zero remains `0 SDA`; a real negative profit remains negative and marked
+  `(NEGATIVE)`. The chart and keyboard-accessible table iterate the same
+  ordered month list. Window totals sum only `AVAILABLE` months; any average is
+  exact `sum / available month count` (never an average of averages).
+- **Costs:** table of all seven categories (`ENERGY`, `MAINTENANCE`,
+  `INCIDENT`, `SERVICE`, `INSURANCE`, `SALARIES`, `LICENSES`) with last
+  simulated month, exact window total and share computed from exact window
+  category totals; signed adjustments and net operating costs are reported
+  separately. The last costed ride block details every category with its line
+  quantity/unit/rate/amount and model version where available, marks
+  non-ride monthly fixed categories explicitly and reports `NO_DATA` /
+  `NO_COSTED_RIDES` when no ride has been costed.
+- **Investments:** every offer from the versioned vehicle offer catalog (six)
+  and every upgrade from the cost-upgrade catalog (five) shows cost,
+  effect/actual 50% cap and state (`AVAILABLE`, `LEVEL_REQUIRED`,
+  `INSUFFICIENT_CASH`, `OWNED`, `PENDING`); disabled actions visibly explain
+  the real reason and no offer/upgrade is invented. An available action only
+  arms an explicit in-panel native Confirm/Cancel group; Cancel sends nothing
+  and restores focus, while Confirm sends the real evolution port intent
+  (`purchaseOffer`/`purchaseUpgrade`) with the host-supplied tick. Accepted
+  purchases add the real taxi/actor/lane route to the shared fleet; accepted
+  upgrades show the pending modifier and next simulated month before its
+  effective tick and never rewrite historical cost entries/months. Real
+  refusals display their closed code and detail (and leave ledger/fleet
+  business state unchanged). The panel never owns a fleet, ledger, store or
+  clock.
+- **Cost/refresh:** open panel refresh is throttled by the host to at most
+  **10 Hz (every 12 ticks)**; closed `update()`/`refresh()` return
+  `SKIPPED_CLOSED` with zero reads/renders (`service.stats().reads` stays
+  unchanged). `historyScans` stays structural 0.
+- **Separation:** panel/service writes zero XP/profile/style/tariff/commercial-
+  ledger state (`xpWrites: 0`, `economyWrites: 0`); only confirmed evolution
+  investment commands write `investmentWrites` in the company ledger.
 
 ---
 
@@ -1499,7 +1562,10 @@ closed-panel reads.
 The pure deterministic foundations for these CPU-level acceptance criteria are
 implemented in `src/sim/company-finance.js` (PBI 326, `tests/company-finance.test.mjs`)
 and `src/sim/company-evolution.js` (PBI 327, `tests/company-evolution.test.mjs`);
-live composition, durable persistence and company UI remain planned.
+PBI 349 adds the minimal live in-memory composition in `src/main.js` and the
+accessible Company panel (`src/ui/company-panel.js`, `tests/company-ui.test.mjs`,
+`tools/probe-company-panel.mjs`). Live ride-cost ingestion/fixed-cost scheduling,
+durable persistence and checkpoint/migration remain planned.
 
 1. A `COMPLETED` ride produces one revenue-linked cost entry with all four
    per-ride categories once; duplicate is `DUPLICATE` and changes nothing.
@@ -1569,10 +1635,20 @@ live composition, durable persistence and company UI remain planned.
 PBI 348 implements and verifies items 1, 2 and 4 above for the live economy
 HUD, KPI history panel and City dashboard/consequence HUD (`tests/kpi-ui.test.mjs`,
 `tools/probe-kpi-city-ui.mjs`, `npm run verify`, `npm test`, `npm run test:smoke`).
-Item 3 (company panel) and item 5 (checkpoint persistence/migration) remain
-planned; `src/main.js` composes the real in-memory economy clock/tariff/ledger/
-review/KPI read models, while live ride-event producers, company ledger and
-file persistence remain planned.
+PBI 349 implements and verifies item 3 (Company panel) in
+`src/ui/company-panel.js` (`tests/company-ui.test.mjs`,
+`tools/probe-company-panel.mjs`, `npm run verify`, `npm test`,
+`npm run test:smoke`): six indicators with explicit negative profit, 12/24
+simulated-month windows with NO_DATA vs real zero, seven cost categories and
+last costed ride detail, all versioned offers/upgrades with cost/effect/cap and
+disabled reasons, explicit confirmation, real closed-code refusals with
+unchanged ledger/fleet, pending next-month upgrade display, closed zero reads,
+<=10 Hz open refresh, zero global listeners and zero XP/profile/tariff/style or
+economy writes. `src/main.js` composes the real in-memory economy
+clock/tariff/ledger/review/KPI read models and a minimal company
+finance/evolution composition over the live fleet actors. Item 5
+(checkpoint persistence/migration) and live ride-event settlement/cost
+producers feeding the company ledger remain planned.
 
 ---
 
@@ -1624,7 +1700,9 @@ file persistence remain planned.
   host pause contract and apply it consistently to fleet, KPI, city and company
   panels. **Resolved for PBI 348 KPI/City panels:** they use the PBI 336 host
   modal pause port (restoring the exact prior pause mode on close) because the
-  base has no AUTO observation mode; company panel remains planned.
+  base has no AUTO observation mode; **resolved for PBI 349 Company panel:** it
+  uses the same PBI 336 host modal pause port, native `Company` trigger and no
+  dedicated hotkey.
 - **Hotkeys and labels.** `K` is a legacy host hotkey; base already binds `M`,
   `L`, `G` etc. Proposed `N`/`K`/panel buttons and UI copy language (base
   options are English; legacy labels include Oraș/Companie) need confirmation
@@ -1633,7 +1711,10 @@ file persistence remain planned.
   modals/non-playing state; `KeyK` is reserved in `src/sim/modes.js`
   `BASE_COMMAND_BINDINGS` so mode remaps cannot collide), native host-mounted
   `KPIs` and `City` buttons live in `#panel-triggers`, and legacy duplicate
-  triggers are hidden by the host.
+  triggers are hidden by the host. **Resolved for PBI 349:** the Company dialog
+  adds only a native `Company` button in `#panel-triggers` (no new hotkey, so
+  `F2` learning, `F4` missions, `K` KPI, `O` settings and all other bindings
+  remain unchanged).
 - **Initial fleet acquisition value (handled by PBI 327).** Fleet value is the
   sum of remaining acquisition values without depreciation. PBI 327 accepts an
   explicit `initialFleetAcquisitionBasisMinorUnits` configuration; when omitted
