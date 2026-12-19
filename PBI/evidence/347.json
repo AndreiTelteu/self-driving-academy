@@ -1,0 +1,15 @@
+{
+  "id": "347",
+  "criteriaSatisfied": true,
+  "result": "Accessible Fleet/Rides panel in src/ui/fleet-panel.js on PBI 336 host with native Fleet/Rides trigger and host-owned N hotkey (N opens panel only when not remapped to a mode action; E/U/Z remain remappable mode actions, K remains KPI, F2/F4/O/B untouched). Authoritative list of all taxis/civilians from fleetActors.list() + taxiService read models/claims + passengers.frame(), with stable IDs, class, mode, ride phase, pickup/dropoff, ETA or explicit unavailable reason, applied profile, health/block reason, filters and stable sorting, kept-by-filter rows, camera-only selection and closed-code refusals for invalid/nonexistent vehicles. Takeover/release only through host ports to taxiService/fleetActors with real refusals (UNKNOWN_VEHICLE/UNKNOWN_TAXI/NOT_TAXI/NOT_PLAYER_DRIVEN etc.); panel owns no game state, host focus trap/Escape/restore, zero global listeners, closed SKIPPED_CLOSED zero reads/renders, <=10 Hz refresh. Read-only mode/ride/ETA/passenger/service HUD strip (src/ui/taxi-hud.js via hud.js) with explicit unavailable reasons instead of 0 s, real fleet/passenger marker layer in atlas/minimap and ACTIVE_RIDE_LOCK fast-travel refusal. 12 deterministic tests, new fleet-ui probe, merged trigger expectations updated to four native triggers (Fleet/Rides, KPIs, City, Company), all existing probes/smoke pass on integrated state; docs and CODE_MAP updated.",
+  "limitations": "Live takeover/release port is taxi-service-only, so civilian rows are listed and camera-selectable but takeover/release is refused with NOT_TAXI; civilian host driving physics remains planned. Fleet panel uses host modal pause policy (no live observation mode yet). Fleet persistence/save-restore and live learned-profile consumption remain planned. No performance certification (<8 ms budget not measured).",
+  "checks": [
+    ["node", "tools/test.mjs", "fleet-ui"],
+    ["node", "tools/test.mjs"],
+    ["node", "tools/verify.mjs"],
+    ["node", "tools/smoke.mjs"],
+    ["node", "tools/probe-fleet-ui.mjs"],
+    ["node", "tools/probe-company-panel.mjs"],
+    ["node", "tools/probe-kpi-city-ui.mjs"]
+  ]
+}
