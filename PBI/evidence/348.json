@@ -1,0 +1,16 @@
+{
+  "id": "348",
+  "criteriaSatisfied": true,
+  "result": "Live economy HUD (src/ui/economy-hud.js), KPI history dialog (src/ui/kpi-panel.js) and City dashboard/consequence feedback (src/ui/city-panel.js) composed in src/main.js over real in-memory economy clock/tariff/ledger/review/KPI read models plus fleet health/passenger: native KPIs/City triggers and host-owned K hotkey. HUD: one role=status, zero listeners, <=10 Hz (12 ticks), changed-line-only writes, simulated day/month labels, structural historyScans/ledgerScans/xpWrites 0, zero inactive reads. KPI panel: 12 default/24 max months, elapsed-only slots, NO_DATA/null vs real 0 SDA, PARTIAL current month with separate projection bar, exact ratingSum/reviewCount means and explicit NO_REVIEWS, six accessible charts/tables (captions, th scope, tooltips, keyboard tables, values not colour-only), visual-only 60/90 downsampling with exact sums/exactPoints, projection thresholds 10 rides/300 s with closed FEW_RIDES/SHORT_EXPOSURE/NO_MONTH, <=10 Hz open refresh, closed SKIPPED_CLOSED zero reads/renders, structural historyScans 0, no window/document listeners. City panel: unavailable owners report UNAVAILABLE with closed reason (not zero), certified planned-route distance / NOT_CERTIFIED truncation, certified exposure, exact copied current/previous day comparison with closed states/directions/rating availability/currentDayMatchesTick, service incidents failed+cancelled, low reviews 0-2, first day never decline, no invented comparison with no events, structural xp zeros, mission plan NONE/xpGranted 0, forbidden consequence copy absent, consequence HUD hidden until first event, one role=status, zero listeners, <=10 Hz changed-plan writes, structural historyRebuilds/xpLossMessages 0. KeyK reserved to host; settings tests/probe remapped to F6. 8 fake-DOM tests, new browser probe and full regression probes/smoke passed; docs and CODE_MAP updated.",
+  "limitations": "src/main.js composes real in-memory economy clock/tariff/ledger/review/KPI read models, real fleet-health and passenger read models, but live ride-lifecycle/ETA state producers are not wired into economy stores yet: in the browser composition City truthfully reports rides/ETA as UNAVAILABLE with NO_RIDE_LIFECYCLE_OWNER/NO_ETA_OWNER; the probe drives the real quote-settlement-review pipeline through exposed sim.economy handles. Company ledger/company panel, checkpoint persistence/migration and live dispatch/settlement/review producers remain planned follow-up PBIs.",
+  "checks": [
+    ["node", "tools/test.mjs", "kpi-ui"],
+    ["node", "tools/test.mjs"],
+    ["node", "tools/verify.mjs"],
+    ["node", "tools/smoke.mjs"],
+    ["node", "tools/probe-kpi-city-ui.mjs"],
+    ["node", "tools/probe-panel-foundation.mjs"],
+    ["node", "tools/probe-settings.mjs"],
+    ["node", "tools/probe-missions-ui.mjs"]
+  ]
+}
