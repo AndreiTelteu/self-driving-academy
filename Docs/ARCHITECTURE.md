@@ -98,7 +98,15 @@ real `NO_DATA` vs zero-ride fixed-cost negative-profit months, `profit =
 revenue - netCost`, cash floor with separately reported uncovered loss, separate
 versioned investments that never reduce operating profit, bounded FIFO
 registries, structural zero `historyScans`/`xpWrites`/`economyWrites` and
-verified snapshot/restore; not wired live) are the implemented pure
+verified snapshot/restore; not wired live), `src/sim/company-evolution.js`
+(PBI 327, pure company evolution over the company finance ledger and real fleet
+registry/actor port: versioned reinvested-profit company level, six one-time
+vehicle offers with `sedan`/`compact` classes, five cost-reduction upgrades with
+explicit declared 5,000-10,000 bp vs 50% cap resolution, pending next-month
+`CompanyCostModifierEntry` derived schedules, closed atomic refusals, real
+registry + actor/route composition adapters and verified finance/fleet
+snapshot/restore checking cash/level/slot/route; structural zero XP/profile/
+tariff/KPI/revenue-ledger side effects; not wired live) are the implemented pure
 contracts listed under sim below. Do not cite planned module paths as
 implemented. PBI 348 adds the implemented UI layer over those read models:
 `src/ui/economy-hud.js` (live `role="status"` economy strip: simulated
@@ -451,7 +459,21 @@ reads the same overlay state.
   count only in `investmentWrites`, structural zero `historyScans`/`xpWrites`/
   `economyWrites` and XP/profile/level side effects, bounded FIFO
   month/entry/adjustment/investment/idempotency capacity and verified
-  tamper-rejecting snapshot/restore; not wired live), and
+  tamper-rejecting snapshot/restore; not wired live), `company-evolution`
+  (PBI 327: pure company evolution over the company finance ledger and a real
+  fleet registry + actor spawn/route port; versioned `company-levels-v1`
+  thresholds (0/5k/15k/35k/70k/120k SDA) over monotonic
+  `min(investmentMinorUnits, profitHighWaterMinorUnits)`, six one-time
+  `company-vehicle-offers-v1` offers and five `company-cost-upgrades-v1`
+  upgrades, declared 5,000-10,000 bp resolved to a 50% (5,000 bp) actual cap,
+  pending next-month `CompanyCostModifierEntry` records and deterministic
+  derived cost schedules that affect new cost lines only without rewriting
+  history, closed atomic refund/refusal vocabulary with finance/fleet rollback,
+  `createFleetRegistryEvolutionPort`/`createFleetActorsEvolutionPort`/
+  `createCompanyEvolutionComposition` composition adapters, bounded
+  investment/modifier journals, verified snapshot/restore of finance
+  cash/level/slot/actor route and structural zero XP/profile/tariff/KPI/
+  revenue-ledger side effects; not wired live), and
   `pickup-dropoff` (PBI 317: pure physical pickup/dropoff gates over the ride
   FSM and service zones with boundary-inclusive XZ zone membership, neighbor
   zone/kind refusal, inclusive 0.3 m/s speed threshold, 360-interval 120 Hz

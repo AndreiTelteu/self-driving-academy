@@ -228,7 +228,11 @@ in this table remain planned. `src/world/traffic.js` is `Status: Implemented in
 base`, hosts the shared instanced pool/rivals and now renders authoritative
 actors through the adapter; its closed-circuit ambient lane simulation is
 retained only as opt-in fallback. `src/world/fleet.js` remains the immutable
-asset decoder throughout.
+asset decoder throughout. Company purchase composition over this same registry
+and actor system is implemented as a pure adapter in `src/sim/company-evolution.js`
+(PBI 327: `createFleetRegistryEvolutionPort`, `createFleetActorsEvolutionPort`
+and `createCompanyEvolutionComposition`); live `src/main.js` purchase wiring
+remains planned.
 
 ### 2.3 Ownership table
 
@@ -504,7 +508,16 @@ been measured.
 - New actors receive the profile version active at that tick and their own
   deterministic ID/slot. `addVehicle` plus actor spawn for a purchased taxi is
   one atomic composition operation as far as observable failure is concerned
-  (see [ECONOMY.md](ECONOMY.md)).
+  (see [ECONOMY.md](ECONOMY.md)). **Implemented pure composition (PBI 327):**
+  `createFleetRegistryEvolutionPort({ registry, actorPort })` adds the taxi to
+  the same real registry (preserving the returned slot and respecting the
+  30-taxi/70-vehicle caps), calls `actorPort.spawnActorForVehicle` for the real
+  actor/lane route and rolls the registry entry/actor back on failure;
+  `createFleetActorsEvolutionPort(fleetActors)` uses the live fleet actors'
+  atomic `spawnActor`/`removeActor` composition. Accepted purchases create a
+  real actor whose `laneId` and `route.path` start on a real lane; refusals leave
+  registry, actors, cash and ledger unchanged with no orphan actor. Live
+  `src/main.js` command/company-panel wiring remains planned.
 - Spawn positions must be real lane points that do not overlap the player or
   another actor; purchasing a taxi must place a real actor, never a duplicate
   traffic car or a parked display slot.
