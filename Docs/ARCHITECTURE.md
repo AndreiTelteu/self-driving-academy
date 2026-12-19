@@ -159,7 +159,18 @@ preload aligns fresh world/tick/epoch start, the fixed loop triggers due
 settings/progression/economy/mission domains `PAUSED_AUTO` with recovered
 `INCOMPLETE/RELOAD` segments, job relaunch/invalidation classification and
 zero reward/offline credit; full physical resume of live modes/fleet/taxi
-rides and full profile-history restore remain Partial.
+rides and full profile-history restore remain Partial. PBI 341 adds the pure
+deterministic retention contract `src/core/retention.js`: versioned proposal
+byte-quota table for separate `INTERVENTION_TELEMETRY`/`WORLD_RECORDER`
+domains (`QUOTA_MISSING`, never unlimited), validated artifact inventories,
+export-before-delete `self-driving-academy-retention-export` v1 documents with
+canonical SHA-256 digests, deterministic `OLDEST_FIRST`/`LARGEST_FIRST`/
+`WHOLE_DOMAIN` plans with `targetBytes`/`maxEvictions` and stale/modified plan
+refusals, protected/pinned rows (`PROTECTED_OVERFLOW` + `NOTHING_TO_EVICT`,
+direct `PROTECTED_EVICTION`), partial-clip `PARTIAL`/`RETENTION_EVICTED`
+declarations with sorted `missingSequences` in results/inventory/next exports,
+and a versioned snapshot read model; it is not wired into `src/main.js`,
+repository transactions or UI yet.
 [README.md](README.md) indexes all documents.
 
 ## Repository layout
@@ -171,7 +182,8 @@ public/assets/packs/       10 binary Blender packs + manifest.json
 src/main.js                composition root, frame loop, input, camera, sim API
 src/core/                  three boundary, pack loader, runtime, persistence,
                            versioned settings/remap, coherent checkpoints/autosave,
-                           Eden geometry, crash
+                           retention quotas/export-gated cleanup, Eden
+                           geometry, crash
 src/render/                surface, HDR optics (+ optional WebGPU), sun study
 src/sim/                   driver physics, race director, demo autopilot, modes,
                            autonomous pure contracts incl. traffic-presentation
@@ -239,7 +251,8 @@ reads the same overlay state.
   (PBI 339: manifest/event-chunk/seal segment storage with FNV-1a 64 digest
   verification, incremental 6-tick compaction, bounded FIFO write queue and
   protected profile aggregate-evidence rows; not yet wired into the live frame
-  loop), `crash`.
+  loop), `retention` (PBI 341: pure byte-quota/inventory/export-gated cleanup
+  contract; not wired live), `crash`.
 - **render** — `surface` (road shader, planar mirror, sky dome, puddle normals),
   `optics` (HDR render target + GLSL post stack with optional WebGPU chain),
   `sun` (single texel-snapped shadow frustum).
@@ -618,7 +631,18 @@ reads the same overlay state.
   immutable profile version and activation rows over the repository
   `profiles`/`profileActivations` stores with checksum/chain verification, gap
   reporting, atomic version+activation transaction, fail-closed restore and
-  non-destructive import versus explicit replace; factory-only, not wired live).
+  non-destructive import versus explicit replace; factory-only, not wired live),
+  `retention` (PBI 341: pure deterministic byte-quota domains
+  `INTERVENTION_TELEMETRY`/`WORLD_RECORDER` with versioned proposal quota table
+  and `QUOTA_MISSING`, closed artifact inventory validation, export-before-delete
+  `self-driving-academy-retention-export` v1 SHA-256/canonical JSON documents
+  and `EXPORT_REQUIRED`/`EXPORT_MISMATCH`, deterministic `OLDEST_FIRST`/
+  `LARGEST_FIRST`/`WHOLE_DOMAIN` plans with `targetBytes`/`maxEvictions`,
+  protected/pinned rows and `PROTECTED_OVERFLOW`/`PROTECTED_EVICTION`,
+  partial-clip `PARTIAL`/`RETENTION_EVICTED` sorted `missingSequences` in
+  results/inventory/next exports, `PLAN_UNKNOWN`/`PLAN_STALE` checks and a
+  versioned snapshot read model; not wired into `main.js`, repository,
+  schedules or UI).
 
 ## Coordinate and unit conventions
 
