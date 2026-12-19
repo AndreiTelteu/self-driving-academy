@@ -171,6 +171,24 @@ direct `PROTECTED_EVICTION`), partial-clip `PARTIAL`/`RETENTION_EVICTED`
 declarations with sorted `missingSequences` in results/inventory/next exports,
 and a versioned snapshot read model; it is not wired into `src/main.js`,
 repository transactions or UI yet.
+PBI 343 adds the pure driving-profile transfer contract
+`src/core/profile-transfer.js` (`tests/profile-transfer.test.mjs`):
+`self-driving-academy-profile-export` schema v1 export builder/reader with
+canonical SHA-256/SDA-CJSON-1 seals (reusing the checkpoint helpers), strict
+1 MiB/depth-24 parser, full catalog/reserved/version-checksum/history/
+aggregate/telemetry validation and the closed transfer code vocabulary;
+aggregate evidence with reference-only telemetry by default and explicit pure
+raw-telemetry opt-in capped at 512 events (the repository export path rejects
+raw telemetry); atomic validated import through the injected profile-store
+`profiles` transaction that never activates and never touches progress/
+settings/economy rows; separate explicit activation through the real
+learning-epoch barrier that persists the activation pointer and resulting
+`learningEpoch` only after barrier commit (segment `PROFILE_CHANGE` close,
+old-epoch job cancellation, one common fleet activation, no vehicle teleport,
+`TICK_NOT_REACHED` PENDING, `ALREADY_ACTIVE` no second barrier, barrier refusal
+writes nothing); and pure V1->V2 export-document migration/rollback helpers
+(`MIGRATION_NOT_REPRESENTABLE` on non-representable edits, V2 runtime catalog
+still planned). It is not wired into `src/main.js` or UI yet.
 [README.md](README.md) indexes all documents.
 
 ## Repository layout
@@ -182,8 +200,9 @@ public/assets/packs/       10 binary Blender packs + manifest.json
 src/main.js                composition root, frame loop, input, camera, sim API
 src/core/                  three boundary, pack loader, runtime, persistence,
                            versioned settings/remap, coherent checkpoints/autosave,
-                           retention quotas/export-gated cleanup, Eden
-                           geometry, crash
+                           retention quotas/export-gated cleanup, profile
+                           export/import/activation transfer, Eden geometry,
+                           crash
 src/render/                surface, HDR optics (+ optional WebGPU), sun study
 src/sim/                   driver physics, race director, demo autopilot, modes,
                            autonomous pure contracts incl. traffic-presentation
@@ -642,7 +661,15 @@ reads the same overlay state.
   partial-clip `PARTIAL`/`RETENTION_EVICTED` sorted `missingSequences` in
   results/inventory/next exports, `PLAN_UNKNOWN`/`PLAN_STALE` checks and a
   versioned snapshot read model; not wired into `main.js`, repository,
-  schedules or UI).
+  schedules or UI), `profile-transfer` (PBI 343: pure deterministic driving-
+  profile export/import contract over the profile-store/barrier ports —
+  canonical SHA-256/SDA-CJSON-1 `self-driving-academy-profile-export` v1
+  documents with aggregate evidence and reference-only telemetry by default,
+  strict 1 MiB/depth-24 parser and closed refusal vocabulary, atomic validated
+  import without activation or progress/settings/economy access, separate
+  explicit learning-epoch-barrier activation that persists active version +
+  resulting `learningEpoch` only after barrier commit with no vehicle teleport,
+  and V1->V2 migration/rollback helpers; pure module, not wired live).
 
 ## Coordinate and unit conventions
 

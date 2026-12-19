@@ -65,6 +65,27 @@ segment write with FNV-1a 64 digest verification and incomplete-read reasons,
 incremental 20 Hz segment compaction, the bounded FIFO write queue with
 explicit `STORAGE_FULL` overflow reporting plus coalescing/retry/abandon, and
 profile aggregate-evidence rows kept separate from raw telemetry. **Implemented
+profile transfer (PBI 343):** `src/core/profile-transfer.js` implements the pure
+deterministic §8.1-8.3 contract over the existing profile store, aggregate
+evidence, checkpoint canonicalization and learning-epoch barrier contracts:
+`self-driving-academy-profile-export` schema v1 export documents (profile
+versions with full provenance/units/checksums, recomputed aggregate
+counts/indicators/per-key evidence, reserved-key map, reference-only telemetry
+by default), strict SDA-CJSON-1 parsing (1 MiB, depth 24, duplicate/trailing/
+invalid-literal refusal), SHA-256 document/version checksum verification,
+closed refusal vocabulary, atomic validated import through the injected
+profile-store transaction (never activates and touches zero progress/settings/
+economy rows), and separate explicit activation through the real
+learning-epoch barrier that persists the activation pointer and resulting
+`learningEpoch` only after barrier commit. Explicit raw telemetry is available
+only through the pure builder with opt-in and is capped at 512 events; the
+repository/default export path never exposes it. V1->V2 document migration and
+rollback helpers (`migrateProfileDocumentV1ToV2`/`rollbackProfileV2ToV1`) are
+implemented and tested for exact V1 preservation and
+`MIGRATION_NOT_REPRESENTABLE` refusals, but V2 is not yet a runtime reader/
+writer. Verified by `tests/profile-transfer.test.mjs`; the module is pure over
+injected ports and is not yet wired into `src/main.js` or UI, and the V2
+extended catalog runtime remains planned. **Implemented
 profile persistence (PBI 338):** `src/core/profile-store.js` persists immutable
 profile versions and their activations in the dedicated `profiles` and
 `profileActivations` stores through one checksum-verified transaction, with
@@ -72,8 +93,11 @@ monotonic activation sequence and learning epoch, deterministic
 `beforeCommit`/`afterCommit` crash injection, read-time checksum/chain
 verification with gap reporting, fail-closed restore, non-destructive import
 and explicit replace; it is a factory over the repository port and is not yet
-wired live. The remaining persistence runtime composition (checkpoint/retention
-domain writes, `.sdasave`, profile export/import) and their UI are **Planned**
+wired live. Profile export/import is implemented as a pure contract in
+`src/core/profile-transfer.js` (PBI 343) over the profile-store/barrier ports,
+not yet wired live. The remaining persistence runtime composition (checkpoint/
+retention domain writes, `.sdasave`, live profile-export/import UI wiring) and
+their UI are **Planned**
 and use proposed modules marked `proposed: src/...`; retention itself is
 implemented as a pure contract in `src/core/retention.js` (PBI 341) and is not
 yet wired live. Segment storage is not yet wired into the live `src/main.js`
@@ -153,7 +177,7 @@ economy or world state there; those use the repository and file formats below.
 | `src/core/settings.js` | Implemented (PBI 345): versioned settings/`ControlPreferences`, key remap validation/resolution and repository `settings` row service with `DEFAULTS`/`REPOSITORY`/invalid/unavailable sources and honest applied-not-saved fallback. |
 | `src/ui/settings-panel.js` | Implemented (PBI 345): native accessible Settings dialog on `panels.js`; sends remap/preference/reset intents to the settings service and renders real save/refusal status. |
 | `proposed: src/core/savefile.js` | Canonical JSON, SHA-256 envelope, `.sdasave` build/read/preview/staged atomic import. |
-| `proposed: src/core/profile-transfer.js` | Driving-profile export/import validation, V1→V2 profile document migration and explicit activation handoff. |
+| `proposed: src/core/profile-transfer.js` | Implemented pure contract (PBI 343) in `src/core/profile-transfer.js`: §8.1-8.3 profile export/import document builder/reader, strict limits/checksums/reserved/aggregate/telemetry validation, closed codes, atomic validated import without activation, explicit barrier activation handoff with activation-pointer/epoch persistence, and V1→V2 migration/rollback helpers (not wired into `src/main.js`/UI; V2 runtime catalog remains planned). |
 | `proposed: src/ui/save-panel.js` | Save/load/export/profile dialogs, progress/cancel, preview summary and confirmation. |
 
 Factories are wired by `src/main.js`; no module constructs storage at import
@@ -795,6 +819,93 @@ whole document without `checksum`). Sections: `profile`, `aggregates`,
   validation; no partial activation occurs.
 - Export/import of a profile never includes or changes campaign progress, XP,
   daily, settings, economy or company.
+- **Implemented (PBI 343, `src/core/profile-transfer.js`):** constants
+  `PROFILE_TRANSFER_VERSION = '343-profile-transfer-v1'`,
+  `PROFILE_EXPORT_FORMAT = 'self-driving-academy-profile-export'`,
+  format/schema/units `1`/`1`/`SI`, `PROFILE_TRANSFER_LIMITS` (`maxFileBytes`
+  1 MiB, `maxDepth` 24, `maxTelemetryEvents` 512, `maxVersions` 128,
+  `maxHistoryDepth` 127, evidence bounds) and the closed
+  `PROFILE_TRANSFER_CODES` vocabulary (`CHECKSUM_MISMATCH`, `DUPLICATE_KEY`,
+  `PARSE_ERROR`, `TRAILING_CONTENT`, `FILE_TOO_LARGE`, `DEPTH_EXCEEDED`,
+  `INVALID_LITERAL`, `MISSING_FIELD`, `UNSUPPORTED_ALGORITHM`,
+  `UNSUPPORTED_CANONICALIZATION`, `UNSUPPORTED_INTEGRITY`,
+  `FORMAT_VERSION_TOO_NEW`, `SCHEMA_TOO_NEW`, `CATALOG_TOO_NEW`,
+  `CATALOG_UNSUPPORTED`, `INVALID_PROFILE`, `UNKNOWN_KEY`,
+  `UNKNOWN_PARAMETER`, `UNIT_MISMATCH`, `VALUE_OUT_OF_RANGE`,
+  `ENGINE_INCOMPATIBLE`, `IMPORT_PROFILE_MISMATCH`, `IMPORT_PLAYER_MISMATCH`,
+  `HISTORY_TOO_DEEP`, `IMPORT_TARGET_NOT_FOUND`, `IMPORT_TARGET_MISMATCH`,
+  `IMPORT_STORE_REJECTED`, `IMPORT_WRITE_FAILED`, `IMPORT_STALE_ACTIVATION`,
+  `IMPORT_BARRIER_REJECTED`, `IMPORT_ACTIVATION_MISSING`,
+  `IMPORT_ACTIVATION_STALE_TICK`, `PROFILE_CHECKSUM_MISMATCH`,
+  `HISTORY_INCOMPLETE`, `RESERVED_KEY_SET`, `RESERVED_KEY_MISSING`,
+  `RESERVED_KEY_INVALID`, `RESERVED_KEY_IN_V1`, `AGGREGATE_MISMATCH`,
+  `TELEMETRY_LIMIT_EXCEEDED`, `TICK_NOT_REACHED`, `ALREADY_ACTIVE`,
+  `LATE_RESULT`, `STALE_GENERATION`, `MIGRATION_NOT_REPRESENTABLE`).
+  `buildProfileExportDocument`/`createProfileTransfer().exportProfile` build
+  canonical SHA-256-sealed documents (reusing checkpoint canonical JSON/digest)
+  with the profile section (`profileId`, `sourceCategory`, `activeVersionId`,
+  activation metadata, optional `playerId`, full real version records including
+  `versionId`/`parentVersionId`/`depth`/`createdAt`/`engineVersion`/
+  `sourceCategory`/version checksum/parameters + per-key units/provenance/
+  evidence and delta changes, and the complete 56-key `reservedKeys` null map).
+  `aggregates.counts` are recomputed and compared on read
+  (`versions`, `baseVersions`, `derivedVersions`, `manualTuningVersions`,
+  `learningVersions`, `parameters` = total parameter values across versions,
+  `reservedParameters`, distinct `sourceSegments`, distinct
+  `sourceInterventions`); `aggregates.evidence` has one row per V1 key
+  (`key`, `unit`, `versionId` of the active version, `state`, `effectiveCount`,
+  `quality`, `uncertainty`, `sourceSegments`, `reason`) sourced from real
+  aggregate-evidence summaries (zero/no-evidence rows when absent);
+  `aggregates.indicators` has one row per V1 key (`id` = key, `unit`, `state`,
+  `value` = active version parameter value, `sampleSize` = effective count,
+  `reason`) recomputed on read. `telemetry` is
+  `{ included: false, rawEventCount: 0, segmentIds, events: [] }` by default;
+  raw events are included only by `buildProfileExportDocument` when
+  `includeRawTelemetry === true` with `rawTelemetryEvents` (over 512 refused
+  with `TELEMETRY_LIMIT_EXCEEDED`, never truncated), and the repository/store
+  `exportProfile` path rejects raw-telemetry requests with
+  `INVALID_PROFILE`/`RAW_TELEMETRY_NOT_ALLOWED`. Aggregated evidence containing
+  raw telemetry or exceeding evidence segment limits is refused with closed
+  codes. `readProfileExport` enforces UTF-8 1 MiB, a strict JSON parser (custom
+  recursive descent: duplicate keys `DUPLICATE_KEY`, trailing content
+  `TRAILING_CONTENT`, invalid literals `INVALID_LITERAL`, malformed/truncated
+  `PARSE_ERROR`, depth 24 `DEPTH_EXCEEDED`), format/schema-newer refusals before
+  checksum interpretation, optional `integrityVersion`/`checksumAlgorithm`/
+  `canonicalization` checks, document SHA-256, then version checksums, catalog
+  schema/catalog/units/ranges/unknown/reserved-key rules, complete ordered
+  history, aggregates, telemetry and identity checks. Refusals carry closed
+  code/reason/message/path and expose no versions/active values/reserved keys.
+- **Implemented import and explicit activation (PBI 343, same module):**
+  `createProfileTransfer({ store, engineVersion, barrier?, repository?,
+  aggregateEvidenceReader? }).importProfile(textOrDocument, options)` validates
+  fully before any write, performs identity checks (`expectedProfileId`,
+  `engineVersion`, optional `playerId`), and writes all reconstructed versions
+  through one `store.importProfileVersions` (`profiles` transaction) so
+  `REFERENCE_MISSING`/`INVALID_RECORD`/`IMMUTABLE_RECORD` rejections and
+  before-commit failures roll back (`IMPORT_STORE_REJECTED` vs
+  `IMPORT_WRITE_FAILED`); it never activates (`activated: false`,
+  `activation: null`, `documentActiveVersionId` informational only), is
+  idempotent on repeat (no duplicate rows), and never accesses progress/
+  settings/economy/company stores. `activateImportedProfile` is separate and
+  explicit: it requires the stored version to match profile/engine, refuses
+  missing/mismatched/stale targets (`IMPORT_TARGET_NOT_FOUND`,
+  `IMPORT_TARGET_MISMATCH`, `IMPORT_ACTIVATION_STALE_TICK`,
+  `IMPORT_STALE_ACTIVATION`), returns `ALREADY_ACTIVE` without a second barrier
+  when the durable activation and barrier already target the version, opens
+  `barrier.restore` for the next tick boundary returning `PENDING` with
+  `TICK_NOT_REACHED` and zero writes, maps barrier rejection/rollback to
+  `IMPORT_BARRIER_REJECTED` with zero durable writes, and only after a
+  committed barrier (segment closed `PROFILE_CHANGE`, old learning jobs
+  cancelled, one common fleet activation published for the next tick) writes
+  `sequence+1`, active version, resulting `learningEpoch` and tick atomically
+  through `store.activateVersion` (failure is `IMPORT_WRITE_FAILED` with no
+  durable pointer/epoch write). Physical snapshot continuity is verified by the
+  barrier and fleet activation patches only tick/profile version (no teleport);
+  old-epoch late results are refused by the real barrier/worker contracts
+  (`STALE_GENERATION`/`LATE_RESULT`). **Limitations:** the module is pure over
+  injected ports and not wired into `src/main.js` or the UI; exact activation
+  persists via the profile/activation transaction and is verified in tests, not
+  in a live browser loop.
 
 ### 8.2 Validated import and explicit activation
 
@@ -859,6 +970,36 @@ whole document without `checksum`). Sections: `profile`, `aggregates`,
   (`PLAYER_SET`, `INHERITED_V1`, `DEFAULT`, `UNSET`). V2 parser rejects newer
   or unsupported schema/catalog before interpreting values. The V2 read model
   does not replace immutable stored V1 profile rows.
+- **Implemented helper status (PBI 343, `src/core/profile-transfer.js`):**
+  `migrateProfileDocumentV1ToV2(document, { v2CatalogDefaults? })` validates
+  the V1 export document, preserves every V1 value/unit/provenance/evidence and
+  delta, sets schema version 2 plus `catalogVersion = 1`, marks optional
+  `v2CatalogDefaults` keys `origin: 'DEFAULT'`/`reason: 'CATALOG_DEFAULT'` with
+  `defaulted: true` and evidence `null` (no fabricated confidence/uncertainty),
+  keeps remaining reserved keys null with `RESERVED_UNSET`, records `keyStates`
+  (`SUPPORTED`/`INHERITED_V1`, `DEFAULT_ONLY`/`DEFAULT`, `RESERVED`/`UNSET`),
+  updates aggregates and stores the full original V1 document + checksum under
+  `migratedFrom`. `rollbackProfileV2ToV1(document)` verifies the V2 checksum/
+  header and deterministically re-derives the migration to detect any
+  post-migration edit (`MIGRATION_NOT_REPRESENTABLE`, `POST_MIGRATION_EDIT`),
+  otherwise restores the original V1 document/checksum byte-for-byte. Newer
+  schema (`SCHEMA_TOO_NEW`) and newer/unsupported catalog
+  (`CATALOG_TOO_NEW`/`CATALOG_UNSUPPORTED`) are refused before interpreting
+  values. Limitation: these are pure document migration helpers, not a wired V2
+  runtime profile reader/writer or V2 catalog migration of stored V1 rows;
+  export/import remains V1 schema version 1.
+
+### 8.4 Implementation status (PBI 343)
+
+- **Implemented (PBI 343, `src/core/profile-transfer.js`):**
+  `buildProfileExportDocument`/`createProfileTransfer().exportProfile`,
+  `validateProfileExportDocument`/`readProfileExport`,
+  `createProfileTransfer().importProfile` and
+  `createProfileTransfer().activateImportedProfile` implement §8.1-8.2 over
+  injected profile-store/barrier/repository ports. The module is pure,
+  deterministic, has no wall-clock/DOM/random/second-store dependency, adds no
+  UI or live `src/main.js` wiring, and leaves the existing profile store and
+  barrier as the only state owners.
 
 ## 9. Savefile/profile UX and accessibility
 
