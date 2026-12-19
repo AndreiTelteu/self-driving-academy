@@ -95,10 +95,19 @@ only through the pure builder with opt-in and is capped at 512 events; the
 repository/default export path never exposes it. V1->V2 document migration and
 rollback helpers (`migrateProfileDocumentV1ToV2`/`rollbackProfileV2ToV1`) are
 implemented and tested for exact V1 preservation and
-`MIGRATION_NOT_REPRESENTABLE` refusals, but V2 is not yet a runtime reader/
-writer. Verified by `tests/profile-transfer.test.mjs`; the module is pure over
-injected ports and is not yet wired into `src/main.js` or UI, and the V2
-extended catalog runtime remains planned. **Implemented
+`MIGRATION_NOT_REPRESENTABLE` refusals. PBI 355 adds the complete 80-key V2
+catalog in `src/sim/parameters-v2.js` (schema 2 / catalog 2; 24 unchanged V1 M
+definitions + 56 documented R definitions that remain
+`RESERVED`/unimplemented/not estimable with no fabricated evidence), full
+V1→V2 catalog document migration with `CATALOG_DEFAULTS` default or
+`RESERVED_UNSET` strategies, exact rollback for both catalog-2 and retained
+catalog-1 PBI 343 documents, and atomic migration commit as one `meta` row
+over an injected repository transaction (`MIGRATION_FAILED` pre-commit leaves
+source byte-identical and retryable). V2 is still not a runtime reader/writer.
+Verified by `tests/profile-transfer.test.mjs` and `tests/v2-catalog.test.mjs`;
+the modules are pure over injected ports and not yet wired into `src/main.js`
+or UI, and the V2 extended catalog runtime/policy consumers remain planned.
+**Implemented
 profile persistence (PBI 338):** `src/core/profile-store.js` persists immutable
 profile versions and their activations in the dedicated `profiles` and
 `profileActivations` stores through one checksum-verified transaction, with
@@ -191,7 +200,7 @@ economy or world state there; those use the repository and file formats below.
 | `src/core/settings.js` | Implemented (PBI 345): versioned settings/`ControlPreferences`, key remap validation/resolution and repository `settings` row service with `DEFAULTS`/`REPOSITORY`/invalid/unavailable sources and honest applied-not-saved fallback. |
 | `src/ui/settings-panel.js` | Implemented (PBI 345): native accessible Settings dialog on `panels.js`; sends remap/preference/reset intents to the settings service and renders real save/refusal status. |
 | `proposed: src/core/savefile.js` | Canonical JSON, SHA-256 envelope, `.sdasave` build/read/preview/staged atomic import. |
-| `proposed: src/core/profile-transfer.js` | Implemented pure contract (PBI 343) in `src/core/profile-transfer.js`: §8.1-8.3 profile export/import document builder/reader, strict limits/checksums/reserved/aggregate/telemetry validation, closed codes, atomic validated import without activation, explicit barrier activation handoff with activation-pointer/epoch persistence, and V1→V2 migration/rollback helpers (not wired into `src/main.js`/UI; V2 runtime catalog remains planned). |
+| `proposed: src/core/profile-transfer.js` | Implemented pure contract (PBI 343/355) in `src/core/profile-transfer.js` with V2 catalog definitions in `src/sim/parameters-v2.js`: §8.1-8.3 profile export/import document builder/reader, strict limits/checksums/reserved/aggregate/telemetry validation, closed codes, atomic validated import without activation, explicit barrier activation handoff with activation-pointer/epoch persistence, legacy V1→V2 document helper plus full catalog-2 migration (`CATALOG_DEFAULTS`/`RESERVED_UNSET`, original V1 document/checksums in `migratedFrom`), exact `rollbackProfileV2ToV1` with `MIGRATION_NOT_REPRESENTABLE` edit refusal, and atomic one-`meta`-row `commitProfileDocumentV1ToV2Migration` over an injected transaction port (`MIGRATION_FAILED` zero writes/source untouched/retryable); not wired into `src/main.js`/UI and V2 runtime remains planned. |
 | `proposed: src/ui/save-panel.js` | Save/load/export/profile dialogs, progress/cancel, preview summary and confirmation. |
 
 Factories are wired by `src/main.js`; no module constructs storage at import
@@ -990,24 +999,56 @@ whole document without `checksum`). Sections: `profile`, `aggregates`,
   (`PLAYER_SET`, `INHERITED_V1`, `DEFAULT`, `UNSET`). V2 parser rejects newer
   or unsupported schema/catalog before interpreting values. The V2 read model
   does not replace immutable stored V1 profile rows.
-- **Implemented helper status (PBI 343, `src/core/profile-transfer.js`):**
-  `migrateProfileDocumentV1ToV2(document, { v2CatalogDefaults? })` validates
-  the V1 export document, preserves every V1 value/unit/provenance/evidence and
-  delta, sets schema version 2 plus `catalogVersion = 1`, marks optional
-  `v2CatalogDefaults` keys `origin: 'DEFAULT'`/`reason: 'CATALOG_DEFAULT'` with
-  `defaulted: true` and evidence `null` (no fabricated confidence/uncertainty),
-  keeps remaining reserved keys null with `RESERVED_UNSET`, records `keyStates`
-  (`SUPPORTED`/`INHERITED_V1`, `DEFAULT_ONLY`/`DEFAULT`, `RESERVED`/`UNSET`),
-  updates aggregates and stores the full original V1 document + checksum under
-  `migratedFrom`. `rollbackProfileV2ToV1(document)` verifies the V2 checksum/
-  header and deterministically re-derives the migration to detect any
-  post-migration edit (`MIGRATION_NOT_REPRESENTABLE`, `POST_MIGRATION_EDIT`),
-  otherwise restores the original V1 document/checksum byte-for-byte. Newer
-  schema (`SCHEMA_TOO_NEW`) and newer/unsupported catalog
-  (`CATALOG_TOO_NEW`/`CATALOG_UNSUPPORTED`) are refused before interpreting
-  values. Limitation: these are pure document migration helpers, not a wired V2
-  runtime profile reader/writer or V2 catalog migration of stored V1 rows;
-  export/import remains V1 schema version 1.
+- **Implemented full V2 catalog and migration (PBI 355,
+  `src/sim/parameters-v2.js` + `src/core/profile-transfer.js`):**
+  `V2_PARAMETER_CATALOG` publishes `schemaVersion = 2`, `catalogVersion = 2`
+  and the complete 80-key catalog (unchanged 24 V1 M definitions plus all 56
+  documented R definitions with category, unit, range, default and
+  description); R keys stay `RESERVED`, `implemented: false`,
+  `estimable: false`, `learnable: false`, `evidence: null` with no estimator,
+  policy, physics or evidence consumer and defaults are documented proposal
+  values only. `migrateProfileDocumentV1ToV2Catalog(document, options)` (also
+  reachable by `migrateProfileDocumentV1ToV2(document, { catalogVersion: 2 })`)
+  validates the V1 document first (unknown keys `UNKNOWN_PARAMETER`, wrong
+  units `UNIT_MISMATCH`, checksum/schema/catalog refusals) and preserves every
+  V1 value, unit, provenance, evidence entry, delta, source list, version ID,
+  depth and history while setting schema/catalog version 2 on a new document.
+  Default strategy `CATALOG_DEFAULTS` fills all missing V2 keys with documented
+  catalog defaults marked `origin: DEFAULT`/`reason: CATALOG_DEFAULT` with
+  `defaulted: true`, `evidence: null` and no confidence/uncertainty/samples;
+  `RESERVED_UNSET` leaves R keys out of parameters with null `reservedKeys` +
+  `RESERVED_UNSET` state and `RESERVED`/`UNSET` key labels (an optional
+  `v2CatalogDefaults` map may open listed R keys only when its unit/value match
+  the documented catalog default exactly; unknown keys/wrong units/invented
+  values are refused closed). `migratedFrom` keeps the full original V1
+  document, original checksum, source version checksums and resolved strategy;
+  `keyStates` uses `SUPPORTED`/`INHERITED_V1`, `DEFAULT_ONLY`/`DEFAULT` and
+  `RESERVED`/`UNSET`, aggregates are recomputed, and stored V1 rows are never
+  rewritten. `rollbackProfileV2ToV1(document)` verifies format, integrity/
+  algorithm/canonicalization headers when present, units, top-level + profile
+  schema/catalog axes, document and embedded V1 checksums, refuses newer schema
+  (`SCHEMA_TOO_NEW`) or newer/unsupported catalog
+  (`CATALOG_TOO_NEW`/`CATALOG_UNSUPPORTED`) before values, then deterministically
+  re-derives the migration and restores the exact original V1 document/checksum
+  byte-for-byte; any post-migration edit/metadata change is refused with
+  `MIGRATION_NOT_REPRESENTABLE` (including `POST_MIGRATION_EDIT`).
+  `commitProfileDocumentV1ToV2Migration` (alias
+  `migrateProfileDocumentV1ToV2Atomic`) runs the pure migration before touching
+  the injected repository-style transaction port, writes exactly one
+  `meta` row `{ key: 'profile-v2-migration:<profileId>', kind:
+  'profile-v2-migration', profileId, sourceChecksum, targetChecksum, strategy,
+  migratedDocument, ... }` (never `profiles`/`profileActivations`), deduplicates
+  an identical retry, refuses a conflicting target without overwrite, and on a
+  pre-commit failure returns closed `MIGRATION_FAILED` with `rolledBack: true`,
+  `rowsWritten: 0`, `sourceUntouched: true` and `retryable: true`; the source
+  document/store rows remain byte-identical and the retry succeeds.
+  **Retained legacy helper (PBI 343):**
+  `migrateProfileDocumentV1ToV2(document, { v2CatalogDefaults? })` remains the
+  schema-2/catalog-1 export-document helper with its original behavior and
+  `rollbackProfileV2ToV1` still rolls those legacy documents back exactly.
+  Limitation: these are pure document/transaction helpers, not a wired V2
+  runtime profile reader/writer, V2 policy consumers or live import/export
+  UI; export/import remains V1 schema version 1.
 
 ### 8.4 Implementation status (PBI 343)
 

@@ -61,8 +61,21 @@ a separate barrier-backed step persisting active version + resulting
 `learningEpoch` only after barrier commit (`TICK_NOT_REACHED` returns
 `PENDING`, `ALREADY_ACTIVE` opens no second barrier, barrier refusal writes
 nothing, old-epoch late results are refused). V1->V2 migration/rollback helpers
-preserve V1 values/units/provenance and restore exact V1, but V2 is not yet a
-runtime reader/writer. The module is not wired into `src/main.js` or UI.
+preserve V1 values/units/provenance and restore exact V1. **Implemented V2
+catalog migration (PBI 355):** `src/sim/parameters-v2.js` publishes the full
+schema-2/catalog-2 80-key catalog (24 unchanged V1 M definitions + 56
+documented R definitions, all R `RESERVED`/unimplemented/not estimable with
+`evidence: null`), and `src/core/profile-transfer.js` extends the pure
+migration boundary with `migrateProfileDocumentV1ToV2Catalog`,
+`commitProfileDocumentV1ToV2Migration`/`migrateProfileDocumentV1ToV2Atomic`
+(one atomic `meta` row over the injected repository transaction; failure
+leaves V1 rows/source untouched with `MIGRATION_FAILED` and retry works) and
+`rollbackProfileV2ToV1` for both catalog-2 documents and the retained PBI 343
+catalog-1 helper (`CATALOG_DEFAULTS` default marks defaults
+`DEFAULT`/`CATALOG_DEFAULT` without fabricated evidence; `RESERVED_UNSET`
+leaves R keys null/`RESERVED_UNSET`; post-migration edits are refused with
+`MIGRATION_NOT_REPRESENTABLE`). V2 is still not a runtime reader/writer and
+the modules are not wired into `src/main.js` or UI.
 PBI 310 (`src/sim/fleet-actors.js`) binds the live 24-taxi + 40-civilian
 population in `src/main.js` to the real common-tick activation controller: every
 actor (including off-camera and future vehicles) receives the same applied
@@ -94,10 +107,11 @@ actors and persistence remain planned.
 
 | Proposed module | Contract |
 | --- | --- |
+| `src/sim/parameters-v2.js` (implemented pure catalog, PBI 355) | Explicit schema-2/catalog-2 extension of the V1 parameter registry: unchanged 24 V1 M definitions + all 56 documented R definitions (category/unit/range/default/description, `RESERVED`/implemented false/estimable false/learnable false/evidence null), lookup/compatibility/value/catalog validation helpers, closed `NOT_IMPLEMENTED`/`RESERVED` estimation boundary and V1/base-physics boundary metadata; pure module, no store/runtime/consumer wiring |
 | `src/sim/profiles.js` (implemented foundation, PBI 296) | Immutable profile versions, checksum, history, delta application, blend/candidate gate, common-tick activation controller, continuity guard/memo and restore/import/new-profile barrier (pure over injected ports; live fleet/persistence wiring remains planned) |
 | `src/sim/manual-tuning.js` (implemented foundation, PBI 298) | Immutable slider drafts bound to `baseVersionId`, atomic `MANUAL_TUNING` delta validation/version creation without observations/evidence, cancel/zero-difference/stale-base refusals and two-call epoch invalidation through the shared barrier (no XP/missions/evidence; confirmed slider UI implemented in PBI 346 `src/ui/learning-panel.js`) |
 | `src/core/profile-store.js` (implemented foundation, PBI 338) | Durable profile version and activation rows over the repository `profiles`/`profileActivations` stores: atomic version+activation transaction, checksum/chain verification on read, gap reporting, monotonic sequence/learning epoch, non-destructive import, explicit replace and fail-closed restore (not yet wired live) |
-| `src/core/profile-transfer.js` (implemented pure contract, PBI 343) | Profile export document builder/reader (`self-driving-academy-profile-export` v1, SHA-256/SDA-CJSON-1, aggregates + reference-only telemetry, explicit raw <=512 opt-in pure builder), validated atomic import without activation, explicit barrier activation with activation-pointer/epoch persistence, and V1->V2 migration/rollback helpers (not wired into `src/main.js`/UI; V2 runtime remains planned) |
+| `src/core/profile-transfer.js` (implemented pure contract, PBI 343/355) | Profile export document builder/reader (`self-driving-academy-profile-export` v1, SHA-256/SDA-CJSON-1, aggregates + reference-only telemetry, explicit raw <=512 opt-in pure builder), validated atomic import without activation, explicit barrier activation with activation-pointer/epoch persistence, legacy V1->V2 document helper (schema 2/catalog 1) and PBI 355 full V2 catalog migration (`migrateProfileDocumentV1ToV2Catalog`: schema 2/catalog 2, `CATALOG_DEFAULTS` default or `RESERVED_UNSET`, exact V1 `migratedFrom` provenance/checksums), exact `rollbackProfileV2ToV1` with `MIGRATION_NOT_REPRESENTABLE` edit refusal, and atomic `meta`-row `commitProfileDocumentV1ToV2Migration` over an injected transaction port (`MIGRATION_FAILED`, zero partial writes, source untouched, retryable); not wired into `src/main.js`/UI and V2 runtime remains planned |
 | `src/sim/learning.js` (implemented foundation, PBI 297) | Bounded serial job queue/worker, epoch-ledger recomposition, materialized closed-segment live adapter, activation publication coordination, persistent explanations and bounded notification feed (`candidate validat, nu publicat` RESULT, real-activation-only PUBLISHED); live telemetry/fleet/persistence wiring remains planned, UI feedback implemented in PBI 346 |
 | `proposed: src/sim/telemetry.js` | Mode/segment lifecycle and telemetry facts referenced by profile provenance |
 | `proposed: src/world/fleet.js` (existing file, planned extension) | Fleet registry profile reference and atomic activation at a common tick |
@@ -553,8 +567,19 @@ profiles. Legacy profile migration must not fabricate `LEARNED` values,
 confidence or evidence for absent keys; defaults are marked as catalog defaults
 and reserved keys remain `RESERVED`/`null` or explicitly unset. The implemented
 PBI 343 pure helpers (`migrateProfileDocumentV1ToV2`/`rollbackProfileV2ToV1`)
-follow this rule for export documents and reject V2 edits that cannot be
-represented in V1 with `MIGRATION_NOT_REPRESENTABLE`.
+and PBI 355 full catalog helpers
+(`migrateProfileDocumentV1ToV2Catalog`/`commitProfileDocumentV1ToV2Migration`/
+`rollbackProfileV2ToV1`) follow this rule for export documents: every V1
+value/unit/provenance/delta/history is preserved, missing keys use
+`DEFAULT`/`CATALOG_DEFAULT` (`evidence: null`, no confidence/uncertainty) or
+remain `null`/`RESERVED_UNSET`, every R definition stays
+`RESERVED`/unimplemented/not estimable with no fabricated evidence, stored V1
+rows are never rewritten in place, and V2 edits that cannot be represented in
+V1 are rejected with `MIGRATION_NOT_REPRESENTABLE`. The pure helpers are not
+wired into the runtime; V2 runtime profile reading/writing remains planned and
+the durable migrated document is stored atomically as a `meta` row over an
+injected transaction port (`MIGRATION_FAILED` leaves source untouched and
+retryable).
 
 ## UI expectations
 
@@ -616,10 +641,13 @@ state; it must never display illustrative data as if it were real.
   browser storage, or file import/export) is not fixed by the base. The
   integrity, immutability and atomic-activation rules above are fixed
   requirements regardless of storage.
-- The legacy design uses profile schema V1→V2 migration language. The new base
-  has no catalog file or profile schema yet; the migration table must be
-  specified when the catalog is actually introduced, preserving the rule that
-  migration never fabricates learned values or evidence.
+- The legacy design uses profile schema V1→V2 migration language. PBI 355 now
+  specifies the explicit V1→V2 catalog migration and exact rollback contract in
+  [Parameters](PARAMETERS.md) and [Persistence](PERSISTENCE.md) §8.3 (schema 2
+  / catalog 2, `CATALOG_DEFAULTS` default or `RESERVED_UNSET`, original V1
+  document in `migratedFrom`, `MIGRATION_NOT_REPRESENTABLE` on edits),
+  preserving the rule that migration never fabricates learned values or
+  evidence; live V2 runtime profile reading/writing remains planned.
 - Legacy tick references were written at 60 Hz. Target timings are fixed-tick
   at 120 Hz; all stored tick fields remain raw simulation ticks, and any
   conversion to seconds must divide by 120.
