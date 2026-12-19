@@ -170,7 +170,14 @@ refusals, protected/pinned rows (`PROTECTED_OVERFLOW` + `NOTHING_TO_EVICT`,
 direct `PROTECTED_EVICTION`), partial-clip `PARTIAL`/`RETENTION_EVICTED`
 declarations with sorted `missingSequences` in results/inventory/next exports,
 and a versioned snapshot read model; it is not wired into `src/main.js`,
-repository transactions or UI yet.
+repository transactions or UI yet. PBI 351 adds the pure
+ACADEMY/CHAOS session foundation `src/core/sessions.js`: orthogonal
+`SessionKind` capability parity, isolation gates, null-absent session slots/
+decor binding, independent profile copy/style-copy barrier transfer and a
+single-active-world checkpoint-committed switcher with `SAVE_FAILED` rollback,
+old-job invalidation and orphan audits composed over the real PBI 340
+checkpoint service/repository; live `src/main.js`/UI composition remains
+planned.
 [README.md](README.md) indexes all documents.
 
 ## Repository layout
@@ -182,7 +189,8 @@ public/assets/packs/       10 binary Blender packs + manifest.json
 src/main.js                composition root, frame loop, input, camera, sim API
 src/core/                  three boundary, pack loader, runtime, persistence,
                            versioned settings/remap, coherent checkpoints/autosave,
-                           retention quotas/export-gated cleanup, Eden
+                           retention quotas/export-gated cleanup, ACADEMY/CHAOS
+                           sessions/isolation/profile copy/world switch, Eden
                            geometry, crash
 src/render/                surface, HDR optics (+ optional WebGPU), sun study
 src/sim/                   driver physics, race director, demo autopilot, modes,
@@ -642,7 +650,17 @@ reads the same overlay state.
   partial-clip `PARTIAL`/`RETENTION_EVICTED` sorted `missingSequences` in
   results/inventory/next exports, `PLAN_UNKNOWN`/`PLAN_STALE` checks and a
   versioned snapshot read model; not wired into `main.js`, repository,
-  schedules or UI).
+  schedules or UI), `sessions` (PBI 351: pure ACADEMY/CHAOS session foundation
+  with identical `AUTO`/`MANUAL`/`LEARNING` capabilities in both kinds,
+  isolation gates rejecting Academy XP/daily/campaign/economy writes from
+  Chaos/foreign sessions, `null`-absent session slots with duplicate ownership
+  refusal and separated XP reports, checksummed decor snapshots bound to
+  `sessionId`/`worldEpoch`, independent BASE-profile copy on first Chaos
+  entry, explicit Chaos->Academy style copy through the PBI 296 learning
+  barrier, real PBI 340 checkpoint validation per session and a
+  single-active-world checkpoint-committed switcher with `SAVE_FAILED`
+  rollback, job/epoch invalidation and orphan audits; live `main.js`/UI
+  composition and `.sdasave` wiring remain planned).
 
 ## Coordinate and unit conventions
 

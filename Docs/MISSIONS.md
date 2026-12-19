@@ -52,9 +52,18 @@ dialog in `src/ui/missions-panel.js` (`tests/missions-ui.test.mjs`,
 daily missions, progress/XP and challenge sections projected from the real
 read models over in-memory domain instances composed in `src/main.js`, with
 native intent buttons reporting real refusal/duplicate codes, closed zero work
-and <=10 Hz open refresh. Live world-event and durable persistence wiring for
-these systems remain **Planned**. Proposed modules are marked
-`proposed: src/...`.
+and <=10 Hz open refresh. PBI 351 adds the pure ACADEMY/CHAOS session
+foundation in `src/core/sessions.js` (`tests/sessions-chaos.test.mjs`):
+orthogonal `SessionKind`/control-mode capability parity, isolation gates
+blocking Academy XP/daily/campaign/economy writes from Chaos or foreign
+sessions, null-absent session-slot validation with duplicate-ownership
+refusal and separated reports, checksummed decor snapshots bound to
+`sessionId`/`worldEpoch`, independent first-entry Chaos profile copy with
+zero progression transfer, explicit style-copy transfer back through the
+`learningEpoch` barrier and a single-active-world checkpoint-backed session
+switcher with `SAVE_FAILED` rollback, job/epoch invalidation and orphan
+audits. Live world-event and durable persistence wiring for these systems
+remain **Planned**. Proposed modules are marked `proposed: src/...`.
 
 Authoritative ticks are 120 Hz. All tick windows and cooldowns below are
 expressed at 120 Hz; real-time values are marked seconds/milliseconds.
@@ -72,7 +81,7 @@ Related: [PRODUCT.md](PRODUCT.md), [ROADMAP.md](ROADMAP.md),
 | Daily missions | `src/sim/daily.js` (implemented foundation, PBI 333); read-only panel in `src/ui/missions-panel.js` (PBI 350) | Calendar, deterministic set generation, live daily progress, family/day reward identity; live event/persistence wiring remains planned. |
 | XP and levels | `src/sim/progress.js` (implemented foundation, PBI 329) | Separate `PlayerProgress` micro-XP ledger, versioned levels, active-time accounting; never embedded in `DrivingProfile`. |
 | Challenges | `src/sim/challenges.js` (implemented catalog/evaluators/preflight foundation, PBI 334), `src/sim/challenge-director.js` (implemented director foundation, PBI 335), read-only panel in `src/ui/missions-panel.js` (PBI 350) | Catalog, objective vocabulary, pure evaluators, planning and named preflight refusals; director/offers/lifecycle, personal records and reactions; live world wiring remains planned. |
-| Free play/Chaos | `proposed: src/core/sessions.js` | Session kinds, profile copy, accounting isolation, recovery/reset coordination. |
+| Free play/Chaos | `src/core/sessions.js` (implemented foundation, PBI 351: `SessionKind`/capability parity, isolation gates, session slots/decor snapshots, independent profile copy, explicit style-copy barrier transfer, checkpoint-committed world switch with rollback/job invalidation/audits; live `main.js`/UI composition remains planned) | Session kinds, profile copy, accounting isolation, checkpoint switching; destructible world runtime still `proposed: src/world/destructible.js` |
 | Destructible world | `proposed: src/world/destructible.js` | Decor state, play zones, impacts, structural exclusions, feedback/replay descriptors. |
 | UI | `src/ui/missions-panel.js` (implemented, PBI 350: single accessible read-only campaign/tutorial/daily/progress/challenge dialog, semantic progress bars, real intent ports and refusal/duplicate status, closed zero work and <=10 Hz open refresh; live event/persistence wiring remains planned); proposed mission/daily/progress/challenge micro-frontends are covered by the single `missions` dialog | Read-only projections; hosts perform actions through intent ports. |
 
@@ -1185,6 +1194,51 @@ duplicate/refusal codes); live world wiring remains planned.
   jobs or releasing input; the current world remains. Only one live world
   exists. Returning to Academy resumes its checkpoint paused/`AUTO`, with no
   offline time or income.
+- **Implemented contract (PBI 351).** `src/core/sessions.js` exports
+  `SESSION_KINDS`, `SESSION_MODES`, `SESSION_CAPABILITIES` (identical frozen
+  capability record and digest for both kinds; `capabilitiesForSession`,
+  `validateSessionMode`, `sessionCapabilityMatrix`), `createIsolationGate`
+  (closed operations; `DAILY_INGEST`, `DAILY_ADVANCE`, `XP_MISSION`,
+  `XP_DAILY`, `XP_ACTIVE_TIME`, `CAMPAIGN_SETTLE`, mission/economy/KPI/company
+  writes reject with `SESSION_KIND_ISOLATED` in Chaos; foreign
+  `sessionId`/`sessionKind` reject with `FOREIGN_SESSION`; allowed guarded
+  actions run only after authorization), `validateSessionSlots` (missing/null
+  slots normalize to `null`, `DUPLICATE_SESSION` for the same `sessionId` in
+  both slots, per-session `xpBySession` and sum-only `totalXpBalance`),
+  `validateDecorSlots`, `validateSessionSavefileSlots` and
+  `buildSessionReport` (separated per-session read model, `SAVEFILE_EMPTY`,
+  `ACTIVE_SESSION_MISSING`). `buildDecorSnapshot`/`validateDecorSnapshot`
+  checksum sorted `INTACT`/`MOVED`/`BROKEN` object states (`damage`,
+  transforms, totals, `sessionId`/`sessionKind`/`worldEpoch`) with
+  `CHECKSUM_MISMATCH`, `DECOR_SESSION_MISMATCH` and `INVALID_DECOR` refusals.
+  `validateSessionCheckpointRecord` delegates to the real PBI 340 validator
+  with expected session identity and decor slot binding.
+  `copyProfileForSession` (`copyProfileToChaos`) validates the source
+  checksum and creates an independent BASE-provenance copy in the injected
+  profile store (new deterministic profile/version IDs, no parent/segments/
+  interventions, recomputed checksum, byte-identical source, zero progress
+  fields accepted: `PROGRESS_TRANSFER_REFUSED`; reverse copies
+  `PROMOTION_REFUSED`). `transferStyleToAcademy` permits only explicit
+  Chaos->Academy style copy through the real
+  `createProfileBarrier().importProfile` pending/commit path with zero
+  progress/daily/XP/campaign/checkpoint/record/unlock/segment/economy transfer
+  and the same closed refusal codes. `createSessionCoordinator` composes the
+  real `createCheckpointService` over the injected repository and protected
+  fact registry with adapter ports: `switchSession` closes the current
+  segment, advances `worldEpoch`/`learningEpoch`, captures and commits one
+  checkpoint transaction (`progressRows: []` for zero partial writes),
+  invalidates old-session jobs, restores or starts the target session and
+  launches `PAUSED`/`AUTO`/input released with `rewardsReapplied: 0` and
+  `offlineTicksCredited: 0`; commit failure returns `SAVE_FAILED`, restores
+  epochs/segment and leaves active session, input, jobs and repository rows
+  untouched. `validateSessionJobResult`/`acceptJobResult` reject late results
+  (`LATE_RESULT`: `FOREIGN_SESSION`, `STALE_EPOCH`, `INVALIDATED_JOB`).
+  `audit()` validates stored checkpoints/decor/jobs for orphan detection.
+  Verified by `tests/sessions-chaos.test.mjs` (20 deterministic transitions,
+  commit failure rollback, profile isolation and gate/refusal coverage).
+  **Partial limits:** pure foundation only; `src/main.js`/UI live composition,
+  first-entry dialog, savefile slot wiring and network/server concerns remain
+  planned (PBI 352/353 and release integration).
 
 ### 9.2 Recovery, world reset and style restore
 
@@ -1257,7 +1311,11 @@ duplicate/refusal codes); live world wiring remains planned.
 - Checkpoint stores decor state, damage, transforms, session/world epoch and
   checksum. Restore rejects foreign/corrupt/inconsistent snapshots and opens
   a new generation. HUD shows short material/impact feedback without XP-loss
-  messaging.
+  messaging. **Implemented snapshot foundation (PBI 351):**
+  `buildDecorSnapshot`/`validateDecorSnapshot` in `src/core/sessions.js`
+  provide the checksummed decor slot bound to `sessionId`/`sessionKind`/
+  `worldEpoch` with closed `INTACT`/`MOVED`/`BROKEN` states and object limit;
+  full destructible simulation/impulse/replay remain planned.
 
 ## 10. UI, panels and persistence interactions
 
@@ -1343,6 +1401,9 @@ duplicate/refusal codes); live world wiring remains planned.
       rules; records only improve; demolition is Chaos-only.
 - [ ] Academy/Chaos isolation preserves fingerprints across 20 transitions;
       recovery, reset and style restore have separate effects; no XP loss.
+      (PBI 351 verifies session isolation/transitions/profile copy and safe
+      switch foundation in `tests/sessions-chaos.test.mjs`; recovery/reset
+      effects remain PBI 352.)
 - [ ] Destruction obeys one impact path, caps, structural exclusions, material
       feedback and replay truth; Low quality never changes gameplay facts.
 - [ ] Every panel passes focus/Escape/no-global-listener/closed-panel-zero-work
