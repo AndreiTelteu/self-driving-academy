@@ -279,12 +279,13 @@ async function main() {
     'closed City panel must do zero reads/renders', failures);
   check(initial.kpiServiceReads === 0 && initial.cityServiceReads === 0,
     'closed KPI/City panels must not call service reads', failures);
-  check(initial.triggers.length === 2
+  check(initial.triggers.length === 3
     && initial.triggers.every((trigger) => trigger.type === 'button' && trigger.label.length > 0 && trigger.trigger),
-  'native KPIs and City buttons must be mounted with type=button', failures);
+  'native KPIs, City and Company buttons must be mounted with type=button', failures);
   check(initial.triggers.some((trigger) => trigger.id === 'kpi-trigger' && trigger.label === 'KPIs')
-    && initial.triggers.some((trigger) => trigger.id === 'city-trigger' && trigger.label === 'City'),
-  'native trigger labels must be KPIs and City', failures);
+    && initial.triggers.some((trigger) => trigger.id === 'city-trigger' && trigger.label === 'City')
+    && initial.triggers.some((trigger) => trigger.id === 'company-trigger' && trigger.label === 'Company'),
+  'native trigger labels must be KPIs, City and Company', failures);
   check(initial.economyHudPresent && initial.economyHudRole === 'status' && initial.economyHudStatusCount === 0
     && initial.economyHudListeners === 0 && initial.economyHudHistoryScans === 0,
   'live economy HUD must be one role=status strip with zero listeners and zero history scans', failures);

@@ -79,6 +79,9 @@ import { createKpiStore } from './sim/kpi.js';
 import { createEconomyHud, createEconomyHudService } from './ui/economy-hud.js';
 import { createKpiPanel, createKpiUiService } from './ui/kpi-panel.js';
 import { createCityPanel, createCityUiService, createConsequenceHud } from './ui/city-panel.js';
+import { createCompanyFinanceLedger } from './sim/company-finance.js';
+import { createCompanyEvolutionComposition } from './sim/company-evolution.js';
+import { createCompanyPanel, createCompanyUiService, COMPANY_UI_REFRESH_TICKS } from './ui/company-panel.js';
 
 const $ = (id) => document.getElementById(id);
 const url = new URLSearchParams(location.search);
@@ -301,6 +304,11 @@ let kpiService = null;
 let cityPanel = null;
 let cityService = null;
 let consequenceHud = null;
+let company = null;
+let companyFinance = null;
+let companyEvolution = null;
+let companyService = null;
+let companyPanel = null;
 let economyLastRide = null;
 let economyLastReview = null;
 let fleetActors = null;
@@ -1184,6 +1192,14 @@ function advance(dt) {
       economyClock.step();
     }
     if (kpiStore && simTick > kpiStore.tick()) kpiStore.advanceTo(simTick);
+    if (companyEvolution && companyFinance
+      && simTick > companyEvolution.tick()
+      && simTick >= companyFinance.tick()
+      && simTick % COMPANY_UI_REFRESH_TICKS === 0) {
+      // Host-owned company tick sync (10 Hz cadence, matching the panel open
+      // refresh gate); activates pending upgrade schedules at month rollover.
+      companyEvolution.advanceTo(simTick);
+    }
     if (economyHud) economyHud.update(simTick);
     if (consequenceHud) consequenceHud.update(simTick);
     if (panelHost?.active) panelHost.update(simTick);
@@ -1767,13 +1783,36 @@ consequenceHud = createConsequenceHud({
   service: cityService,
   isActive: () => params.hud && !studio.active && !cinema,
 });
-// The host owns the native KPI/City triggers; hide any legacy duplicate button
-// if a future shell still renders one.
-for (const panelId of ['kpi', 'city']) {
+// PBI 349: minimal real in-memory company composition over the separate
+// company finance ledger and the company evolution port attached to the same
+// live fleet registry/actors (no fake read models; native `Company` trigger,
+// no dedicated hotkey).
+companyFinance = createCompanyFinanceLedger({ tick: 0 });
+companyEvolution = createCompanyEvolutionComposition({
+  finance: companyFinance,
+  fleetActors,
+  tick: 0,
+});
+companyService = createCompanyUiService({
+  finance: companyFinance,
+  evolution: companyEvolution,
+  getTick: () => simTick,
+});
+companyPanel = createCompanyPanel({ host: panelHost, service: companyService, triggerParent: triggerBar });
+// The host owns the native KPI/City/Company triggers; hide any legacy duplicate
+// button if a future shell still renders one.
+for (const panelId of ['kpi', 'city', 'company']) {
   for (const legacy of document.querySelectorAll(`[data-legacy-panel="${panelId}"], #legacy-${panelId}-button`)) {
     legacy.hidden = true;
   }
 }
+company = {
+  finance: companyFinance,
+  evolution: companyEvolution,
+  service: companyService,
+  panel: companyPanel,
+  hotkey: null,
+};
 economy = {
   clock: economyClock,
   tariff: economyTariff,
@@ -1787,6 +1826,10 @@ economy = {
   cityPanel,
   cityService,
   consequenceHud,
+  companyFinance,
+  companyEvolution,
+  companyService,
+  companyPanel,
   get lastRide() { return economyLastRide; },
   set lastRide(value) { economyLastRide = value ?? null; },
   get lastReview() { return economyLastReview; },
@@ -1799,6 +1842,9 @@ api.kpiUi = kpiService;
 api.cityPanel = cityPanel;
 api.cityUi = cityService;
 api.consequenceHud = consequenceHud;
+api.company = company;
+api.companyPanel = companyPanel;
+api.companyUi = companyService;
 economyHud.update(0);
 consequenceHud.update(0);
 settings.init().catch(() => {});
