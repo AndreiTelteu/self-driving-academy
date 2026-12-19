@@ -44,6 +44,14 @@ import {
   savefileDigest,
   wrapLegacySessionArchive,
 } from './core/savefile.js';
+import { createProfilePersistence } from './core/profile-store.js';
+import { createProfileTransfer } from './core/profile-transfer.js';
+import {
+  PERSISTENCE_PANEL_IDS,
+  createPersistencePanels,
+  createProfileTransferUiService,
+  createSavefileUiService,
+} from './ui/persistence-panel.js';
 import { createSurface } from './render/surface.js';
 import { createOptics } from './render/optics.js';
 import { createSunStudy } from './render/sun.js';
@@ -300,6 +308,11 @@ const fixed = 1 / 120;
 const learningEngineVersion = 'shuto-engine-v1';
 const learningProfileId = 'profile-academy-local';
 const persistenceRepository = createPersistenceRepository({ adapter: createIndexedDbAdapter() });
+const profilePersistence = createProfilePersistence({
+  repository: persistenceRepository,
+  engineVersion: learningEngineVersion,
+});
+const profileTransferVersionCache = new Map();
 const studio = createPhotoStudio(camera, optics, keys, () => action('photo'));
 let settings = createSettingsService({
   playerId: SETTINGS_PLAYER_ID,
@@ -351,6 +364,7 @@ let learningPanel = null;
 let learningService = null;
 let learningNotifications = null;
 let learning = null;
+let syncedLearningProfileVersionId = null;
 let missionsPanel = null;
 let missionsService = null;
 let missions = null;
@@ -375,6 +389,13 @@ let companyPanel = null;
 let fleetUi = null;
 let fleetPanel = null;
 let taxiHudService = null;
+let savefileUiService = null;
+let profileTransferService = null;
+let profileTransferUiService = null;
+let persistencePanels = null;
+let profileTransferBarrierHost = null;
+let profileTransferBarrierUsed = false;
+let profileTransferSeeded = false;
 let economyLastRide = null;
 let economyLastReview = null;
 let fleetActors = null;
@@ -920,6 +941,13 @@ function action(a, dir = 1) {
     panelHost?.toggle('fleet', { tick: simTick });
     return;
   }
+  if (a === PERSISTENCE_PANEL_IDS.SAVE_GAME
+    || a === PERSISTENCE_PANEL_IDS.LOAD_GAME
+    || a === PERSISTENCE_PANEL_IDS.PROFILE_EXPORT
+    || a === PERSISTENCE_PANEL_IDS.PROFILE_IMPORT) {
+    panelHost?.toggle(a, { tick: simTick });
+    return;
+  }
   if (a === 'photo') {
     studio.enable(!studio.active);
     drag = null;
@@ -1334,6 +1362,29 @@ function advance(dt) {
     race.update(step, state, life.traffic, wet);
     if (!taxiService) passengers.sync(simTick);
     if (learningService) learningService.tick(simTick);
+    if (learningService && fleetActors && learningBarrier) {
+      try {
+        const liveProfileState = learningBarrier.getState();
+        if (liveProfileState && typeof liveProfileState.activeVersionId === 'string'
+          && liveProfileState.activeVersionId.length > 0
+          && liveProfileState.activeVersionId !== syncedLearningProfileVersionId) {
+          const published = fleetActors.publishProfileActivation({
+            profileId: liveProfileState.profileId,
+            versionId: liveProfileState.activeVersionId,
+            origin: 'RESTORE',
+            publishedAtTick: simTick,
+            activateAtTick: simTick + 1,
+            currentTick: simTick,
+            idempotencyKey: `learning-profile-sync:${liveProfileState.profileId}:${liveProfileState.learningEpoch}:${liveProfileState.activeVersionId}`,
+          });
+          if (published && published.ok === true) {
+            syncedLearningProfileVersionId = liveProfileState.activeVersionId;
+          }
+        }
+      } catch {
+        // Fleet profile sync is best effort; barrier/activation contracts report their own refusals.
+      }
+    }
     if (learningNotifications) learningNotifications.sync(simTick);
     simTick += 1;
     if (economyClock) {
@@ -1582,7 +1633,9 @@ fleetActors = createFleetActors({
   styleResolver: (versionId, profileId) => {
     if (profileId !== learningProfileId) return null;
     const version = learningStore.getVersion(versionId);
-    return version && version.profileId === profileId ? version : null;
+    if (version && version.profileId === profileId) return version;
+    const cached = profileTransferVersionCache.get(versionId);
+    return cached && cached.profileId === profileId ? cached : null;
   },
 });
 life.setFleetActors(fleetActors);
@@ -1740,6 +1793,7 @@ const learningBarrier = createProfileBarrierHost({
   activeVersionId: learningBaseVersionId,
   learningEpoch: bootCheckpointLearningEpoch,
 });
+syncedLearningProfileVersionId = learningBarrier.getState().activeVersionId;
 learningLoop = createLiveLearningLoop({
   store: learningStore,
   activation: learningActivation,
@@ -3242,10 +3296,321 @@ const savefileDebug = {
     reloadScheduled: savefileReloadTimer !== null,
   }),
 };
+/* ---- accessible persistence UI: save/load `.sdasave` and profile transfer (PBI 344) ---- */
+function updateProfileTransferCache(versions) {
+  if (!Array.isArray(versions)) return;
+  for (const version of versions) {
+    if (version && typeof version.versionId === 'string') profileTransferVersionCache.set(version.versionId, version);
+  }
+}
+
+async function refreshProfileTransferVersionCache() {
+  if (persistenceRepository.state !== 'READY') return false;
+  try {
+    const listed = await profilePersistence.listProfileVersions();
+    if (listed && listed.ok === true && Array.isArray(listed.versions)) {
+      profileTransferVersionCache.clear();
+      updateProfileTransferCache(listed.versions);
+      return true;
+    }
+  } catch {
+    // Cache refresh is read-only best effort; real reads below report refusals.
+  }
+  return false;
+}
+
+async function ensureProfileTransferReady() {
+  try {
+    await settingsInitPromise;
+  } catch {
+    // Storage refusal below is reported truthfully.
+  }
+  if (persistenceRepository.state !== 'READY' || persistenceRepository.role !== 'WRITER') {
+    return {
+      ok: false,
+      code: 'WRITER_REQUIRED',
+      reason: persistenceRepository.reason || `REPOSITORY_${persistenceRepository.state}`,
+    };
+  }
+  if (profileTransferSeeded) return { ok: true };
+  try {
+    const listed = await profilePersistence.listProfileVersions(learningProfileId);
+    if (listed && listed.ok === true && listed.count === 0) {
+      // Seed one real immutable base row from the live learning profile store
+      // (no activation pointer is fabricated; explicit activation writes it).
+      const liveVersions = learningStore.listVersions(learningProfileId);
+      if (liveVersions.length > 0) {
+        const seeded = await profilePersistence.importProfileVersions({
+          profileId: learningProfileId,
+          versions: liveVersions,
+        });
+        if (!seeded || seeded.ok !== true) {
+          return {
+            ok: false,
+            code: seeded?.code || 'IMPORT_WRITE_FAILED',
+            reason: seeded?.reason || null,
+            message: seeded?.message || 'Profile seed failed',
+          };
+        }
+      }
+    }
+    await refreshProfileTransferVersionCache();
+    profileTransferSeeded = true;
+    return { ok: true };
+  } catch (error) {
+    return {
+      ok: false,
+      code: error?.code || 'PROFILE_SEED_FAILED',
+      reason: error?.reason || null,
+      message: error?.message ? String(error.message).slice(0, 256) : 'Profile seed failed',
+    };
+  }
+}
+
+async function syncProfileTransferVersionsFromLive() {
+  const ready = await ensureProfileTransferReady();
+  if (!ready.ok) return ready;
+  try {
+    const liveVersions = learningStore.listVersions(learningProfileId);
+    if (liveVersions.length > 0) {
+      // Non-destructive immutable import of real live versions (identical rows
+      // deduplicate; conflicting durable histories are never overwritten).
+      await profilePersistence.importProfileVersions({
+        profileId: learningProfileId,
+        versions: liveVersions,
+      });
+    }
+  } catch {
+    // Real export read below reports any durable store refusal.
+  }
+  await refreshProfileTransferVersionCache();
+  return { ok: true };
+}
+
+function profileTransferHistoryReport(profileId, versionId) {
+  const all = [...profileTransferVersionCache.values()].filter((version) => version && version.profileId === profileId);
+  const byId = new Map(all.map((version) => [version.versionId, version]));
+  let startId = typeof versionId === 'string' ? versionId : null;
+  if (startId === null) {
+    const sorted = [...all].sort((left, right) => {
+      const depthDiff = (left.depth ?? 0) - (right.depth ?? 0);
+      if (depthDiff !== 0) return depthDiff;
+      return String(left.versionId) < String(right.versionId) ? -1 : String(left.versionId) > String(right.versionId) ? 1 : 0;
+    });
+    startId = sorted.length > 0 ? sorted[sorted.length - 1].versionId : null;
+  }
+  const chain = [];
+  const gaps = [];
+  const seen = new Set();
+  let currentId = startId;
+  while (currentId !== null && currentId !== undefined) {
+    if (seen.has(currentId)) {
+      gaps.push({ fromVersionId: chain.length ? chain[chain.length - 1].versionId : null, missingVersionId: currentId, code: 'HISTORY_CYCLE' });
+      break;
+    }
+    seen.add(currentId);
+    const version = byId.get(currentId);
+    if (!version) {
+      gaps.push({
+        fromVersionId: chain.length ? chain[chain.length - 1].versionId : null,
+        missingVersionId: currentId,
+        code: chain.length === 0 ? 'VERSION_NOT_FOUND' : 'MISSING_PARENT_VERSION',
+      });
+      break;
+    }
+    chain.unshift(version);
+    currentId = version.parentVersionId ?? null;
+  }
+  const complete = gaps.length === 0;
+  return {
+    ok: complete,
+    complete,
+    code: complete ? null : 'HISTORY_INCOMPLETE',
+    reasons: complete ? [] : ['HISTORY_INCOMPLETE'],
+    profileId,
+    requestedVersionId: startId,
+    chain,
+    gaps,
+    missingVersionIds: gaps.map((gap) => gap.missingVersionId),
+    headVersionId: chain.length ? chain[chain.length - 1].versionId : null,
+    baseVersionId: chain.length ? chain[0].versionId : null,
+  };
+}
+
+const profileTransferBarrierStore = {
+  engineVersion: learningEngineVersion,
+  getVersion(versionId) {
+    const version = profileTransferVersionCache.get(versionId);
+    if (!version) return null;
+    const check = verifyProfileVersionChecksum(version);
+    return check.ok === true ? version : null;
+  },
+  verifyVersion(versionId) {
+    const version = profileTransferVersionCache.get(versionId);
+    if (!version) {
+      return { ok: false, valid: false, versionId, expected: null, actual: null, reason: 'VERSION_NOT_FOUND' };
+    }
+    return { ...verifyProfileVersionChecksum(version), versionId };
+  },
+  listVersions(profileId) {
+    return [...profileTransferVersionCache.values()].filter((version) => version
+      && (profileId === undefined || profileId === null || version.profileId === profileId));
+  },
+  getHistoryReport(profileId, versionId) {
+    return profileTransferHistoryReport(profileId, versionId);
+  },
+  getHistory(profileId, versionId) {
+    return profileTransferHistoryReport(profileId, versionId).chain;
+  },
+  createBase(input) {
+    return learningStore.createBase(input);
+  },
+  derive(request) {
+    return learningStore.derive(request);
+  },
+  stats() {
+    return learningStore.stats();
+  },
+};
+
+function createLiveProfileTransferBarrierHost() {
+  const liveState = learningBarrier.getState();
+  return createProfileBarrierHost({
+    store: profileTransferBarrierStore,
+    activation: fleetActors.profileActivation,
+    segments: learningBarrierSegments,
+    physical: learningBarrierPhysical,
+    jobs: learningBarrierJobs,
+    engineVersion: learningEngineVersion,
+    profileId: liveState.profileId,
+    baseVersionId: liveState.baseVersionId,
+    activeVersionId: liveState.activeVersionId,
+    learningEpoch: liveState.learningEpoch,
+  });
+}
+
+function ensureProfileTransferBarrierHost() {
+  if (!profileTransferBarrierHost
+    || (!profileTransferBarrierUsed && !profileTransferBarrierHost.getPendingBarrier())) {
+    profileTransferBarrierHost = createLiveProfileTransferBarrierHost();
+  }
+  return profileTransferBarrierHost;
+}
+
+const profileTransferBarrierPort = {
+  restore(request) {
+    const host = ensureProfileTransferBarrierHost();
+    const result = host.restore(request);
+    if (result && result.ok === true && result.status === 'COMMITTED') {
+      profileTransferBarrierUsed = true;
+    }
+    return result;
+  },
+  getState() {
+    return ensureProfileTransferBarrierHost().getState();
+  },
+  stats() {
+    return ensureProfileTransferBarrierHost().stats();
+  },
+};
+
+const profileTransferStore = {
+  async listProfileVersions(profileId) {
+    await ensureProfileTransferReady();
+    const listed = await profilePersistence.listProfileVersions(profileId);
+    if (listed && listed.ok === true && Array.isArray(listed.versions)) {
+      updateProfileTransferCache(listed.versions);
+    }
+    return listed;
+  },
+  async readVersion(versionId) {
+    await ensureProfileTransferReady();
+    const read = await profilePersistence.readVersion(versionId);
+    if (read && read.ok === true && read.found && read.version) {
+      profileTransferVersionCache.set(read.version.versionId, read.version);
+    }
+    return read;
+  },
+  async readActivation(profileId) {
+    await ensureProfileTransferReady();
+    return profilePersistence.readActivation(profileId);
+  },
+  async importProfileVersions(request, options) {
+    await ensureProfileTransferReady();
+    const stored = await profilePersistence.importProfileVersions(request, options);
+    if (stored && stored.ok === true && stored.status === 'COMMITTED') {
+      updateProfileTransferCache(request && request.versions);
+      await refreshProfileTransferVersionCache();
+    }
+    return stored;
+  },
+  async activateVersion(request, options) {
+    await ensureProfileTransferReady();
+    const activated = await profilePersistence.activateVersion(request, options);
+    await refreshProfileTransferVersionCache();
+    return activated;
+  },
+};
+
+profileTransferService = createProfileTransfer({
+  store: profileTransferStore,
+  engineVersion: learningEngineVersion,
+  barrier: profileTransferBarrierPort,
+  repository: persistenceRepository,
+});
+profileTransferUiService = createProfileTransferUiService({
+  transfer: profileTransferService,
+  getTick: () => simTick,
+  getNowIso: () => new Date().toISOString(),
+  getProfileId: () => learningProfileId,
+  playerId: 'player:local',
+  sessionId: 'session:local',
+  engineVersion: learningEngineVersion,
+  beforeExport: () => syncProfileTransferVersionsFromLive(),
+});
+savefileUiService = createSavefileUiService({
+  savefile: {
+    exportSavefile: (options) => hostExportSavefile(options),
+    preview: (text, options) => hostPreviewSavefile(text, options),
+    importSavefile: (text, options) => hostImportSavefile(text, options),
+    currentState: () => currentSaveStateSummary(),
+  },
+  getTick: () => simTick,
+  getDurableStatus: () => (checkpointAutosave ? checkpointAutosave.status() : null),
+  getReloadScheduled: () => savefileReloadTimer !== null,
+});
+persistencePanels = createPersistencePanels({
+  host: panelHost,
+  savefileService: savefileUiService,
+  profileService: profileTransferUiService,
+});
+api.persistenceUi = {
+  version: persistencePanels.version,
+  savefile: savefileUiService,
+  profile: profileTransferUiService,
+  panels: persistencePanels,
+  savePanel: persistencePanels.savePanel,
+  loadPanel: persistencePanels.loadPanel,
+  profileExportPanel: persistencePanels.profileExportPanel,
+  profileImportPanel: persistencePanels.profileImportPanel,
+  getExportDocument: () => savefileUiService.getExportDocument(),
+  getProfileExportDocument: () => profileTransferUiService.getExportDocument(),
+};
 if (url.has('test')) {
   api.checkpoints = checkpointDebug;
   api.persistence = persistenceRepository;
   api.savefile = savefileDebug;
+  api.profileTransfer = {
+    service: profileTransferService,
+    store: profilePersistence,
+    barrier: () => ensureProfileTransferBarrierHost(),
+    syncLiveVersions: () => syncProfileTransferVersionsFromLive(),
+    refreshCache: () => refreshProfileTransferVersionCache(),
+    seed: () => ensureProfileTransferReady(),
+    cacheSize: () => profileTransferVersionCache.size,
+    seeded: () => profileTransferSeeded,
+    barrierUsed: () => profileTransferBarrierUsed,
+  };
 }
 await stage('CALCULATING REFLECTIONS', 0.81);
 weather(0);

@@ -1,7 +1,43 @@
 # PERSISTENCE.md — Saves, profiles, integrity and recovery
 
 Status: source of truth for the target persistence design. **Implemented
-`.sdasave` savefile format (PBI 342):** `src/core/savefile.js` implements the
+persistence UI (PBI 344):** `src/ui/persistence-panel.js` provides the
+accessible Save game to file / Load game from file / Export profile / Import
+profile dialogs on the shared PBI 336 panel host (`createPersistencePanels`,
+`createSavefileUiService`, `createProfileTransferUiService` and pure
+projections). `src/main.js` mounts four native Pit Lane pause-menu rows
+(“Save game to file”, “Load game from file”, “Export profile”, “Import
+profile”) without duplicating trigger-bar buttons or adding hotkeys; profile
+export/import/activation is visibly distinct from savefile export/load. The UI
+shows real durable autosave status (`SAVED` only when `claimsCompletedSave` is
+true and `unsavedTicks` is 0, failed saves show closed code/message/tick),
+savefile export progress (`CAPTURE`/`ASSEMBLE`/`CHECKSUM`/`READY`, fraction
+0–1, cooperative Cancel, `claimsBrowserWrite: false` wording that never claims
+a browser disk write), savefile preview summaries with the exact `previewId`
+and a separate replacement confirmation (stale input/preview refused with
+`PREVIEW_STALE`, staging/cancel/write errors shown with real closed
+code/stage/reason and unchanged DB/world), import outcomes (`xpDelta`, daily
+count, economic revision, `PAUSED_AUTO` launch plan) and profile
+export/import previews (aggregates + reference-only telemetry by default; no
+raw telemetry requested), import outcomes (`activated: false`,
+`activation: null`, no progress/settings/economy writes) and separate explicit
+barrier-backed activation (`PENDING`/`TICK_NOT_REACHED` → `COMMITTED` at the
+tick boundary, persisted pointer/epoch, refusals shown with closed codes and
+no teleport). Dialogs trap focus, close on Escape through the pause-focus
+port, restore focus, install zero global listeners, do zero reads/renders
+while closed and refresh open views at ≤10 Hz. **Partial limits (PBI 344):**
+the durable profile store is seeded with real live profile versions before
+export and mirrors real live versions non-destructively; existing live UI
+panel/HUD service references and full physical world rehydration after
+savefile import remain those of PBI 342 until reload; the profile-transfer
+barrier is a real PBI 296 barrier host over the live fleet activation
+controller/segment/physical/jobs ports and durable version cache, separate
+from the in-memory PBI 346 learning-panel barrier until reload, so switching
+to a foreign `profileId` requires a host-pinned barrier; raw telemetry export
+remains a pure-builder explicit opt-in only (never exposed from the
+repository/UI path); V2 runtime profile reading remains planned. Verified by
+`tests/persistence-ui.test.mjs` and `tools/probe-persistence-ui.mjs`.
+**Implemented `.sdasave` savefile format (PBI 342):** `src/core/savefile.js` implements the
 pure deterministic `Docs/PERSISTENCE.md` §7 contract: envelope
 `self-driving-academy-save` with explicit format/integrity/schema versions
 and SHA-256 checksum descriptor (`SDA-CJSON-1` canonical JSON), payload
@@ -43,8 +79,9 @@ the real checkpoint capture adapters, repository and fresh domain restores
 missions/economy/settings/hero/checkpoint-autosave state and a scheduled real
 reload for mismatched/open-segment worlds; existing read-only UI panel
 service references and full live physical/ui rehydration after import remain
-a documented partial limit until reload. Legacy sprint best laps remain in
-`localStorage`. **Implemented checkpoints and tick autosave (PBI 340):**
+a documented partial limit until reload. PBI 344 wires the accessible
+persistence UI (`src/ui/persistence-panel.js`) over this service. Legacy sprint
+best laps remain in `localStorage`. **Implemented checkpoints and tick autosave (PBI 340):**
 `src/core/checkpoints.js` implements
 the pure deterministic checkpoint contract and bounded autosave pipeline:
 frozen envelope/snapshot/body records with a single deterministic generation
@@ -141,20 +178,24 @@ rollback helpers (`migrateProfileDocumentV1ToV2`/`rollbackProfileV2ToV1`) are
 implemented and tested for exact V1 preservation and
 `MIGRATION_NOT_REPRESENTABLE` refusals, but V2 is not yet a runtime reader/
 writer. Verified by `tests/profile-transfer.test.mjs`; the module is pure over
-injected ports and is not yet wired into `src/main.js` or UI, and the V2
-extended catalog runtime remains planned. **Implemented
+injected ports and is wired through the PBI 344 persistence UI/service
+(`src/ui/persistence-panel.js`, `src/main.js`, `tests/persistence-ui.test.mjs`,
+`tools/probe-persistence-ui.mjs`) over the durable profile-store rows and a
+real barrier host over the live fleet activation/segment/physical/jobs ports.
+Limitations: the live learning-panel in-memory barrier remains separate until
+reload, switching to a foreign profile id requires a host-pinned barrier, and
+the V2 extended catalog runtime remains planned. **Implemented
 profile persistence (PBI 338):** `src/core/profile-store.js` persists immutable
 profile versions and their activations in the dedicated `profiles` and
 `profileActivations` stores through one checksum-verified transaction, with
 monotonic activation sequence and learning epoch, deterministic
 `beforeCommit`/`afterCommit` crash injection, read-time checksum/chain
 verification with gap reporting, fail-closed restore, non-destructive import
-and explicit replace; it is a factory over the repository port and is not yet
-wired live. Profile export/import is implemented as a pure contract in
-`src/core/profile-transfer.js` (PBI 343) over the profile-store/barrier ports,
-not yet wired live. The remaining persistence runtime composition (checkpoint/
-retention domain writes, `.sdasave`, live profile-export/import UI wiring) and
-their UI are **Planned**
+and explicit replace; it is a factory over the repository port and is wired
+through the PBI 344 persistence UI/profile-transfer service (with the live
+learning-panel limit noted above). The remaining persistence runtime
+composition (checkpoint domain writes beyond the composed adapters,
+retention domain wiring) and their UI are **Planned**
 and use proposed modules marked `proposed: src/...`; retention itself is
 implemented as a pure contract in `src/core/retention.js` (PBI 341) and is not
 yet wired live. Segment storage is not yet wired into the live `src/main.js`
@@ -235,8 +276,8 @@ economy or world state there; those use the repository and file formats below.
 | `src/core/settings.js` | Implemented (PBI 345): versioned settings/`ControlPreferences`, key remap validation/resolution and repository `settings` row service with `DEFAULTS`/`REPOSITORY`/invalid/unavailable sources and honest applied-not-saved fallback. |
 | `src/ui/settings-panel.js` | Implemented (PBI 345): native accessible Settings dialog on `panels.js`; sends remap/preference/reset intents to the settings service and renders real save/refusal status. |
 | `src/core/savefile.js` | Implemented (PBI 342): pure deterministic §7 `.sdasave` format — `SDA-CJSON-1` canonical JSON and strict parser, SHA-256 envelope/checksum descriptor, decor/replay/size slots and published versioned budget table (`SAVEFILE_BUDGET_TABLE`, cap 12,285,272 bytes), exact read order/closed rejection codes, coherent four-step read-only export job with cancel and `claimsBrowserWrite: false`, zero-write preview with deterministic `previewId`/replacement summary, staged atomic import replacing both sessions in one transaction with in-transaction re-read digest verification and post-commit world publish, `PAUSED_AUTO`/`INCOMPLETE`/`RELOAD`/job-relaunch launch plan, and explicit legacy wrap. Composed over the real repository/checkpoint adapters in `src/main.js` with `sim.savefile` under `/?test`; verified by `tests/sdasave.test.mjs` and `tools/probe-savefile.mjs`. Existing UI panel service references and full live physical rehydration across a mismatched tick reload remain partial. |
-| `proposed: src/core/profile-transfer.js` | Implemented pure contract (PBI 343) in `src/core/profile-transfer.js`: §8.1-8.3 profile export/import document builder/reader, strict limits/checksums/reserved/aggregate/telemetry validation, closed codes, atomic validated import without activation, explicit barrier activation handoff with activation-pointer/epoch persistence, and V1→V2 migration/rollback helpers (not wired into `src/main.js`/UI; V2 runtime catalog remains planned). |
-| `proposed: src/ui/save-panel.js` | Save/load/export/profile dialogs, progress/cancel, preview summary and confirmation. |
+| `src/core/profile-transfer.js` | Implemented pure contract (PBI 343) and wired through the PBI 344 persistence UI/service: §8.1-8.3 profile export/import document builder/reader, strict limits/checksums/reserved/aggregate/telemetry validation, closed codes, atomic validated import without activation, explicit barrier activation handoff with activation-pointer/epoch persistence, and V1→V2 migration/rollback helpers. Live composition (`src/main.js`) uses the real durable `createProfilePersistence` store rows plus a real PBI 296 barrier host over the live fleet activation/segment/physical/jobs ports; limits: barrier/learning-panel separation until reload, host-pinned barrier required for foreign profile ids, V2 runtime catalog remains planned. |
+| `src/ui/persistence-panel.js` | Implemented accessible save/load/export/import dialogs (PBI 344) on `panels.js`: savefile export job progress/cancel/ready wording, preview summary with exact `previewId` and explicit replacement confirmation, import outcome, profile export aggregates/reference-only telemetry, profile preview/import without auto-activation and separate explicit activation, real closed-code alerts, focus/Escape/zero-listener/closed-zero-read discipline. The planned name `proposed: src/ui/save-panel.js` was realised as this path. |
 
 Factories are wired by `src/main.js`; no module constructs storage at import
 time. Cross-domain session/profile handles live in `src/core/runtime.js` or
@@ -1013,10 +1054,15 @@ whole document without `checksum`). Sections: `profile`, `aggregates`,
   durable pointer/epoch write). Physical snapshot continuity is verified by the
   barrier and fleet activation patches only tick/profile version (no teleport);
   old-epoch late results are refused by the real barrier/worker contracts
-  (`STALE_GENERATION`/`LATE_RESULT`). **Limitations:** the module is pure over
-  injected ports and not wired into `src/main.js` or the UI; exact activation
-  persists via the profile/activation transaction and is verified in tests, not
-  in a live browser loop.
+  (`STALE_GENERATION`/`LATE_RESULT`). **Limitations (PBI 344 update):** the
+  module remains pure over injected ports; it is now wired through
+  `src/ui/persistence-panel.js` and `src/main.js` over real durable
+  `createProfilePersistence` rows and a real PBI 296 barrier host with the live
+  fleet activation/segment/physical/jobs ports. Exact activation persists via
+  the profile/activation transaction and is verified in the browser probe;
+  the live learning-panel in-memory barrier/epoch stays separate until reload,
+  foreign profile ids require a host-pinned barrier, and raw telemetry remains
+  a pure-builder opt-in only (never exposed by the repository/UI path).
 
 ### 8.2 Validated import and explicit activation
 
@@ -1108,12 +1154,40 @@ whole document without `checksum`). Sections: `profile`, `aggregates`,
   `createProfileTransfer().importProfile` and
   `createProfileTransfer().activateImportedProfile` implement §8.1-8.2 over
   injected profile-store/barrier/repository ports. The module is pure,
-  deterministic, has no wall-clock/DOM/random/second-store dependency, adds no
-  UI or live `src/main.js` wiring, and leaves the existing profile store and
-  barrier as the only state owners.
+  deterministic and has no wall-clock/DOM/random/second-store dependency,
+  leaving the existing profile store and barrier as the only state owners.
+- **Implemented UI wiring (PBI 344):** `src/ui/persistence-panel.js` +
+  `src/main.js` compose the real transfer service over durable profile rows,
+  show aggregate/reference-only telemetry previews, require explicit import
+  confirmation without auto-activation, and provide a separate confirmed
+  activation action through the real barrier/epoch port with PENDING/
+  COMMITTED/refusal reporting. Limits: durable profile rows and the live
+  in-memory learning-panel barrier are reconciled on export/import/activation
+  only as documented above; V2 runtime catalog remains planned.
 
 ## 9. Savefile/profile UX and accessibility
 
+- **Implemented UI (PBI 344, `src/ui/persistence-panel.js`,
+  `tests/persistence-ui.test.mjs`, `tools/probe-persistence-ui.mjs`):** the
+  existing Pit Lane pause/start menu exposes four separate native `type=button`
+  rows — “Save game to file”, “Load game from file”, “Export profile” and
+  “Import profile” — without duplicating trigger-bar buttons or adding global
+  hotkeys. Closing/closed dialogs do zero reads/renders, add zero
+  `window`/`document` listeners and never intercept driving keys; open views
+  use the PBI 336 host (`role="dialog"`, `aria-modal`, labelled/described,
+  focus entry/trap, Escape through the pause-focus port, restored focus, ≤10 Hz
+  refresh). Save status shows `SAVED` only after a durable commit with zero
+  unsaved ticks and renders closed code/message/tick errors. Savefile export
+  shows real `CAPTURE`→`ASSEMBLE`→`CHECKSUM`→`READY` steps, fraction 0–1,
+  cooperative Cancel and “File ready for download” with
+  `claimsBrowserWrite: false` wording. Load shows the validated preview
+  summary, exact `previewId`, explicit replacement confirmation (distinct from
+  XP penalty), refuses stale previews with `PREVIEW_STALE`, surfaces real
+  closed errors/stages and reports real outcome fields/launch plan. Profile
+  export/import previews/summaries are visibly distinct from game saves,
+  import states no activation and no progress/settings/economy change, and
+  activation is a separate confirmed action with PENDING/COMMITTED/refusal
+  reporting. Quota/replay cleanup UI remains planned (PBI 341 pure contract).
 - Start and pause menus expose separate “Save game to file”, “Load game from
   file”, and profile export/import actions. Exporting a profile is visibly
   distinct from saving the whole game.

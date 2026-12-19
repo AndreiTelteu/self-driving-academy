@@ -62,7 +62,13 @@ a separate barrier-backed step persisting active version + resulting
 `PENDING`, `ALREADY_ACTIVE` opens no second barrier, barrier refusal writes
 nothing, old-epoch late results are refused). V1->V2 migration/rollback helpers
 preserve V1 values/units/provenance and restore exact V1, but V2 is not yet a
-runtime reader/writer. The module is not wired into `src/main.js` or UI.
+runtime reader/writer. PBI 344 wires the real transfer service into
+`src/main.js` and the accessible persistence UI (`src/ui/persistence-panel.js`,
+`tests/persistence-ui.test.mjs`, `tools/probe-persistence-ui.mjs`) over real
+durable profile rows plus a real barrier host over the live fleet activation/
+segment/physical/jobs ports; limits: the live in-memory learning-panel barrier
+stays separate until reload, foreign profile ids require a host-pinned barrier,
+and raw telemetry is never exposed by the repository/UI export path.
 PBI 310 (`src/sim/fleet-actors.js`) binds the live 24-taxi + 40-civilian
 population in `src/main.js` to the real common-tick activation controller: every
 actor (including off-camera and future vehicles) receives the same applied
@@ -96,14 +102,14 @@ actors and persistence remain planned.
 | --- | --- |
 | `src/sim/profiles.js` (implemented foundation, PBI 296) | Immutable profile versions, checksum, history, delta application, blend/candidate gate, common-tick activation controller, continuity guard/memo and restore/import/new-profile barrier (pure over injected ports; live fleet/persistence wiring remains planned) |
 | `src/sim/manual-tuning.js` (implemented foundation, PBI 298) | Immutable slider drafts bound to `baseVersionId`, atomic `MANUAL_TUNING` delta validation/version creation without observations/evidence, cancel/zero-difference/stale-base refusals and two-call epoch invalidation through the shared barrier (no XP/missions/evidence; confirmed slider UI implemented in PBI 346 `src/ui/learning-panel.js`) |
-| `src/core/profile-store.js` (implemented foundation, PBI 338) | Durable profile version and activation rows over the repository `profiles`/`profileActivations` stores: atomic version+activation transaction, checksum/chain verification on read, gap reporting, monotonic sequence/learning epoch, non-destructive import, explicit replace and fail-closed restore (not yet wired live) |
-| `src/core/profile-transfer.js` (implemented pure contract, PBI 343) | Profile export document builder/reader (`self-driving-academy-profile-export` v1, SHA-256/SDA-CJSON-1, aggregates + reference-only telemetry, explicit raw <=512 opt-in pure builder), validated atomic import without activation, explicit barrier activation with activation-pointer/epoch persistence, and V1->V2 migration/rollback helpers (not wired into `src/main.js`/UI; V2 runtime remains planned) |
+| `src/core/profile-store.js` (implemented foundation, PBI 338; wired via PBI 344 UI) | Durable profile version and activation rows over the repository `profiles`/`profileActivations` stores: atomic version+activation transaction, checksum/chain verification on read, gap reporting, monotonic sequence/learning epoch, non-destructive import, explicit replace and fail-closed restore; composed in `src/main.js` for the PBI 344 profile export/import/activation flow over real durable rows (in-memory learning-panel barrier remains separate until reload) |
+| `src/core/profile-transfer.js` (implemented pure contract, PBI 343; wired via PBI 344 UI) | Profile export document builder/reader (`self-driving-academy-profile-export` v1, SHA-256/SDA-CJSON-1, aggregates + reference-only telemetry, explicit raw <=512 opt-in pure builder), validated atomic import without activation, explicit barrier activation with activation-pointer/epoch persistence, and V1->V2 migration/rollback helpers; wired into `src/main.js`/`src/ui/persistence-panel.js` with the durable-store/barrier limits documented there (V2 runtime remains planned) |
 | `src/sim/learning.js` (implemented foundation, PBI 297) | Bounded serial job queue/worker, epoch-ledger recomposition, materialized closed-segment live adapter, activation publication coordination, persistent explanations and bounded notification feed (`candidate validat, nu publicat` RESULT, real-activation-only PUBLISHED); live telemetry/fleet/persistence wiring remains planned, UI feedback implemented in PBI 346 |
 | `proposed: src/sim/telemetry.js` | Mode/segment lifecycle and telemetry facts referenced by profile provenance |
 | `proposed: src/world/fleet.js` (existing file, planned extension) | Fleet registry profile reference and atomic activation at a common tick |
 | `src/sim/fleet-actors.js` (implemented foundation, PBI 310) | Live authoritative taxis/civilians bound to the common-tick activation controller over the real fleet registry; future vehicles read the active/pending profile source, decisions fence the applied version |
 | `src/ui/learning-panel.js` (implemented, PBI 346) | Accessible learning/profile dialog on `panels.js`: profile summary/active-pending target, base-to-head immutable version history with barriered restore, active-version key rows (reserved/unobserved/NO_EVIDENCE_RECORD), new-profile/style-reset controls with confirmation and real refusal codes, confirmed `MANUAL_TUNING` sliders, explanation frame/timeline and bounded transient notifications fed by real learning results |
-| `proposed: src/ui/save-profile.js` | Save/load/export/import profile & savefile dialogs (PBI 344 follow-up) |
+| `src/ui/persistence-panel.js` (implemented, PBI 344) | Accessible Save game to file / Load game from file / Export profile / Import profile dialogs on `panels.js` with savefile progress/cancel/preview/confirm, profile aggregate export preview/import without auto-activation, separate explicit activation confirm and real closed-code alerts; mounted from Pit Lane pause rows in `src/main.js` with closed zero reads and zero global listeners |
 
 The future implementation may split these into smaller factory modules, but
 ownership boundaries must remain: the store does not publish, activation does
@@ -530,13 +536,19 @@ Rules for each path:
 `Status: Partial` — PBI 338 implements the durable profile/activation row
 service in `src/core/profile-store.js` over the repository port, and PBI 343
 implements the pure export/import + explicit activation contract in
-`src/core/profile-transfer.js` (both verified by Node tests); neither is wired
-into the live `src/main.js` composition/UI yet. The profile store, history,
-barrier journal and activation commands remain in-memory runtime state at
-runtime; PBI 296 implements the pure in-memory store/barrier primitives in
-`src/sim/profiles.js` and PBI 343 transfers rows between durable stores without
-creating a second store, clock, loop or renderer. The base still uses local
-storage only for sprint best times. Any future live wiring must:
+`src/core/profile-transfer.js` (both verified by Node tests). PBI 344 wires
+them into `src/main.js` and the accessible persistence UI
+(`src/ui/persistence-panel.js`), with the real transfer service reading/writing
+durable `profiles`/`profileActivations` rows and explicit activation through a
+real PBI 296 barrier host over the live fleet activation/segment/physical/jobs
+ports; limits: the live learning-panel in-memory barrier stays separate until
+reload, foreign profile ids require a host-pinned barrier, and raw telemetry is
+not exposed by the repository/UI path. The profile store, history, barrier
+journal and activation commands remain in-memory runtime state for the
+learning panel; PBI 296 implements the pure in-memory store/barrier primitives
+in `src/sim/profiles.js` and PBI 343 transfers rows between durable stores
+without creating a second store, clock, loop or renderer. The base still uses
+local storage only for sprint best times. Any future live wiring must:
 
 - serialize a versioned document with explicit schema, catalog and engine
   version plus checksum;
@@ -558,7 +570,14 @@ represented in V1 with `MIGRATION_NOT_REPRESENTABLE`.
 
 ## UI expectations
 
-`Status: Partial` — PBI 346 implements the core profile/learning view in
+`Status: Partial` — PBI 344 adds the separate accessible persistence/transfer
+dialogs in `src/ui/persistence-panel.js` (mounted from Pit Lane pause rows in
+`src/main.js`): profile export with aggregate evidence and reference-only
+telemetry by default, strict profile preview and explicit import confirmation
+that never auto-activates or changes progress/settings/economy, and a separate
+explicit barrier-backed activation confirmation with PENDING/COMMITTED/refusal
+codes (`tests/persistence-ui.test.mjs`, `tools/probe-persistence-ui.mjs`).
+PBI 346 implements the core profile/learning view in
 `src/ui/learning-panel.js` on the shared `panels.js` host: real immutable
 store/activation read models (active/pending target, profile/version/base/
 engine/schema/catalog/checksum, `MISSING_VERSION` empty), base-to-head version
