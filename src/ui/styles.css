@@ -1272,3 +1272,157 @@ button {
 .company-ride-line[data-state="NOT_ON_RIDE"] {
   color: #9fb6c9;
 }
+
+/* ---- fleet / rides dialog (src/ui/fleet-panel.js, PBI 347) --------------- */
+.fleet-section {
+  margin: 0 0 12px;
+}
+
+.fleet-section-title {
+  margin: 0 0 6px;
+  color: #8ff1e2;
+  font: 800 12px 'Segoe UI', Arial, sans-serif;
+  letter-spacing: .06em;
+  text-transform: uppercase;
+}
+
+.fleet-summary,
+.fleet-note,
+.fleet-empty {
+  margin: 0 0 6px;
+  color: #dceaf6;
+  font: 600 11.5px 'Segoe UI', Arial, sans-serif;
+  line-height: 1.5;
+}
+
+.fleet-line {
+  margin: 0 0 3px;
+}
+
+.fleet-note {
+  color: #9fb6c8;
+}
+
+.fleet-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 8px 0 6px;
+}
+
+.fleet-filter[aria-pressed="true"] {
+  background: #ffb34e;
+  border-color: #ffcf8a;
+  color: #101a25;
+}
+
+.fleet-table-scroll {
+  overflow: auto;
+  max-width: 100%;
+  max-height: 48vh;
+  border: 1px solid #2b4358;
+  border-radius: 4px;
+}
+
+.fleet-table-scroll:focus-visible,
+.fleet-table:focus-visible {
+  outline: 2px solid #65f5e6;
+  outline-offset: 2px;
+}
+
+.fleet-table {
+  width: 100%;
+  border-collapse: collapse;
+  color: #dceaf6;
+  font: 600 11px Consolas, 'Segoe UI', monospace;
+}
+
+.fleet-table caption {
+  padding: 5px 6px;
+  color: #b9cbd9;
+  font: 600 11px 'Segoe UI', Arial, sans-serif;
+  text-align: left;
+}
+
+.fleet-table th,
+.fleet-table td {
+  padding: 4px 6px;
+  border: 1px solid #2b4358;
+  text-align: left;
+  vertical-align: top;
+}
+
+.fleet-table thead th {
+  position: sticky;
+  top: 0;
+  color: #8ff1e2;
+  background: #0c1827;
+}
+
+.fleet-row-select {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  text-align: left;
+}
+
+.fleet-row-select-active[aria-pressed="true"] {
+  border-color: #65f5e6;
+  background: #14394a;
+  color: #eaffff;
+}
+
+.fleet-row-kept {
+  box-shadow: inset 3px 0 0 #ffb34e;
+}
+
+.fleet-row-player {
+  box-shadow: inset 3px 0 0 #65f5e6;
+}
+
+.fleet-row-selected .fleet-row-select {
+  outline: 1px solid #65f5e6;
+}
+
+.fleet-badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 3px;
+  margin-top: 3px;
+}
+
+.fleet-badge {
+  display: inline-block;
+  padding: 1px 4px;
+  border: 1px solid #3a556c;
+  border-radius: 3px;
+  color: #b9cbd9;
+  font: 700 9.5px 'Segoe UI', Arial, sans-serif;
+  white-space: nowrap;
+}
+
+.fleet-badge-selected {
+  border-color: #65f5e6;
+  color: #8ff1e2;
+}
+
+.fleet-badge-player {
+  border-color: #ffb34e;
+  color: #ffd28c;
+}
+
+.fleet-badge-kept {
+  border-color: #ffb34e;
+  color: #ffcf8a;
+}
+
+.fleet-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  min-width: 178px;
+}
+
+.fleet-action {
+  font-size: 10.5px;
+  padding: 3px 6px;
+}

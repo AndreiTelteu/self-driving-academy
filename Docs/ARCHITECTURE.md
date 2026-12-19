@@ -137,6 +137,18 @@ economy clock/tariff/ledger/review/KPI instances plus real fleet-health/
 passenger read models and a minimal real in-memory company finance/evolution
 composition over the live fleet actors; live ride-settlement event producers,
 live ride-cost ingestion/fixed-cost scheduling and persistence remain planned.
+persistence remain planned. PBI 347 adds the accessible fleet/rides dialog
+(`src/ui/fleet-panel.js`), the read-only mode/ride/ETA/passenger/service and
+marker projection (`src/ui/taxi-hud.js`) consumed by the canvas HUD
+(`src/ui/hud.js`) and atlas (`src/ui/atlas.js`), host key resolution (`N` opens
+the fleet panel only when no mode action is bound to `N`; `E`/`U`/`Z` stay
+remappable mode actions and `K` stays the KPI dialog), and active-ride atlas
+fast-travel locking (`ACTIVE_RIDE_LOCK`); composed in `src/main.js` over the
+real fleet/taxi/passenger read models with closed zero reads, zero panel
+listeners and <=10 Hz HUD/modal refresh (`tests/fleet-ui.test.mjs`,
+`tools/probe-fleet-ui.mjs`). Civilian takeover remains refused by the
+taxi-service port with `NOT_TAXI`; fleet persistence and learned-profile
+consumption remain planned.
 [README.md](README.md) indexes all documents.
 
 ## Repository layout
@@ -156,7 +168,8 @@ src/world/                 city, streets, arcology, tidal, biome, population,
                            wyrm, props, train
 src/fx/                    AudioWorklet synthesis, rain/spray/skid effects
 src/ui/                    canvas HUD, north-up atlas, photo studio, panel foundation, settings,
-                           learning/profile, missions/progress and economy/KPI/City dialogs/HUD, styles
+                           learning/profile, missions/progress, economy/KPI/City and
+                           fleet/rides dialogs, taxi HUD/marker projection, styles
 tools/                     static server, manifest, code map, verify, smoke
 Docs/                      base architecture + target design docs (see Docs/README.md)
 artifacts/                 ignored smoke-test output (smoke.png)
@@ -906,9 +919,20 @@ fullscreen shader. `forceGL` (URL `?gl`) skips WebGPU.
   `historyScans: 0`, `xpWrites: 0`, `economyWrites: 0`, `profileWrites: 0`,
   `tariffWrites: 0` and `styleWrites: 0`. Tests are
   `tests/company-ui.test.mjs` and `tools/probe-company-panel.mjs`.
+- `src/ui/fleet-panel.js` and `src/ui/taxi-hud.js` (PBI 347) add the accessible
+  Fleet/Rides dialog (`Fleet/Rides` trigger, host key `N` only when not
+  remapped to a mode action; `K` remains KPI) and read-only mode/ride/ETA/
+  passenger/service + marker projection consumed by `src/ui/hud.js` and
+  `src/ui/atlas.js`: authoritative actor list with filters/stable sort,
+  camera-only selection, host-port takeover/return-to-auto with real refusal
+  codes, minimap/atlas `T`/`C` fleet markers and real-anchor `P`/`S`/`D`
+  passenger markers, active-ride `ACTIVE_RIDE_LOCK` fast-travel refusal, closed
+  zero reads/renders and zero global panel listeners (`tests/fleet-ui.test.mjs`,
+  `tools/probe-fleet-ui.mjs`).
 - `src/ui/styles.css` styles the boot overlay, touch controls, pause panel,
-  photo studio, `.panel-*` classes, the live economy/consequence HUD strips and
-  the KPI/City/Company chart/table/card layout.
+  photo studio, `.panel-*` classes, the live economy/consequence HUD strips,
+  the KPI/City/Company chart/table/card layout and the fleet/rides
+  table/filter/badge layout.
 
 ## Game modes and controls
 
@@ -921,11 +945,14 @@ fullscreen shader. `forceGL` (URL `?gl`) skips WebGPU.
   `KeyC` cam, `KeyG` vehicle, `KeyV` color, `KeyH` hud, `KeyB` recover, `KeyF`
   fullscreen, `KeyM` muted, `F2` learning/profile, `F3` fps, `F4`
   missions/tutorial/daily/progress/challenges, `KeyK` host-owned KPI history
-  dialog, `KeyX` free drive, `KeyO` settings, `Escape`/`KeyP` pause, `Tab`
+  dialog, `KeyN` host-owned fleet/rides dialog only when no mode action is
+  remapped onto `N` (mode remap wins; native `Fleet/Rides` trigger and pause row
+  remain), `KeyX` free drive, `KeyO` settings, `Escape`/`KeyP` pause, `Tab`
   atlas. The remapped mode action
   defaults (`KeyE` take manual, `KeyU` request learning, `KeyZ` return to auto,
   `LEAVE_LEARNING` unbound) resolve from persisted settings and submit intents
-  to `sim.modes`. Gamepad buttons/axes and touch buttons feed the same bindings.
+  to `sim.modes`; `resolveFleetHostKey` encodes the closed host precedence.
+  Gamepad buttons/axes and touch buttons feed the same bindings.
 - Camera modes `updateCamera(dt)` include orbit drag, look-back with Shift,
   speed-dependent FOV/distance, 120 m junction wall clamping, cockpit/driver-cam
   eye positions and impact/heave/pitch/roll shake. `aerial()` is a 48 s,
@@ -1006,6 +1033,16 @@ All other textures, atlases, HUD art and audio are procedural (see
   a taxi/actor/route to the live fleet, pending next-month upgrade with
   unchanged historical costs, real closed-code refusal with unchanged
   ledger/fleet, 12/24 selector, zero global listeners and zero console errors.
+- `tools/probe-fleet-ui.mjs` — headless Chrome probe for PBI 347: verifies
+  closed Fleet/Rides zero reads, native `Fleet/Rides` trigger with KPIs/City,
+  `KeyN` gating/editable/modal conflicts (`KeyK` still opens KPIs), the
+  accessible sorted 64-vehicle list with four filters and kept-by-filter
+  selection, camera-only row/marker selection, real `UNKNOWN_VEHICLE`/
+  `NOT_TAXI` refusals, active-ride taxi `MANUAL` takeover/return-to-auto with
+  preserved ride/claim and single PLAYER seat, HUD mode/ride/ETA/passenger/
+  service projection (no fabricated `0 s`), atlas real fleet/passenger markers,
+  `ACTIVE_RIDE` fast-travel lock (`ACTIVE_RIDE_LOCK`) and zero console/global
+  listener errors.
 - `tools/probe-traffic-adapter.mjs` — headless Chrome probe for PBI 312:
   verifies the authoritative 24 + 40 fleet is rendered through the 15 × 112
   instanced batches, the derived view matches live actors, no ambient fallback
@@ -1045,7 +1082,8 @@ handles: `params, options, race, action, pause, notice, controls, keys, state,
 car, studio, cinema, started, autopilot, modes, fleetActors, trafficAdapter,
 passengers, passengerMarkers, ui,
 panels, settings, settingsPanel, learning, learningPanel, learningUi,
-learningNotifications, missions, missionsPanel, missionsUi, economy,
+learningNotifications, missions, missionsPanel, missionsUi, fleetUi,
+fleetPanel, taxiHud, selectFleetVehicle(), hasActiveRide(), economy,
 economyHud, kpiPanel, kpiUi, cityPanel, cityUi, consequenceHud, company,
 companyPanel, companyUi, data()` and,
 attached on first paint: `studioControls,
