@@ -29,6 +29,21 @@ import {
   createTickAutosave,
   validateCheckpointRecord,
 } from './core/checkpoints.js';
+import {
+  SAVEFILE_BUDGET_TABLE,
+  SAVEFILE_CODES,
+  SAVEFILE_LIMITS,
+  SAVEFILE_PAYLOAD_SCHEMA,
+  SAVEFILE_VERSION,
+  captureCoherentCheckpoint,
+  computePreviewId,
+  exportSavefile,
+  importSavefile,
+  previewSavefile,
+  readSavefile,
+  savefileDigest,
+  wrapLegacySessionArchive,
+} from './core/savefile.js';
 import { createSurface } from './render/surface.js';
 import { createOptics } from './render/optics.js';
 import { createSunStudy } from './render/sun.js';
@@ -286,7 +301,7 @@ const learningEngineVersion = 'shuto-engine-v1';
 const learningProfileId = 'profile-academy-local';
 const persistenceRepository = createPersistenceRepository({ adapter: createIndexedDbAdapter() });
 const studio = createPhotoStudio(camera, optics, keys, () => action('photo'));
-const settings = createSettingsService({
+let settings = createSettingsService({
   playerId: SETTINGS_PLAYER_ID,
   repository: persistenceRepository,
 });
@@ -341,6 +356,9 @@ let missionsService = null;
 let missions = null;
 let economy = null;
 let economyClock = null;
+let economyTariff = null;
+let economyLedger = null;
+let economyReviews = null;
 let kpiStore = null;
 let economyHud = null;
 let economyHudService = null;
@@ -1773,11 +1791,11 @@ api.learningNotifications = learningNotifications;
 
 /* ---- missions, tutorial, daily, progress and challenges UI composition (PBI 350) ---- */
 const missionsPlayerId = 'player:local';
-const missionsProgress = createPlayerProgress({ playerId: missionsPlayerId });
-const missionsCampaign = createCampaign({ progress: missionsProgress });
-const missionsTutorial = createTutorial({});
-const missionsDaily = createDailyMissions({ playerId: missionsPlayerId });
-const missionsDailyBinding = missionsDaily.activate({ sessionId: 'session:local', worldEpoch: 0 });
+let missionsProgress = createPlayerProgress({ playerId: missionsPlayerId });
+let missionsCampaign = createCampaign({ progress: missionsProgress });
+let missionsTutorial = createTutorial({});
+let missionsDaily = createDailyMissions({ playerId: missionsPlayerId });
+let missionsDailyBinding = missionsDaily.activate({ sessionId: 'session:local', worldEpoch: 0 });
 const missionsDailyCapabilities = {
   controls: ['AUTO', 'MANUAL', 'LEARNING'],
   vehicleClasses: ['sedan', 'compact'],
@@ -1851,7 +1869,7 @@ const challengesWorld = () => {
     fallbackDropoffZoneId: dropoff ? dropoff.zoneId : null,
   };
 };
-const missionsDirector = createChallengeDirector({
+let missionsDirector = createChallengeDirector({
   playerId: missionsPlayerId,
   seed: 20261217,
   routePort: {
@@ -1894,9 +1912,9 @@ api.missionsUi = missionsService;
 /* ---- live economy HUD, KPI history panel and city dashboard (PBI 348) ---- */
 const triggerBar = $('panel-triggers');
 economyClock = createEconomyClock({ startTick: 0 });
-const economyTariff = createTariffProgram({ tick: 0 });
-const economyLedger = createSettlementLedger({ tariff: economyTariff, tick: 0 });
-const economyReviews = createReviewStore({ tick: 0 });
+economyTariff = createTariffProgram({ tick: 0 });
+economyLedger = createSettlementLedger({ tariff: economyTariff, tick: 0 });
+economyReviews = createReviewStore({ tick: 0 });
 kpiStore = createKpiStore({ tick: 0 });
 economyHudService = createEconomyHudService({
   kpi: kpiStore,
@@ -2699,9 +2717,535 @@ const checkpointDebug = {
     ...(checkpointIsPlainObject(options) ? options : {}),
   }),
 };
+/* ---- `.sdasave` complete savefile export/preview/atomic import (PBI 342) ---- */
+const savefileAdapters = [
+  ...checkpointDomainAdapters,
+  {
+    slot: 'companyFinance',
+    capture: () => (companyFinance ? companyFinance.snapshot() : null),
+    validate: checkpointFreshValidator(() => createCompanyFinanceLedger({ tick: 0 }), 'INVALID_COMPANY_FINANCE'),
+  },
+];
+const savefileSlotValidators = Object.freeze(Object.fromEntries(
+  savefileAdapters
+    .filter((adapter) => adapter && typeof adapter.slot === 'string' && typeof adapter.validate === 'function')
+    .map((adapter) => [adapter.slot, adapter.validate]),
+));
+let savefileReloadTimer = null;
+
+function savefileRestoreAccepted(outcome) {
+  if (outcome === false || outcome === null || outcome === undefined) return false;
+  if (outcome.ok === false || outcome.restored === false) return false;
+  return true;
+}
+
+function currentSaveStateSummary() {
+  try {
+    const progress = missionsProgress.snapshot();
+    const daily = missionsDaily.snapshot();
+    const ledger = economyLedger ? economyLedger.snapshot() : null;
+    const economyState = {
+      economyEpoch: economyClock && Number.isSafeInteger(economyClock.epochIndex) ? economyClock.epochIndex : 0,
+      economyClock: economyClock ? economyClock.snapshot() : null,
+      economyTariff: economyTariff ? economyTariff.snapshot() : null,
+      economyLedger: ledger,
+      economyReviews: economyReviews ? economyReviews.snapshot() : null,
+      kpi: kpiStore ? kpiStore.snapshot() : null,
+      companyFinance: companyFinance ? companyFinance.snapshot() : null,
+    };
+    let economicRevision = null;
+    try {
+      economicRevision = savefileDigest(economyState);
+    } catch {
+      economicRevision = null;
+    }
+    const checkpointStatus = checkpointRuntime && typeof checkpointRuntime.status === 'function'
+      ? checkpointRuntime.status()
+      : null;
+    return {
+      sessionId: checkpointSessionId,
+      tick: simTick,
+      generation: checkpointStatus && Number.isSafeInteger(checkpointStatus.lastCommittedGeneration)
+        ? checkpointStatus.lastCommittedGeneration
+        : null,
+      profileId: checkpointContextNow().profileId,
+      xpBalanceMicroXp: progress.xpBalance,
+      level: progress.level,
+      dailyRewardCount: Array.isArray(daily.rewardRegistry) ? daily.rewardRegistry.length : 0,
+      dailyDate: daily.set?.dailyDate ?? daily.calendar?.activeDate ?? null,
+      economyTick: economyClock ? economyClock.tick : 0,
+      settlementCount: ledger && Array.isArray(ledger.settlements) ? ledger.settlements.length : 0,
+      economicRevision,
+    };
+  } catch {
+    return null;
+  }
+}
+
+function currentSaveTargetDigest() {
+  const current = currentSaveStateSummary();
+  if (current === null) return null;
+  try {
+    return savefileDigest(current);
+  } catch {
+    return null;
+  }
+}
+
+async function captureSavefileSession(kind) {
+  if (kind !== 'ACADEMY') return null;
+  const context = checkpointContextNow();
+  const tick = simTick;
+  const status = checkpointRuntime && typeof checkpointRuntime.status === 'function'
+    ? checkpointRuntime.status()
+    : null;
+  const generation = Math.max(
+    1,
+    status && Number.isSafeInteger(status.generationCounter) ? status.generationCounter : 0,
+    status && Number.isSafeInteger(status.lastCommittedGeneration) ? status.lastCommittedGeneration : 0,
+  ) + 1;
+  const captured = captureCoherentCheckpoint({
+    context,
+    tick,
+    generation,
+    adapters: savefileAdapters,
+    versions: checkpointVersions,
+  });
+  if (!captured.ok) {
+    throw new Error(`${captured.code}:${captured.reason}`);
+  }
+  const extraRows = { scenarios: [], segments: [] };
+  try {
+    if (persistenceRepository.state === 'READY') {
+      const scenarios = await persistenceRepository.getAll('scenarios', {
+        index: 'bySession',
+        key: checkpointSessionId,
+        limit: 512,
+      });
+      if (Array.isArray(scenarios)) extraRows.scenarios = scenarios;
+      const segments = await persistenceRepository.getAll('segments', {
+        index: 'bySession',
+        key: checkpointSessionId,
+        limit: 512,
+      });
+      if (Array.isArray(segments)) extraRows.segments = segments;
+    }
+  } catch {
+    // Optional durable rows are read-only; absence leaves the archive coherent.
+  }
+  return { record: captured.record, extraRows };
+}
+
+async function hostExportSavefile(options = {}) {
+  if (checkpointAutosave && typeof checkpointAutosave.whenIdle === 'function') {
+    try {
+      await checkpointAutosave.whenIdle();
+    } catch {
+      // Pending autosave failures are reported by checkpoint status.
+    }
+  }
+  // Pause-session semantics at host level: no ticks advance while capturing.
+  params.paused = true;
+  keys.clear();
+  controls.gas = 0;
+  controls.brake = 0;
+  controls.turn = 0;
+  controls.handbrake = 0;
+  dtBank = 0;
+  mute();
+  dirty = true;
+  const createdAt = new Date().toISOString();
+  const result = await exportSavefile({
+    repository: persistenceRepository,
+    createdAt,
+    versions: { ...checkpointVersions, schema: SAVEFILE_PAYLOAD_SCHEMA },
+    captureSession: captureSavefileSession,
+    decor: { ACADEMY: null, CHAOS: null },
+    replays: [],
+    activeSessionKind: 'ACADEMY',
+    slotValidators: savefileSlotValidators,
+  }, {
+    onProgress: options && typeof options.onProgress === 'function' ? options.onProgress : undefined,
+    isCancelled: options && typeof options.isCancelled === 'function' ? options.isCancelled : undefined,
+  });
+  dirty = true;
+  return result;
+}
+
+function hostPreviewSavefile(text, options = {}) {
+  const currentState = currentSaveStateSummary();
+  const targetDigest = currentSaveTargetDigest();
+  return previewSavefile(text, {
+    activeSessionKind: options && options.activeSessionKind ? options.activeSessionKind : undefined,
+    slotValidators: savefileSlotValidators,
+    currentState,
+    targetDigest,
+  });
+}
+
+async function hostImportSavefile(text, options = {}) {
+  if (checkpointAutosave && typeof checkpointAutosave.whenIdle === 'function') {
+    try {
+      await checkpointAutosave.whenIdle();
+    } catch {
+      // Continue; transaction lock serializes durable writes.
+    }
+  }
+  const targetDigest = currentSaveTargetDigest();
+  return importSavefile(text, {
+    ...(checkpointIsPlainObject(options) ? options : {}),
+    repository: persistenceRepository,
+    slotValidators: savefileSlotValidators,
+    targetDigest,
+    worldPort: savefileWorldPort,
+  });
+}
+
+function publishPreparedSavefileWorld(prepared, context) {
+  const activeArchive = prepared.activeArchive;
+  const slots = activeArchive.checkpoint.snapshot.slots;
+  const launch = prepared.launch;
+  const domains = prepared.domains;
+  const economyDomains = prepared.economy;
+
+  // Swap the authoritative live progression/economy domains with fresh
+  // restored instances (replace, never add; no reward settlement is called).
+  missionsProgress = domains.progress;
+  missionsCampaign = domains.campaign;
+  missionsTutorial = domains.tutorial;
+  missionsDaily = domains.daily;
+  missionsDirector = domains.director;
+  missionsDailyBinding = { ok: true, sessionId: activeArchive.sessionId, worldEpoch: activeArchive.worldEpoch };
+  if (missions) {
+    missions.progress = missionsProgress;
+    missions.campaign = missionsCampaign;
+    missions.tutorial = missionsTutorial;
+    missions.daily = missionsDaily;
+    missions.director = missionsDirector;
+  }
+  try {
+    missionsService = createMissionsUiService({
+      campaign: missionsCampaign,
+      tutorial: missionsTutorial,
+      daily: missionsDaily,
+      progress: missionsProgress,
+      director: missionsDirector,
+      getWorld: challengesWorld,
+      getTick: () => simTick,
+    });
+    if (missions) missions.service = missionsService;
+    api.missionsUi = missionsService;
+  } catch {
+    // Existing UI service stays bound; exposed domain handles are authoritative.
+  }
+
+  economyClock = economyDomains.clock;
+  economyTariff = economyDomains.tariff;
+  economyLedger = economyDomains.ledger;
+  economyReviews = economyDomains.reviews;
+  kpiStore = economyDomains.kpi;
+  companyFinance = economyDomains.companyFinance;
+  if (economy) {
+    economy.clock = economyClock;
+    economy.tariff = economyTariff;
+    economy.ledger = economyLedger;
+    economy.reviews = economyReviews;
+    economy.kpi = kpiStore;
+    economy.companyFinance = companyFinance;
+  }
+
+  // Restore live hero pose from the imported generation and pause/AUTO launch.
+  const hero = slots.world && slots.world.hero ? slots.world.hero : null;
+  if (hero && Number.isFinite(hero.x) && Number.isFinite(hero.z) && Number.isFinite(hero.yaw)
+    && Math.abs(hero.x) <= 600 && Math.abs(hero.z) <= 600) {
+    resetAt({ x: hero.x, z: hero.z, yaw: hero.yaw });
+    state.speed = 0;
+  }
+  if (taxiDrive) clearTaxiDrive();
+  try {
+    releaseFleetTaxiForHost();
+  } catch {
+    // Host seat release is best effort; modes launch is explicit below.
+  }
+  params.paused = true;
+  keys.clear();
+  controls.gas = 0;
+  controls.brake = 0;
+  controls.turn = 0;
+  controls.handbrake = 0;
+  dtBank = 0;
+  mute();
+  dirty = true;
+  if (prepared.decor && prepared.decor.ACADEMY) {
+    // Destructible decor domain is not live yet (Phase F); the bound decor
+    // snapshot is validated and carried for the prepared world.
+    prepared.publishedDecor = prepared.decor.ACADEMY;
+  }
+  hud?.panel();
+
+  const bootCompatible = activeArchive.sessionId === checkpointSessionId
+    && activeArchive.sessionKind === checkpointSessionKind
+    && activeArchive.playerId === checkpointPlayerId;
+  const canHotApply = bootCompatible
+    && activeArchive.profileId === checkpointContextNow().profileId
+    && simTick === launch.tick
+    && modes.nextTick === launch.tick
+    && modes.seat === null
+    && launch.recoveredSegments.length === 0;
+  if (canHotApply) {
+    simTick = launch.tick;
+    last = performance.now();
+  }
+  const applyReturn = {
+    ok: true,
+    mode: 'PUBLISHED',
+    activeSessionKind: prepared.activeSessionKind,
+    launch: launch.launch,
+    paused: params.paused,
+    inputReleased: true,
+    manualVehicles: launch.manualVehicles,
+    recoveredSegments: launch.recoveredSegments,
+    jobs: launch.jobs,
+    reloadScheduled: false,
+    domains: {
+      progress: missionsProgress,
+      campaign: missionsCampaign,
+      tutorial: missionsTutorial,
+      daily: missionsDaily,
+      director: missionsDirector,
+      economyClock,
+      economyTariff,
+      economyLedger,
+      economyReviews,
+      kpi: kpiStore,
+      companyFinance,
+    },
+  };
+  if (!canHotApply && bootCompatible && savefileReloadTimer === null) {
+    // Full physical resume (modes/fleet/actors/taxi controllers) uses the real
+    // boot restore path over the newly committed rows; schedule one reload.
+    savefileReloadTimer = setTimeout(() => {
+      savefileReloadTimer = null;
+      try {
+        location.reload();
+      } catch {
+        // Environment without location keeps the restored domain state.
+      }
+    }, 0);
+    applyReturn.reloadScheduled = true;
+  }
+  return applyReturn;
+}
+
+const savefileWorldPort = {
+  async prepare(plan) {
+    try {
+      const archive = plan.activeArchive;
+      const slots = archive.checkpoint.snapshot.slots;
+      const playerId = archive.playerId;
+      const progress = createPlayerProgress({ playerId });
+      if (!savefileRestoreAccepted(progress.restore(slots.progress))) {
+        return { ok: false, reason: 'PROGRESS_RESTORE_FAILED' };
+      }
+      const campaign = createCampaign({ progress });
+      if (slots.campaign && !savefileRestoreAccepted(campaign.restore(slots.campaign))) {
+        return { ok: false, reason: 'CAMPAIGN_RESTORE_FAILED' };
+      }
+      const tutorial = createTutorial();
+      if (slots.tutorial && !savefileRestoreAccepted(tutorial.restore(slots.tutorial))) {
+        return { ok: false, reason: 'TUTORIAL_RESTORE_FAILED' };
+      }
+      const daily = createDailyMissions({ playerId });
+      if (slots.daily && !savefileRestoreAccepted(daily.restore(slots.daily))) {
+        return { ok: false, reason: 'DAILY_RESTORE_FAILED' };
+      }
+      try {
+        daily.advanceCalendar(currentLocalDayDescriptor(Date.now()), missionsDailyCapabilities);
+      } catch {
+        // Daily reconciliation is best effort; restored snapshot stays authoritative.
+      }
+      const director = createChallengeDirector({
+        playerId,
+        seed: slots.challenges && Number.isSafeInteger(slots.challenges.seed) ? slots.challenges.seed : 20261217,
+        routePort: {
+          probeRoute(request) {
+            const zonesDomain = serviceZones;
+            const from = request && request.pickupZone ? request.pickupZone.zoneId : null;
+            const to = request && request.dropoffZone ? request.dropoffZone.zoneId : null;
+            if (!from || !to) return null;
+            if (from === to) return zonesDomain.circulationRoute(from);
+            return zonesDomain.routeBetween(from, to) ?? zonesDomain.circulationRoute(from);
+          },
+        },
+        progress,
+      });
+      if (slots.challenges && !savefileRestoreAccepted(director.restore(slots.challenges))) {
+        return { ok: false, reason: 'CHALLENGES_RESTORE_FAILED' };
+      }
+      const clock = createEconomyClock({ startTick: 0 });
+      if (!savefileRestoreAccepted(clock.restore(slots.economyClock))) {
+        return { ok: false, reason: 'ECONOMY_CLOCK_RESTORE_FAILED' };
+      }
+      const tariff = createTariffProgram({ tick: 0 });
+      if (!savefileRestoreAccepted(tariff.restore(slots.economyTariff))) {
+        return { ok: false, reason: 'TARIFF_RESTORE_FAILED' };
+      }
+      const ledger = createSettlementLedger({ tariff, tick: 0 });
+      if (!savefileRestoreAccepted(ledger.restore(slots.economyLedger))) {
+        return { ok: false, reason: 'LEDGER_RESTORE_FAILED' };
+      }
+      const reviews = createReviewStore({ tick: 0 });
+      if (!savefileRestoreAccepted(reviews.restore(slots.economyReviews))) {
+        return { ok: false, reason: 'REVIEWS_RESTORE_FAILED' };
+      }
+      const kpi = createKpiStore({ tick: 0 });
+      if (!savefileRestoreAccepted(kpi.restore(slots.kpi))) {
+        return { ok: false, reason: 'KPI_RESTORE_FAILED' };
+      }
+      const freshFinance = createCompanyFinanceLedger({ tick: 0 });
+      if (slots.companyFinance && !savefileRestoreAccepted(freshFinance.restore(slots.companyFinance))) {
+        return { ok: false, reason: 'COMPANY_FINANCE_RESTORE_FAILED' };
+      }
+      return {
+        ok: true,
+        prepared: {
+          activeSessionKind: plan.activeSessionKind,
+          activeArchive: archive,
+          slots,
+          settingsSnapshot: slots.settings,
+          decor: plan.decor,
+          launch: plan.launch,
+          domains: { progress, campaign, tutorial, daily, director },
+          economy: {
+            clock,
+            tariff,
+            ledger,
+            reviews,
+            kpi,
+            companyFinance: freshFinance,
+          },
+        },
+      };
+    } catch (error) {
+      return {
+        ok: false,
+        reason: error && error.reason ? error.reason : 'WORLD_PREPARE_EXCEPTION',
+        message: error && error.message ? String(error.message).slice(0, 256) : null,
+      };
+    }
+  },
+  async publish(prepared, context) {
+    try {
+      const result = publishPreparedSavefileWorld(prepared, context);
+      // Restore persisted settings through the live settings service; on a
+      // version downgrade/conflict use a fresh service over the committed row.
+      let settingsOutcome = null;
+      try {
+        settingsOutcome = await settings.restoreSnapshot(prepared.settingsSnapshot);
+      } catch {
+        settingsOutcome = { ok: false, code: 'SETTINGS_RESTORE_THREW' };
+      }
+      if (!settingsOutcome || settingsOutcome.ok !== true) {
+        try {
+          const freshSettings = createSettingsService({
+            playerId: SETTINGS_PLAYER_ID,
+            repository: persistenceRepository,
+          });
+          await freshSettings.init();
+          settings = freshSettings;
+          api.settings = settings;
+          const cp = settings.controlPreferences;
+          mirrorModeBindings(cp.bindings);
+          applyPreferencesToParams(cp.preferences);
+        } catch {
+          // Keep current settings service; reported status remains available.
+        }
+      }
+      try {
+        await checkpointRuntime.loadLatest({
+          sessionId: checkpointSessionId,
+          sessionKind: checkpointSessionKind,
+          playerId: checkpointPlayerId,
+          currentTick: simTick,
+        });
+      } catch {
+        // Generation counter sync is best effort; imported rows are durable.
+      }
+      checkpointAutosave = createTickAutosave({
+        service: checkpointRuntime,
+        intervalTicks: 1800,
+        wallClock: () => (typeof performance !== 'undefined' ? performance.now() : 0),
+      });
+      checkpointBootResult = {
+        done: true,
+        restored: true,
+        status: 'RESTORED',
+        error: null,
+        restore: {
+          ...prepared.launch,
+          recoveredSegments: prepared.launch.recoveredSegments,
+          recoveredSegmentIds: prepared.launch.recoveredSegmentIds,
+          jobs: prepared.launch.jobs,
+          launch: {
+            paused: prepared.launch.paused,
+            mode: prepared.launch.mode,
+            inputReleased: prepared.launch.inputReleased,
+            manualVehicles: prepared.launch.manualVehicles,
+          },
+          rewardsReapplied: 0,
+          offlineTicksCredited: 0,
+        },
+      };
+      dirty = true;
+      return result;
+    } catch (error) {
+      return {
+        ok: false,
+        reason: error && error.reason ? error.reason : 'PUBLISH_FAILED',
+        message: error && error.message ? String(error.message).slice(0, 256) : null,
+      };
+    }
+  },
+  async discard() {
+    // Prepared worlds live only in their fresh domain instances; nothing live
+    // or durable was touched before commit.
+    return { ok: true, discarded: true };
+  },
+};
+
+const savefileDebug = {
+  version: SAVEFILE_VERSION,
+  limits: SAVEFILE_LIMITS,
+  budgets: SAVEFILE_BUDGET_TABLE,
+  codes: SAVEFILE_CODES,
+  exportSavefile: (options) => hostExportSavefile(options),
+  preview: (text, options) => hostPreviewSavefile(text, options),
+  previewSavefile: (text, options) => hostPreviewSavefile(text, options),
+  importSavefile: (text, options) => hostImportSavefile(text, options),
+  readSavefile,
+  computePreviewId,
+  savefileDigest,
+  wrapLegacySessionArchive,
+  currentState: () => currentSaveStateSummary(),
+  status: () => ({
+    version: SAVEFILE_VERSION,
+    repository: {
+      state: persistenceRepository.state,
+      role: persistenceRepository.role,
+      reason: persistenceRepository.reason,
+    },
+    activeSessionKind: checkpointSessionKind === 'CHAOS' ? 'CHAOS' : 'ACADEMY',
+    tick: simTick,
+    checkpointGeneration: checkpointRuntime && typeof checkpointRuntime.status === 'function'
+      ? checkpointRuntime.status().generationCounter
+      : 0,
+    reloadScheduled: savefileReloadTimer !== null,
+  }),
+};
 if (url.has('test')) {
   api.checkpoints = checkpointDebug;
   api.persistence = persistenceRepository;
+  api.savefile = savefileDebug;
 }
 await stage('CALCULATING REFLECTIONS', 0.81);
 weather(0);

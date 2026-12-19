@@ -108,9 +108,18 @@ explicit declared 5,000-10,000 bp vs 50% cap resolution, pending next-month
 registry + actor/route composition adapters and verified finance/fleet
 snapshot/restore checking cash/level/slot/route; structural zero XP/profile/
 tariff/KPI/revenue-ledger side effects; composed minimally over the live fleet
-actors in `src/main.js` for the Company panel, PBI 349) are the implemented pure
-contracts listed under sim below. Do not cite planned module paths as
-implemented. PBI 348 adds the implemented UI layer over those read models:
+actors in `src/main.js` for the Company panel, PBI 349) and the pure `.sdasave`
+savefile contract in `src/core/savefile.js` (PBI 342: `SDA-CJSON-1` canonical
+JSON/strict parser, SHA-256 envelope/checksum, decor/replay/size slots and
+published budget table, exact read order/closed rejection codes, four-step
+read-only export, zero-write preview and staged atomic import with
+in-transaction digest re-reads and post-commit publish; composed over the real
+repository/checkpoint adapters in `src/main.js` with `sim.savefile` under
+`/?test` and verified by `tests/sdasave.test.mjs` / `tools/probe-savefile.mjs`;
+full live physical rehydration and existing UI panel service refresh remain
+partial) are the implemented pure contracts listed under sim below. Do not
+cite planned module paths as implemented. PBI 348 adds the implemented UI
+layer over those read models:
 `src/ui/economy-hud.js` (live `role="status"` economy strip: simulated
 day/month labels, <=10 Hz changed-line updates, zero listeners, structural
 `historyScans: 0`), `src/ui/kpi-panel.js` (accessible KPI history dialog with
@@ -197,6 +206,29 @@ single-active-world checkpoint-committed switcher with `SAVE_FAILED` rollback,
 old-job invalidation and orphan audits composed over the real PBI 340
 checkpoint service/repository; live `src/main.js`/UI composition remains
 planned.
+PBI 342 adds the complete `.sdasave` savefile contract in
+`src/core/savefile.js` (`canonicalSavefileJSON`, `parseStrictSavefileJSON`,
+`buildSavefile`, `readSavefile`, `previewSavefile`, `exportSavefile`,
+`importSavefile`, `captureCoherentCheckpoint`, `deriveSessionRows`,
+`buildSessionArchive`, `wrapLegacySessionArchive`): `SDA-CJSON-1` canonical
+JSON and strict parser, SHA-256 checksum descriptor over the envelope without
+`checksum`, separate `sessions.ACADEMY`/`sessions.CHAOS` archives, checksum-
+bound decor slots, optional replays, canonical sizes/published budget table
+(cap 12,285,272 bytes), exact read order and closed rejection codes, four-step
+read-only export (`claimsBrowserWrite: false`, cancel/fraction), zero-write
+preview with deterministic `previewId`/replacement summary, and staged atomic
+import requiring writer role + exact preview + explicit confirmation, preparing
+fresh domains before one transaction over the documented stores, re-reading
+rows and archive digests inside that transaction and publishing only after
+commit; launch plan is `PAUSED_AUTO` with recovered `INCOMPLETE/RELOAD`
+segments, matching-profile/epoch job relaunch, zero reward reapplication and
+zero offline credit. `src/main.js` composes it over the real repository,
+checkpoint capture adapters and fresh domain restores, exposing `sim.savefile`
+under `/?test`; same-tick aligned imports hot-publish live progression/economy/
+settings/hero state, while mismatched-tick or open-segment imports schedule the
+real boot restore reload. Existing UI panel/HUD service references and full
+live physical rehydration remain Partial until reload; verified by
+`tests/sdasave.test.mjs` and `tools/probe-savefile.mjs`.
 [README.md](README.md) indexes all documents.
 
 ## Repository layout
@@ -210,7 +242,9 @@ src/core/                  three boundary, pack loader, runtime, persistence,
                            versioned settings/remap, coherent checkpoints/autosave,
                            retention quotas/export-gated cleanup, profile
                            export/import/activation transfer, ACADEMY/CHAOS
-                           sessions/isolation/profile copy/world switch, Eden
+                           sessions/isolation/profile copy/world switch,
+                           `.sdasave` savefile canonical/export/preview/import,
+                           Eden geometry, crash
                            geometry, crash
 src/render/                surface, HDR optics (+ optional WebGPU), sun study
 src/sim/                   driver physics, race director, demo autopilot, modes,
@@ -689,7 +723,33 @@ reads the same overlay state.
   barrier, real PBI 340 checkpoint validation per session and a
   single-active-world checkpoint-committed switcher with `SAVE_FAILED`
   rollback, job/epoch invalidation and orphan audits; live `main.js`/UI
-  composition and `.sdasave` wiring remain planned).
+  composition remain planned).
+  `savefile` (PBI 342: `self-driving-academy-save` version 1
+  `.sdasave` envelope with `formatVersion`/`integrityVersion`/`schemaVersion`,
+  canonicalization `SDA-CJSON-1` and `{ algorithm: 'SHA-256',
+  canonicalization: 'SDA-CJSON-1', value }` checksum over the envelope without
+  `checksum`; strict duplicate-key/trailing/invalid-literal/depth parser;
+  payload `versions` (`engine`/`physics`/`map`/`schema`), separate
+  `sessions.ACADEMY`/`sessions.CHAOS` archives (null absent,
+  `DUPLICATE_SESSION`, XP reported as sum of balances never merged), checksum-
+  bound `decor.ACADEMY`/`CHAOS`, optional base64 replays <=4/<=4 MiB, canonical
+  `sizes` and published `SAVEFILE_BUDGET_TABLE` (cap 12,285,272 bytes,
+  body/record/depth limits); exact read order and closed §7.3 codes plus §8
+  profile codes; four-step read-only `CAPTURE`/`ASSEMBLE`/`CHECKSUM`/`READY`
+  export job with fraction/cancel and `claimsBrowserWrite: false`; zero-write
+  preview summary/replacement/`previewId`; staged atomic import requiring
+  writer + exact `previewId` + confirmation, preparing fresh domains before the
+  transaction, replacing `meta`/`profiles`/`profileActivations`/`segments`/
+  `scenarios`/`progress`/`settings`/`checkpoints`, re-reading rows and archive
+  digests inside the transaction, publishing only after commit and returning
+  `xpDelta`/daily count/economic revision (second identical import 0/same);
+  `PAUSED_AUTO`/`INCOMPLETE`/`RELOAD`/job-relaunch launch plan with zero reward
+  or offline credit; legacy wrap helper; composed minimally in `src/main.js`
+  over real checkpoint adapters/repository/fresh restores with `sim.savefile`
+  under `/?test`, same-tick hot publish and reload scheduling for mismatched
+  tick/open segments; live UI panel service refs and full physical rehydration
+  remain partial; verified by `tests/sdasave.test.mjs` and
+  `tools/probe-savefile.mjs`).
 
 ## Coordinate and unit conventions
 

@@ -1,7 +1,51 @@
 # PERSISTENCE.md — Saves, profiles, integrity and recovery
 
 Status: source of truth for the target persistence design. **Implemented
-checkpoints and tick autosave (PBI 340):** `src/core/checkpoints.js` implements
+`.sdasave` savefile format (PBI 342):** `src/core/savefile.js` implements the
+pure deterministic `Docs/PERSISTENCE.md` §7 contract: envelope
+`self-driving-academy-save` with explicit format/integrity/schema versions
+and SHA-256 checksum descriptor (`SDA-CJSON-1` canonical JSON), payload
+`versions` (`engine`/`physics`/`map`/`schema`), separate `sessions.ACADEMY`/
+`sessions.CHAOS` archives (`null` = absent, never an empty session), checksum-
+bound `decor.ACADEMY`/`decor.CHAOS` slots, optional base64 replays (<=4,
+<=4 MiB decoded total, declared sizes), and canonical size balance per slot/
+payload/envelope/cap; published versioned budget table
+(`SAVEFILE_BUDGET_TABLE`, cap 12,285,272 bytes, record/body limits from
+§4.3). The strict SDA-CJSON-1 parser rejects duplicate keys, trailing content,
+truncated input, invalid literals, non-finite/unsafe numbers, dangerous keys
+and depth overflow; exact read order is budget -> parse -> format versions ->
+canonicalization/size -> checksum -> schema -> slots/ownership -> size
+balance, with closed codes from §7.3 plus §8 profile codes for contained
+profile failures. Export is a writer-gated four-step read-only job
+(`CAPTURE`/`ASSEMBLE`/`CHECKSUM`/`READY`, fraction 0–1, cooperative cancel,
+`claimsBrowserWrite: false`) that captures one coherent generation with
+`buildCheckpointRecord`/`buildProgressionRows` and a published budget/rows
+contract without writing live state. Preview validates the whole file and
+returns summary/sizes/checksum, replacement state and a deterministic
+`previewId`; writes nothing. Import requires the exact `previewId` +
+explicit confirmation, prepares fresh domain instances before the
+transaction (live state untouched), atomically replaces both sessions over
+`meta`/`profiles`/`profileActivations`/`segments`/`scenarios`/`progress`/
+`settings`/`checkpoints`, re-reads rows and compares archive digests
+(slots/rows/XP/daily/settlements/economy revision) inside the same
+transaction, publishes only after commit, and never calls
+settle/creditMission/creditDaily/recordDailyReward. Launch plan is
+`PAUSED_AUTO`, input released, zero `MANUAL` vehicles, open segments
+`INCOMPLETE`/`RELOAD`, jobs `RELAUNCH` only on matching
+`profileId`+`learningEpoch` else `INVALIDATED`, `rewardsReapplied: 0`,
+`offlineTicksCredited: 0`, daily reconciled to real date. Legacy bare
+checkpoint/session archives are refused `LEGACY_SAVEFILE`; explicit
+`wrapLegacySessionArchive()` wraps them preserving inner document/checksum.
+Verified by `tests/sdasave.test.mjs` and the real IndexedDB/browser
+`tools/probe-savefile.mjs`. `src/main.js` composes export/preview/import over
+the real checkpoint capture adapters, repository and fresh domain restores
+(`sim.savefile` under `/?test`), with hot same-tick publish updating exposed
+missions/economy/settings/hero/checkpoint-autosave state and a scheduled real
+reload for mismatched/open-segment worlds; existing read-only UI panel
+service references and full live physical/ui rehydration after import remain
+a documented partial limit until reload. Legacy sprint best laps remain in
+`localStorage`. **Implemented checkpoints and tick autosave (PBI 340):**
+`src/core/checkpoints.js` implements
 the pure deterministic checkpoint contract and bounded autosave pipeline:
 frozen envelope/snapshot/body records with a single deterministic generation
 identity, canonical JSON + SHA-256 envelope and per-slot digests, bounded
@@ -190,7 +234,7 @@ economy or world state there; those use the repository and file formats below.
 | `src/core/sessions.js` | Implemented pure foundation (PBI 351): ACADEMY/CHAOS `SessionKind` capability parity, isolation gates, null-absent session slots with duplicate ownership refusal and separated XP reports, checksummed decor snapshots bound to `sessionId`/`worldEpoch`, profile copy/style-copy barrier transfer, session checkpoint validation and a single-active-world checkpoint-committed switcher with `SAVE_FAILED` rollback, job/epoch invalidation and orphan audits; `src/main.js`/UI and `.sdasave` wiring remain planned. |
 | `src/core/settings.js` | Implemented (PBI 345): versioned settings/`ControlPreferences`, key remap validation/resolution and repository `settings` row service with `DEFAULTS`/`REPOSITORY`/invalid/unavailable sources and honest applied-not-saved fallback. |
 | `src/ui/settings-panel.js` | Implemented (PBI 345): native accessible Settings dialog on `panels.js`; sends remap/preference/reset intents to the settings service and renders real save/refusal status. |
-| `proposed: src/core/savefile.js` | Canonical JSON, SHA-256 envelope, `.sdasave` build/read/preview/staged atomic import. |
+| `src/core/savefile.js` | Implemented (PBI 342): pure deterministic §7 `.sdasave` format — `SDA-CJSON-1` canonical JSON and strict parser, SHA-256 envelope/checksum descriptor, decor/replay/size slots and published versioned budget table (`SAVEFILE_BUDGET_TABLE`, cap 12,285,272 bytes), exact read order/closed rejection codes, coherent four-step read-only export job with cancel and `claimsBrowserWrite: false`, zero-write preview with deterministic `previewId`/replacement summary, staged atomic import replacing both sessions in one transaction with in-transaction re-read digest verification and post-commit world publish, `PAUSED_AUTO`/`INCOMPLETE`/`RELOAD`/job-relaunch launch plan, and explicit legacy wrap. Composed over the real repository/checkpoint adapters in `src/main.js` with `sim.savefile` under `/?test`; verified by `tests/sdasave.test.mjs` and `tools/probe-savefile.mjs`. Existing UI panel service references and full live physical rehydration across a mismatched tick reload remain partial. |
 | `proposed: src/core/profile-transfer.js` | Implemented pure contract (PBI 343) in `src/core/profile-transfer.js`: §8.1-8.3 profile export/import document builder/reader, strict limits/checksums/reserved/aggregate/telemetry validation, closed codes, atomic validated import without activation, explicit barrier activation handoff with activation-pointer/epoch persistence, and V1→V2 migration/rollback helpers (not wired into `src/main.js`/UI; V2 runtime catalog remains planned). |
 | `proposed: src/ui/save-panel.js` | Save/load/export/profile dialogs, progress/cancel, preview summary and confirmation. |
 
@@ -662,6 +706,53 @@ run in the tick. Slow storage never blocks tick progress; it increases
     or store is used or created.
 
 ## 7. Complete savefile `.sdasave`
+
+> **Implemented (PBI 342, `src/core/savefile.js`):** the concrete format uses
+> the envelope `{ format: 'self-driving-academy-save', formatVersion: 1,
+> integrityVersion: 1, schemaVersion: 1, createdAt, payload, checksum }`
+> where `checksum` is `{ algorithm: 'SHA-256', canonicalization:
+> 'SDA-CJSON-1', value }` (the SHA-256 over canonical JSON of the envelope
+> without the top-level `checksum` field; construction and reading share the
+> same functions). `payload.versions` carries `engine`/`physics`/`map`/`schema`
+> (`schema = '342-save-payload-v1'`); `sessions.ACADEMY`/`CHAOS` hold a
+> validated session archive (`{ archiveVersion: 1, sessionId, sessionKind,
+> playerId, profileId, activeVersionId, generation, tick, worldEpoch,
+> learningEpoch, economyEpoch, versions, checkpoint, rows, digests }`) with
+> the full checkpoint record (`checkpoint.snapshot.slots` = real domain
+> snapshots), deterministic repository rows (`profiles`,
+> `profileActivations`, `segments`, `scenarios`, `progress`, `settings`) and
+> archive digests (`slots`, `rows`, `xp`, `daily`, `settlements`, `economy`);
+> `decor.ACADEMY`/`CHAOS` are `null` or
+> `{ version: 1, sessionId, worldEpoch, state, checksum }`; `optional.replays`
+> is an array of `{ replayId, encoding: 'base64', decodedBytes, data }`;
+> `sizes` is `{ slots, payloadBytes, totalBytes, capBytes }` where every slot
+> key is in `SAVEFILE_SLOT_KEYS`, `payloadBytes` covers the payload without
+> `sizes`, `totalBytes` covers the complete canonical envelope and `capBytes`
+> equals the published 12,285,272-byte cap. `captureCoherentCheckpoint` /
+> `buildSessionArchive` / `deriveSessionRows` / `buildSavefile` /
+> `readSavefile` / `previewSavefile` / `exportSavefile` / `importSavefile` /
+> `wrapLegacySessionArchive` implement the contract; `SAVEFILE_LIMITS` /
+> `SAVEFILE_BUDGET_TABLE` publish depth 48, replay count 4, 4 MiB decoded
+> total and the repository record/body limits. `importSavefile` requires the
+> writer role, exact `previewId` and `confirmed: true`, prepares fresh domain
+> instances before the transaction, replaces
+> `meta`/`profiles`/`profileActivations`/`segments`/`scenarios`/`progress`/
+> `settings`/`checkpoints` atomically, re-reads written rows + checkpoint and
+> compares archive digests inside that transaction (rollback on mismatch),
+> publishes only after commit and reports `xpDelta`, `dailyRewardCount` and
+> `economicRevision`; a second identical import yields `xpDelta: 0`, unchanged
+> daily reward count and same economic revision. `src/main.js` composes real
+> export (host pause, read-only snapshot capture, no live writes), preview
+> and confirmed import with fresh progression/daily/challenges/campaign/
+> tutorial/economy/settings restores and post-import checkpoint generation/
+> autosave resync; same-tick aligned imports hot-publish live domain handles,
+> while mismatched-tick or open-segment imports schedule the real boot restore
+> reload. **Partial limits (PBI 342):** full live physical rehydration of
+> fleet/taxi/controllers, existing UI panel/HUD service references (which keep
+> pre-import snapshots until reload), derived profile-history restoration and
+> destructible-decor live domain application remain pending; the §8
+> profile-transfer document and UI actions are unchanged. Verified by
+> `tests/sdasave.test.mjs` and `tools/probe-savefile.mjs`.
 
 ### 7.1 Envelope and payload
 
