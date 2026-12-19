@@ -6,13 +6,13 @@
 | Extensii V2 | G | 0 | 1 | 2 / 3 | `██████░░░░` 67% |
 | Flotă și taxi | Completed | 0 | 0 | 13 / 13 | `██████████` 100% |
 | Fundație | Completed | 0 | 0 | 2 / 2 | `██████████` 100% |
-| Haos și conținut | F | 1 | 1 | 2 / 4 | `█████░░░░░` 50% |
+| Haos și conținut | F | 1 | 0 | 3 / 4 | `███████░░░` 75% |
 | Interfață | Completed | 0 | 0 | 8 / 8 | `██████████` 100% |
 | Misiuni și progres | Completed | 0 | 0 | 8 / 8 | `██████████` 100% |
 | Moduri și learning | Completed | 0 | 0 | 10 / 10 | `██████████` 100% |
 | Persistență | Completed | 0 | 0 | 7 / 7 | `██████████` 100% |
 | Release | F, G | 2 | 0 | 0 / 2 | `░░░░░░░░░░` 0% |
-| Total | - | 3 | 2 | 67 / 72 | `█████████░` 93% |
+| Total | - | 3 | 1 | 68 / 72 | `█████████░` 94% |
 <!-- loop-pbi:progress:end -->
 
 # Backlog Kanban SHUTO / EDENFALL
