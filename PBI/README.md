@@ -10,9 +10,9 @@
 | Interfață | E | 1 | 0 | 7 / 8 | `████████░░` 88% |
 | Misiuni și progres | Completed | 0 | 0 | 8 / 8 | `██████████` 100% |
 | Moduri și learning | Completed | 0 | 0 | 10 / 10 | `██████████` 100% |
-| Persistență | E | 3 | 1 | 3 / 7 | `████░░░░░░` 43% |
+| Persistență | E | 3 | 0 | 4 / 7 | `█████░░░░░` 57% |
 | Release | F, G | 2 | 0 | 0 / 2 | `░░░░░░░░░░` 0% |
-| Total | - | 13 | 1 | 58 / 72 | `████████░░` 81% |
+| Total | - | 13 | 0 | 59 / 72 | `████████░░` 82% |
 <!-- loop-pbi:progress:end -->
 
 # Backlog Kanban SHUTO / EDENFALL

@@ -1,0 +1,14 @@
+{
+  "id": "340",
+  "criteriaSatisfied": true,
+  "result": "Pure deterministic checkpoint/autosave contract in src/core/checkpoints.js: SHA-256 checkpoint envelope, domain snapshot slots with digests, protected-fact registry, progression-before-checkpoint commit, newest-valid selection rejecting corrupt/tampered generations, restore planning, bounded 1,800-tick autosave (skips tick 0 and off-due ticks, one committing + one staged generation, slow I/O coalescing, no concurrent transactions, failed commit never supersedes older valid data). Restore validates versions/physics/map/session/profile/epoch and real domain validators, selects newest valid generation, starts PAUSED_AUTO, recovers open segments as INCOMPLETE/RELOAD (RELOAD reason mapped in src/sim/segments.js), invalidates foreign-profile/epoch jobs and relaunches only matching descriptors, zero reward reapplication and zero offline credit. Write-free settings snapshot restore helpers in src/core/settings.js and startTick alignment in src/sim/taxi-service.js. Minimal real IndexedDB repository composition in src/main.js with boot preload/restore, fixed-tick autosave hook and ?test handles sim.checkpoints/sim.persistence. 14 new deterministic checkpoint tests (15 selected with progress checkpoint test), new probe-checkpoints reload/restore probe, smoke and all existing probes pass on integrated state; docs and CODE_MAP updated.",
+  "limitations": "Live physical world resume is Partial: modes/fleet actors/taxi service capture real read models/snapshots for coherence but lack full snapshot/restore contracts, so reload starts a fresh world aligned to restored tick/epoch with all vehicles AUTO (hero pose restored), not physically rehydrated actors/rides/autopilots. Raw telemetry samples and derived profile history restore remain planned (main captures compact metadata/references with checksums; pure tests cover full real telemetry/profile contracts). Live main job payloads are not relaunchable (JOB_NOT_RELAUNCHABLE); descriptor relaunch is implemented/tested in pure contract. Browser pagehide final close not hooked. Campaign-journal replay-digest reconciliation and cross-domain row reconciliation remain planned. Company finance live slot is null in main because no live company ledger is composed there; pure checkpoint tests cover real company-finance snapshot restore.",
+  "checks": [
+    ["node", "tools/test.mjs", "checkpoints"],
+    ["node", "tools/test.mjs"],
+    ["node", "tools/verify.mjs"],
+    ["node", "tools/smoke.mjs"],
+    ["node", "tools/probe-checkpoints.mjs"],
+    ["node", "tools/probe-kpi-city-ui.mjs"]
+  ]
+}
