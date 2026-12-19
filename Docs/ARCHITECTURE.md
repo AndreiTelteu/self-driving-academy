@@ -196,8 +196,20 @@ learning-epoch barrier that persists the activation pointer and resulting
 old-epoch job cancellation, one common fleet activation, no vehicle teleport,
 `TICK_NOT_REACHED` PENDING, `ALREADY_ACTIVE` no second barrier, barrier refusal
 writes nothing); and pure V1->V2 export-document migration/rollback helpers
-(`MIGRATION_NOT_REPRESENTABLE` on non-representable edits, V2 runtime catalog
-still planned). It is not wired into `src/main.js` or UI yet.
+(`MIGRATION_NOT_REPRESENTABLE` on non-representable edits). PBI 355 adds the
+pure V2 parameter catalog `src/sim/parameters-v2.js` (`schemaVersion = 2`,
+`catalogVersion = 2`, 10 categories x 8 slots / 80 keys: the 24 unchanged V1 M
+definitions plus 56 documented R definitions that remain
+`RESERVED`/unimplemented/not estimable/not learnable with `evidence: null`, no
+consumers and closed `NOT_IMPLEMENTED`/`RESERVED` estimation boundary) and
+extends `src/core/profile-transfer.js` with full catalog V1→V2 document
+migration (`CATALOG_DEFAULTS` default or `RESERVED_UNSET`, original V1
+document/checksums in `migratedFrom`, no fabricated evidence), exact
+`rollbackProfileV2ToV1` for catalog-2 and retained catalog-1 documents, and
+atomic one-`meta`-row commit over an injected transaction port
+(`MIGRATION_FAILED` pre-commit zero writes/source untouched/retryable). V2
+runtime readers/writers, policy consumers and UI remain planned; neither
+module is wired into `src/main.js` or UI yet.
 PBI 351 adds the pure
 ACADEMY/CHAOS session foundation `src/core/sessions.js`: orthogonal
 `SessionKind` capability parity, isolation gates, null-absent session slots/
@@ -322,7 +334,12 @@ reads the same overlay state.
   datasets, gates, laps/times, rival AI, ranking, checkpoint markers),
   `autopilot` (pure-pursuit demo inputs), `parameters` (versioned V1
   parameter registry, 80-key schema, validation and read-only base physics
-  boundary), `events` (validated versioned event bus with closed typed payloads,
+  boundary), `parameters-v2` (PBI 355: pure schema-2/catalog-2 V2 80-key
+  catalog metadata with 24 unchanged V1 M definitions + 56 documented R
+  definitions kept `RESERVED`/unimplemented/not estimable/`evidence: null`,
+  defaults/descriptions/support/boundary maps, compatibility/value/assignment/
+  self-validation helpers and closed `NOT_IMPLEMENTED`/`RESERVED` estimation
+  boundary; no store, estimator or runtime wiring), `events` (validated versioned event bus with closed typed payloads,
   strict JSON duplicate detection, bounded logs/registries/queues, and the
   deterministic fixed-120-Hz scheduler with six entity phases, identity-fenced
   urgent invalidations and a 6-tick decision cache), `modes` (pure control
@@ -712,7 +729,12 @@ reads the same overlay state.
   import without activation or progress/settings/economy access, separate
   explicit learning-epoch-barrier activation that persists active version +
   resulting `learningEpoch` only after barrier commit with no vehicle teleport,
-  and V1->V2 migration/rollback helpers; pure module, not wired live),
+  legacy V1->V2 helper plus PBI 355 full catalog-2 document migration
+  (`CATALOG_DEFAULTS`/`RESERVED_UNSET`, exact `migratedFrom` V1 rollback,
+  `MIGRATION_NOT_REPRESENTABLE` edits) and atomic one-`meta`-row
+  `commitProfileDocumentV1ToV2Migration` over an injected transaction port
+  (`MIGRATION_FAILED` zero writes/source untouched/retryable); pure module, not
+  wired live),
   `sessions` (PBI 351: pure ACADEMY/CHAOS session foundation
   with identical `AUTO`/`MANUAL`/`LEARNING` capabilities in both kinds,
   isolation gates rejecting Academy XP/daily/campaign/economy writes from

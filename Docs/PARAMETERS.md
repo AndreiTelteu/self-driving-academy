@@ -108,19 +108,87 @@ Closed validation reasons are `KEY_UNKNOWN`, `KEY_EXTENSION_STAGE`,
 `CATALOG_VERSION_UNSUPPORTED` and `UNITS_UNSUPPORTED`; catalog self-validation
 uses closed `PARAMETER_CATALOG_ERRORS` codes.
 
+## Implemented V2 parameter catalog (PBI 355)
+
+`Status: Partial` — the complete 80-key V2 catalog metadata/definitions,
+validation boundary and explicit V1→V2 profile document migration/rollback
+exist as pure modules; the 56 R keys remain reserved, unimplemented, not
+learnable and have no estimator, evidence ledger, physics/driver or live
+policy consumer yet.
+
+`src/sim/parameters-v2.js` is an explicit extension of `src/sim/parameters.js`;
+the V1 contract and byte-compatible catalog data remain intact
+(`schemaVersion = 1`, `catalogVersion = 1`, 24 M definitions, 56 null reserved
+slots). The V2 module publishes `schemaVersion = 2`, `catalogVersion = 2`
+(`V2_PARAMETER_SCHEMA_VERSION`, `V2_PARAMETER_CATALOG_VERSION`,
+`V2_PARAMETER_CATALOG_ID`, `PARAMETERS_V2_VERSION = '355-parameters-v2'`),
+the unchanged 10 categories × 8 slots / 80-key layout, the exact frozen V1 M
+definitions reused unchanged, and all 56 R keys defined from the documented
+proposal tables above (category, canonical unit, inclusive `[min, max]`,
+documented default, role/description). Every R definition remains
+`status: RESERVED`, `implemented: false`, `estimable: false`,
+`learnable: false`, `reserved: true`, `initialLearningTarget: false`,
+`evidence: null`, with the frozen planned safety-cap metadata from V1; no R
+key is attested as calibrated or confirmed. Documented defaults are catalog
+proposal metadata only, never evidence/confidence and never read by physics,
+driver or policy.
+
+Public V2 surface: `V2_PARAMETER_CATALOG`, `V2_PARAMETER_SCHEMA`,
+`V2_PARAMETER_DEFINITIONS` (80), `V2_RESERVED_PARAMETER_DEFINITIONS` (56),
+`V2_PARAMETER_DEFAULTS`, `V2_PARAMETER_DESCRIPTIONS`, `V2_PARAMETER_SUPPORT`,
+`V2_PARAMETER_CAPABILITY_REGISTRY` (only the 24 V1 M entries),
+`V2_PARAMETER_BOUNDARY`, `V2_ESTIMATION_BOUNDARY`, `V2_MIGRATION_MARKERS`,
+`V2_MIGRATION_STRATEGIES`, lookup/validation helpers (`getParameterV2`,
+`listParametersV2`, `getParameterV2Support`, `getV2EstimationBoundary`,
+`validateParameterValueV2`, `validateParameterAssignmentsV2`,
+`validateV2CatalogCompatibility`, `validateCatalogV2`) and closed
+`V2_PARAMETER_REASONS`/`V2_PARAMETER_CATALOG_ERRORS`. V2 validation refuses
+unknown keys (`UNKNOWN_PARAMETER`), wrong units (`UNIT_MISMATCH`),
+non-finite/out-of-range values and wrong version axes; a null `RESERVED_UNSET`
+marker is accepted only for an R key with explicit `allowUnset: true`.
+`getV2EstimationBoundary` refuses all R keys with closed
+`NOT_IMPLEMENTED`/`RESERVED` (`estimable: false`, null value/evidence/
+confidence/uncertainty) and delegates only the unchanged 24 V1 M estimators,
+which continue to refuse R keys with `KEY_EXTENSION_STAGE`.
+
+Explicit migration/rollback lives in `src/core/profile-transfer.js` (the PBI
+343 legacy helper is retained for backward compatibility):
+`migrateProfileDocumentV1ToV2Catalog` (or
+`migrateProfileDocumentV1ToV2(document, { catalogVersion: 2 })`) produces a
+`schemaVersion = 2` / `catalogVersion = 2` document, preserving every V1
+value, unit, provenance, delta change, source list, version identity, depth
+and history, and keeps the complete V1 document, original checksum and
+version checksums in `migratedFrom`. Default strategy `CATALOG_DEFAULTS` marks
+missing keys `origin: DEFAULT`, `reason: CATALOG_DEFAULT`, `defaulted: true`,
+`evidence: null` without fabricated confidence/uncertainty/samples/episodes;
+`RESERVED_UNSET` leaves R keys `null` with `RESERVED_UNSET` (optionally
+opening only verified catalog-default keys). `rollbackProfileV2ToV1` restores
+the exact original V1 document/checksum and refuses post-migration edits with
+`MIGRATION_NOT_REPRESENTABLE`; `commitProfileDocumentV1ToV2Migration` /
+`migrateProfileDocumentV1ToV2Atomic` stores one checksummed migration row in
+the injected transaction port's `meta` store, failing closed with
+`MIGRATION_FAILED`/zero writes/source untouched/retryable. These pure modules
+are not wired into `src/main.js`, UI, live policy or a V2 runtime profile
+store; details are in [Persistence](PERSISTENCE.md) §8.3 and
+[Profiles](PROFILES.md).
+
 ## Planned driving-style catalog
 
 `Status: Partial` — V1 registry/schema/validation implemented in
 `src/sim/parameters.js`, PBI 294 adds the evidence ledger, sufficiency
 thresholds and confidence layer in `src/sim/evidence.js`, PBI 295 adds pure
 deterministic V1 per-key estimators (all 24 M keys) plus catalog
-candidate-validation helpers in `src/sim/estimators.js`, and PBI 296 adds pure
+candidate-validation helpers in `src/sim/estimators.js`, PBI 296 adds pure
 blend/profile store/atomic delta validation/activation/barrier primitives in
-`src/sim/profiles.js`; PBI 303–306 add pure policy consumers for all 24 M keys
-(cruise/following/longitudinal, lateral/lane-change, signals/STOP,
-priority/yield) in `src/sim/autonomy/` and PBI 307 adds the explanation
-influence gate; the 56 R definitions, live learning pipeline, UI, persistence
-and live policy wiring remain planned.
+`src/sim/profiles.js`, and PBI 355 adds the complete 80-key V2 catalog plus
+explicit V1→V2 migration/rollback/atomic commit helpers in
+`src/sim/parameters-v2.js` and `src/core/profile-transfer.js`; PBI 303–306 add
+pure policy consumers for all 24 M keys (cruise/following/longitudinal,
+lateral/lane-change, signals/STOP, priority/yield) in `src/sim/autonomy/` and
+PBI 307 adds the explanation influence gate. The 56 R keys are now fully
+defined with documented proposal metadata, but R consumers, estimators,
+evidence paths, live learning pipeline, UI, persistence runtime and live
+policy wiring remain planned.
 
 The catalog defines **80 proposed driving-style parameters** in ten categories.
 They are policy and learning inputs for the autonomy layer; they are not
@@ -129,7 +197,8 @@ consumers (PBI 303–306) and are marked `implemented: true` in the capability
 registry used by the PBI 307 explanation influence gate; they are not yet
 wired into live driving or the live learning pipeline, and no key is
 learnable. The 56 R keys remain reserved and `implemented: false` until a real
-consumer, estimator, evidence path and validation exist.
+consumer, estimator, evidence path and validation exist, even though V2
+publishes their documented proposal definitions and migration markers.
 
 ### Conventions
 
@@ -358,7 +427,9 @@ policy layer and do not alter the catalog ranges or initial values.
 ## Parameter lifecycle and implementation map
 
 `Status: Partial` — `src/sim/parameters.js` exists (V1 catalog, 80-key schema,
-validation and safety-cap metadata), `src/sim/evidence.js` exists (PBI 294
+validation and safety-cap metadata), `src/sim/parameters-v2.js` exists (PBI 355
+complete 80-key V2 catalog, validation/estimation boundary and migration
+markers), `src/sim/evidence.js` exists (PBI 294
 evidence ledger, threshold exposure and confidence layer),
 `src/sim/estimators.js` exists (PBI 295 pure V1 per-key estimators and catalog
 candidate-validation helpers) and `src/sim/profiles.js` exists (PBI 296 pure
@@ -374,10 +445,11 @@ proposed and do not exist in the base yet:
 
 | Module | Responsibility |
 | --- | --- |
-| `src/sim/parameters.js` (existing) | Versioned V1 catalog definitions (24 M) with units, ranges, defaults, roles, evidence semantics and safety caps; 80-key schema with 56 reserved R slots; capability registry marking the 24 M keys implemented (PBI 303–306 consumers) while estimable stays false until live pipeline wiring; lookup/validation helpers and read-only base physics boundary |
+| `src/sim/parameters.js` (existing) | Unchanged V1 contract: versioned V1 catalog definitions (24 M) with units, ranges, defaults, roles, evidence semantics and safety caps; 80-key schema with 56 reserved R slots; capability registry marking the 24 M keys implemented (PBI 303–306 consumers) while estimable stays false until live pipeline wiring; lookup/validation helpers and read-only base physics boundary |
+| `src/sim/parameters-v2.js` (existing, PBI 355) | Complete schema-2/catalog-2 80-key catalog metadata: 24 unchanged V1 M definitions + 56 documented R definitions (units/ranges/defaults/roles/descriptions, `RESERVED`/unimplemented/not estimable/not learnable/`evidence: null`, no consumers); defaults/descriptions/support maps; lookup, compatibility, value/assignment/catalog self-validation; closed estimation boundary (`NOT_IMPLEMENTED`/`RESERVED`) and V1/base-physics boundary metadata; pure, no store/runtime wiring |
 | `src/sim/autonomy/decision-explanation.js` (existing, PBI 307) | Immutable `055-decision-explanation-v1` builder and bounded per-actor cache; influence gate rejects unimplemented reserved R keys and unknown keys via the PBI 293 capability registry, reports deterministic work-unit cost and explicit `NO_DECISION` |
 | `src/sim/evidence.js` (existing foundation, PBI 294) | Per-key evidence ledger and qualification, effective observation count, confidence/uncertainty/contradictions and read-only sufficiency thresholds for estimators; never publishes or creates profiles/jobs/versions |
-| `src/sim/estimators.js` (existing foundation, PBI 295) | Pure deterministic V1 estimator families for all 24 M keys, documented robust formulas, PBI 294 evidence/confidence consumption, closed refusal statuses/reasons, unpublished frozen candidates and atomic catalog candidate validation; blend/profile primitives live in `src/sim/profiles.js` (PBI 296) while live publication remains planned |
+| `src/sim/estimators.js` (existing foundation, PBI 295) | Pure deterministic V1 estimator families for all 24 M keys only (unchanged by PBI 355), documented robust formulas, PBI 294 evidence/confidence consumption, closed refusal statuses/reasons (R/unknown keys refused with `KEY_EXTENSION_STAGE`/`KEY_UNKNOWN`, candidate units checked with `UNIT_MISMATCH`), unpublished frozen candidates and atomic catalog candidate validation; blend/profile primitives live in `src/sim/profiles.js` (PBI 296) while live publication remains planned |
 | `src/sim/profiles.js` (existing foundation, PBI 296) | Immutable checksum-verified profile versions and bounded history, blend/composition, atomic profile-delta validation against the catalog, common-tick activation controller, continuity guard/memo and learning-epoch barrier; live pipeline/publication wiring remains planned |
 | `src/sim/autonomy/policy-profile.js` (existing, PBI 303) | Shared fail-closed profile compilation/reading for policy consumers: bounded catalog keys/values, schema/catalog/unit/version/checksum validation, required-key enforcement and no hardcoded defaults |
 | `src/sim/autonomy/cruise-targets.js`, `following.js`, `longitudinal.js` (existing pure consumers, PBI 303) | Pure cruise target reference (4 cruise keys), following/queue target (4 following keys) and 120 Hz longitudinal controller (4 longitudinal + 4 cruise keys) with deterministic fail-closed diagnostics; live wiring remains planned |
@@ -409,9 +481,13 @@ Integration rules:
   scenario validation before any key becomes supported.
 - The V1 registry declares `schemaVersion = 1`, `catalogVersion = 1` and
   `units = 'SI'`; `validateCatalogCompatibility` refuses any other version or
-  non-SI unit. The extension-opening process for the 56 R slots (catalog V2
-  migration) is not fixed yet and requires an explicit schema/catalog version
-  check; it does not require a specific storage format.
+  non-SI unit. PBI 355 defines the explicit V2 catalog/migration boundary:
+  `schemaVersion = 2`, `catalogVersion = 2`, 80 fully defined keys and
+  `migrateProfileDocumentV1ToV2Catalog`/`rollbackProfileV2ToV1` document
+  helpers (with the PBI 343 schema-2/catalog-1 helper retained for
+  compatibility); opening an R key for learning still requires a real
+  consumer, estimator, evidence path and capability/validation change, none of
+  which exists yet.
 - Base physics constants are not mapped one-to-one to catalog keys. A future
   consumer layer must define how normalized requests relate to the two base car
   classes without copying mechanical ceilings into driver-style profiles.

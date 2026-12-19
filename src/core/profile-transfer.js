@@ -1,6 +1,6 @@
 /**
- * Driving-profile transfer, V1->V2 migration helpers and explicit activation
- * handoff (PBI 343).
+ * Driving-profile transfer, explicit V1->V2 catalog migration/rollback and
+ * activation handoff (PBI 343, PBI 355).
  *
  * Implements Docs/PERSISTENCE.md §8.1-8.3 over the existing immutable profile,
  * persistence, evidence, checkpoint canonicalization and learning-epoch barrier
@@ -46,6 +46,18 @@ import {
   isV1ParameterKey,
 } from '../sim/parameters.js';
 import {
+  V2_MIGRATION_DEFAULT_STRATEGY,
+  V2_MIGRATION_MARKERS,
+  V2_MIGRATION_STRATEGIES,
+  V2_PARAMETER_CATALOG_VERSION,
+  V2_PARAMETER_SCHEMA_VERSION,
+  V2_PARAMETER_SCHEMA_KEYS,
+  V2_RESERVED_PARAMETER_KEYS,
+  getParameterV2,
+  hasParameterV2,
+  isV2ReservedKey,
+} from '../sim/parameters-v2.js';
+import {
   EVIDENCE_STATES,
   UNCERTAINTY_LEVELS,
 } from '../sim/evidence.js';
@@ -66,6 +78,8 @@ export const PROFILE_EXPORT_FORMAT_VERSION = 1;
 export const PROFILE_EXPORT_INTEGRITY_VERSION = 1;
 export const PROFILE_EXPORT_SCHEMA_VERSION = 1;
 export const PROFILE_EXPORT_V2_SCHEMA_VERSION = 2;
+export const PROFILE_EXPORT_V2_CATALOG_VERSION = V2_PARAMETER_CATALOG_VERSION;
+export const PROFILE_V2_MIGRATION_VERSION = '355-profile-v1-to-v2-catalog-v1';
 export const PROFILE_EXPORT_UNITS = 'SI';
 
 export const PROFILE_TRANSFER_LIMITS = Object.freeze({
@@ -125,6 +139,8 @@ export const PROFILE_TRANSFER_CODES = Object.freeze({
   LATE_RESULT: 'LATE_RESULT',
   STALE_GENERATION: 'STALE_GENERATION',
   MIGRATION_NOT_REPRESENTABLE: 'MIGRATION_NOT_REPRESENTABLE',
+  MIGRATION_FAILED: 'MIGRATION_FAILED',
+  MIGRATION_OPTIONS_INVALID: 'MIGRATION_OPTIONS_INVALID',
 });
 
 export const PROFILE_TRANSFER_STATUSES = Object.freeze({
@@ -2296,6 +2312,10 @@ export function migrateProfileDocumentV1ToV2(documentInput, options = {}) {
   if (!isPlainObject(options)) {
     return refusal(CODES.INVALID_PROFILE, 'Migration options must be a plain object', '$', { reason: 'INVALID_REQUEST' });
   }
+  if (hasOwn(options, 'catalogVersion') || hasOwn(options, 'targetCatalogVersion')
+    || hasOwn(options, 'useCatalogV2')) {
+    return migrateProfileDocumentV1ToV2Catalog(documentInput, options);
+  }
   const v1Check = validateProfileExportDocument(documentInput, {
     ...(options.engineVersion !== undefined ? { engineVersion: options.engineVersion } : {}),
     ...(options.limits !== undefined ? { limits: options.limits } : {}),
@@ -2443,11 +2463,319 @@ export function migrateProfileDocumentV1ToV2(documentInput, options = {}) {
   });
 }
 
+const V2_MIGRATION_OPTION_FIELDS = new Set([
+  'engineVersion', 'limits', 'expectedProfileId', 'playerId',
+  'strategy', 'missingKeyStrategy', 'v2CatalogDefaults',
+  'catalogVersion', 'targetCatalogVersion', 'useCatalogV2',
+]);
+const V2_MIGRATION_ATOMIC_OPTION_FIELDS = new Set([
+  ...V2_MIGRATION_OPTION_FIELDS,
+  'repository', 'transactionPort', 'port', 'targetKey', 'targetStore', 'writeOptions',
+]);
+
+function parseV2MigrationOptions(options) {
+  if (!isPlainObject(options)) {
+    return refusal(CODES.MIGRATION_OPTIONS_INVALID, 'Migration options must be a plain object', '$', { reason: 'INVALID_REQUEST' });
+  }
+  for (const name of Object.keys(options)) {
+    if (!V2_MIGRATION_OPTION_FIELDS.has(name)) {
+      return refusal(CODES.MIGRATION_OPTIONS_INVALID, `Unknown V2 migration option "${name}"`, name, { reason: 'UNKNOWN_FIELD', field: name });
+    }
+  }
+  if (options.catalogVersion !== undefined && options.catalogVersion !== V2_PARAMETER_CATALOG_VERSION) {
+    return refusal(CODES.MIGRATION_OPTIONS_INVALID, 'Explicit V2 catalog migration requires catalogVersion 2', 'catalogVersion', { reason: 'CATALOG_VERSION_UNSUPPORTED' });
+  }
+  if (options.targetCatalogVersion !== undefined && options.targetCatalogVersion !== V2_PARAMETER_CATALOG_VERSION) {
+    return refusal(CODES.MIGRATION_OPTIONS_INVALID, 'Explicit V2 catalog migration requires targetCatalogVersion 2', 'targetCatalogVersion', { reason: 'CATALOG_VERSION_UNSUPPORTED' });
+  }
+  if (options.useCatalogV2 !== undefined && options.useCatalogV2 !== true) {
+    return refusal(CODES.MIGRATION_OPTIONS_INVALID, 'useCatalogV2 must be true when provided', 'useCatalogV2', { reason: 'INVALID_OPTION_VALUE' });
+  }
+  const hasStrategy = hasOwn(options, 'strategy') && options.strategy !== undefined;
+  const hasMissing = hasOwn(options, 'missingKeyStrategy') && options.missingKeyStrategy !== undefined;
+  if (hasStrategy && hasMissing && options.strategy !== options.missingKeyStrategy) {
+    return refusal(CODES.MIGRATION_OPTIONS_INVALID, 'strategy and missingKeyStrategy disagree', 'strategy', { reason: 'STRATEGY_CONFLICT' });
+  }
+  const rawStrategy = hasMissing ? options.missingKeyStrategy : hasStrategy ? options.strategy : undefined;
+  const strategy = rawStrategy === undefined ? V2_MIGRATION_DEFAULT_STRATEGY : rawStrategy;
+  if (strategy !== V2_MIGRATION_STRATEGIES.CATALOG_DEFAULTS
+    && strategy !== V2_MIGRATION_STRATEGIES.RESERVED_UNSET) {
+    return refusal(CODES.MIGRATION_OPTIONS_INVALID, `Unsupported V2 migration strategy "${String(strategy)}"`, 'strategy', { reason: 'INVALID_STRATEGY' });
+  }
+  return Object.freeze({
+    ok: true,
+    strategy,
+    engineVersion: options.engineVersion,
+    limits: options.limits,
+    expectedProfileId: options.expectedProfileId,
+    playerId: options.playerId,
+    v2CatalogDefaults: options.v2CatalogDefaults,
+  });
+}
+
+function parseV2CatalogDefaults(rawDefaults) {
+  if (rawDefaults === undefined) {
+    return { ok: true, normalized: {}, explicitKeys: [] };
+  }
+  const inspected = inspectPlainRecord(rawDefaults);
+  if (!inspected.ok) {
+    return refusal(CODES.MIGRATION_OPTIONS_INVALID, 'v2CatalogDefaults must be a plain object', 'v2CatalogDefaults', { reason: 'INVALID_V2_DEFAULTS' });
+  }
+  const names = [...inspected.names].sort(compareCodeUnits);
+  const normalized = {};
+  const explicitKeys = [];
+  for (const key of names) {
+    const entry = inspected.fields.get(key);
+    if (!hasParameterV2(key)) {
+      return refusal(CODES.UNKNOWN_PARAMETER, `Unknown parameter "${key}" in v2CatalogDefaults`, `v2CatalogDefaults.${key}`, { key });
+    }
+    if (!isV2ReservedKey(key)) {
+      return refusal(CODES.INVALID_PROFILE, `v2CatalogDefaults key "${key}" is not a V2 reserved slot`, `v2CatalogDefaults.${key}`, { reason: 'DEFAULT_KEY_NOT_RESERVED', key });
+    }
+    const definition = getParameterV2(key);
+    const entryInspected = inspectPlainRecord(entry);
+    if (!entryInspected.ok) {
+      return refusal(CODES.INVALID_PROFILE, `v2CatalogDefaults.${key} must be a plain object`, `v2CatalogDefaults.${key}`, { reason: 'INVALID_DEFAULT_VALUE' });
+    }
+    for (const field of entryInspected.names) {
+      if (field !== 'value' && field !== 'unit') {
+        return refusal(CODES.MIGRATION_OPTIONS_INVALID, `Unknown field "${field}" in v2CatalogDefaults.${key}`, `v2CatalogDefaults.${key}.${field}`, { reason: 'UNKNOWN_FIELD' });
+      }
+    }
+    const value = entryInspected.fields.get('value');
+    if (!isFiniteNumber(value)) {
+      return refusal(CODES.INVALID_PROFILE, `v2CatalogDefaults.${key} requires a finite value`, `v2CatalogDefaults.${key}.value`, { reason: 'INVALID_DEFAULT_VALUE' });
+    }
+    const unit = entryInspected.fields.get('unit');
+    if (typeof unit !== 'string' || unit.length === 0 || unit.length > 64 || CONTROL_CHARS.test(unit)) {
+      return refusal(CODES.INVALID_PROFILE, `v2CatalogDefaults.${key} requires a unit`, `v2CatalogDefaults.${key}.unit`, { reason: 'INVALID_DEFAULT_UNIT' });
+    }
+    if (unit !== definition.unit) {
+      return refusal(CODES.UNIT_MISMATCH, `v2CatalogDefaults unit for "${key}" must be "${definition.unit}"`, `v2CatalogDefaults.${key}.unit`, { key, expected: definition.unit, actual: unit });
+    }
+    if (value < definition.min || value > definition.max) {
+      return refusal(CODES.VALUE_OUT_OF_RANGE, `v2CatalogDefaults value for "${key}" is outside [${definition.min}, ${definition.max}]`, `v2CatalogDefaults.${key}.value`, { key, value, min: definition.min, max: definition.max });
+    }
+    if (!Object.is(value, definition.default)) {
+      return refusal(CODES.INVALID_PROFILE, `v2CatalogDefaults value for "${key}" must equal the documented catalog default ${definition.default}`, `v2CatalogDefaults.${key}.value`, { reason: 'CATALOG_DEFAULT_MISMATCH', key, expected: definition.default, actual: value });
+    }
+    normalized[key] = Object.freeze({ value: definition.default, unit: definition.unit });
+    explicitKeys.push(key);
+  }
+  return { ok: true, normalized, explicitKeys };
+}
+
+function cloneAndResealVersionV2Catalog(version, defaultEntries) {
+  const content = clonePlain(version);
+  delete content.checksum;
+  content.schemaVersion = V2_PARAMETER_SCHEMA_VERSION;
+  content.catalogVersion = V2_PARAMETER_CATALOG_VERSION;
+  for (const key of Object.keys(defaultEntries)) {
+    const entry = defaultEntries[key];
+    content.parameters[key] = entry.value;
+    content.evidenceByParameter[key] = {
+      key,
+      unit: entry.unit,
+      origin: 'DEFAULT',
+      reason: 'CATALOG_DEFAULT',
+      segmentId: null,
+      interventionId: null,
+      evidence: null,
+      defaulted: true,
+    };
+  }
+  return sealProfileVersionRecord(content);
+}
+
+/**
+ * Explicit pure V1->V2 catalog profile document migration (schemaVersion 2,
+ * catalogVersion 2, complete 80-key V2 catalog). Preserves every V1 value,
+ * unit, provenance, delta, version identity/depth and history; the original
+ * V1 document and version checksums remain available in `migratedFrom` for
+ * exact rollback. Default strategy `CATALOG_DEFAULTS` opens all missing V2
+ * keys with documented catalog defaults marked DEFAULT/CATALOG_DEFAULT and no
+ * fabricated evidence/confidence; `RESERVED_UNSET` leaves R keys null with
+ * RESERVED_UNSET (optionally opening only verified catalog-default keys).
+ * Never writes or mutates the source document.
+ */
+export function migrateProfileDocumentV1ToV2Catalog(documentInput, options = {}) {
+  const parsedOptions = parseV2MigrationOptions(options);
+  if (!parsedOptions.ok) return parsedOptions;
+  const strategy = parsedOptions.strategy;
+  const defaultsParsed = parseV2CatalogDefaults(parsedOptions.v2CatalogDefaults);
+  if (!defaultsParsed.ok) return defaultsParsed;
+  const v1Check = validateProfileExportDocument(documentInput, {
+    ...(parsedOptions.engineVersion !== undefined ? { engineVersion: parsedOptions.engineVersion } : {}),
+    ...(parsedOptions.limits !== undefined ? { limits: parsedOptions.limits } : {}),
+    ...(parsedOptions.expectedProfileId !== undefined ? { expectedProfileId: parsedOptions.expectedProfileId } : {}),
+    ...(parsedOptions.playerId !== undefined ? { playerId: parsedOptions.playerId } : {}),
+  });
+  if (!v1Check.ok) return v1Check;
+  const v1Document = v1Check.document;
+
+  const effectiveKeySet = new Set(
+    strategy === V2_MIGRATION_STRATEGIES.CATALOG_DEFAULTS
+      ? V2_RESERVED_PARAMETER_KEYS
+      : defaultsParsed.explicitKeys,
+  );
+  const addedKeys = V2_RESERVED_PARAMETER_KEYS
+    .filter((key) => effectiveKeySet.has(key))
+    .sort(compareCodeUnits);
+  const defaultEntries = {};
+  for (const key of addedKeys) {
+    const definition = getParameterV2(key);
+    defaultEntries[key] = Object.freeze({ value: definition.default, unit: definition.unit });
+  }
+
+  const v2Versions = [];
+  const versionChecksums = {};
+  for (let index = 0; index < v1Document.profile.versions.length; index += 1) {
+    const version = v1Document.profile.versions[index];
+    for (const key of addedKeys) {
+      if (hasOwn(version.parameters, key) || hasOwn(version.evidenceByParameter, key)) {
+        return refusal(CODES.MIGRATION_NOT_REPRESENTABLE, `Version "${version.versionId}" already contains V2 migration key "${key}"`, 'profile.versions', { reason: 'DEFAULT_KEY_CONFLICT', key });
+      }
+    }
+    versionChecksums[version.versionId] = version.checksum;
+    v2Versions.push(cloneAndResealVersionV2Catalog(version, defaultEntries));
+  }
+
+  const remainingReservedKeys = {};
+  const reservedKeyStates = {};
+  for (const key of V2_RESERVED_PARAMETER_KEYS) {
+    if (!effectiveKeySet.has(key)) {
+      remainingReservedKeys[key] = null;
+      reservedKeyStates[key] = V2_MIGRATION_MARKERS.RESERVED_UNSET;
+    }
+  }
+  const keyStates = {};
+  for (const key of V2_RESERVED_PARAMETER_KEYS) {
+    if (effectiveKeySet.has(key)) {
+      keyStates[key] = { state: V2_MIGRATION_MARKERS.STATE_DEFAULT_ONLY, origin: V2_MIGRATION_MARKERS.ORIGIN_DEFAULT };
+    }
+  }
+  for (const key of V2_RESERVED_PARAMETER_KEYS) {
+    if (!effectiveKeySet.has(key)) {
+      keyStates[key] = { state: V2_MIGRATION_MARKERS.STATE_RESERVED, origin: V2_MIGRATION_MARKERS.ORIGIN_UNSET };
+    }
+  }
+  const v1KeyStates = {};
+  for (const key of V1_PARAMETER_KEYS) {
+    v1KeyStates[key] = { state: V2_MIGRATION_MARKERS.STATE_SUPPORTED, origin: V2_MIGRATION_MARKERS.ORIGIN_INHERITED_V1 };
+  }
+  const orderedKeyStates = {};
+  for (const key of V2_PARAMETER_SCHEMA_KEYS) {
+    if (isV1ParameterKey(key)) orderedKeyStates[key] = v1KeyStates[key];
+    else orderedKeyStates[key] = keyStates[key];
+  }
+
+  const activeVersionId = v1Document.profile.activeVersionId;
+  const activeVersion = v2Versions.find((version) => version.versionId === activeVersionId);
+  const v2EvidenceRows = v1Document.aggregates.evidence.map((row) => clonePlain(row));
+  for (const key of addedKeys) {
+    const definition = getParameterV2(key);
+    v2EvidenceRows.push({
+      key,
+      unit: definition.unit,
+      versionId: activeVersionId,
+      state: EVIDENCE_STATES.NO_EVIDENCE,
+      effectiveCount: 0,
+      quality: null,
+      uncertainty: null,
+      sourceSegments: [],
+      reason: 'CATALOG_DEFAULT',
+    });
+  }
+  const v2Indicators = v1Document.aggregates.indicators.map((row) => clonePlain(row));
+  for (const key of addedKeys) {
+    const definition = getParameterV2(key);
+    v2Indicators.push({
+      id: key,
+      unit: definition.unit,
+      state: EVIDENCE_STATES.NO_EVIDENCE,
+      value: activeVersion.parameters[key],
+      sampleSize: 0,
+      reason: 'CATALOG_DEFAULT',
+    });
+  }
+  const v2Profile = {
+    profileId: v1Document.profile.profileId,
+    sourceCategory: v1Document.profile.sourceCategory,
+    activeVersionId,
+    activation: clonePlain(v1Document.profile.activation),
+    versions: v2Versions,
+    reservedKeys: remainingReservedKeys,
+    playerId: v1Document.profile.playerId ?? null,
+    catalogVersion: V2_PARAMETER_CATALOG_VERSION,
+    keyStates: orderedKeyStates,
+    reservedKeyStates,
+  };
+  const parameterCount = v2Versions.reduce((sum, version) => sum + Object.keys(version.parameters).length, 0);
+  const v2Counts = {
+    ...clonePlain(v1Document.aggregates.counts),
+    parameters: parameterCount,
+    reservedParameters: Object.keys(remainingReservedKeys).length,
+  };
+  const v2Content = {
+    format: PROFILE_EXPORT_FORMAT,
+    formatVersion: 1,
+    schemaVersion: V2_PARAMETER_SCHEMA_VERSION,
+    catalogVersion: V2_PARAMETER_CATALOG_VERSION,
+    units: PROFILE_EXPORT_UNITS,
+    createdAt: v1Document.createdAt,
+    engineVersion: v1Document.engineVersion,
+    profile: v2Profile,
+    aggregates: {
+      counts: v2Counts,
+      indicators: v2Indicators,
+      evidence: v2EvidenceRows,
+    },
+    telemetry: clonePlain(v1Document.telemetry),
+    migratedFrom: {
+      format: PROFILE_EXPORT_FORMAT,
+      formatVersion: 1,
+      schemaVersion: PROFILE_EXPORT_SCHEMA_VERSION,
+      catalogVersion: PARAMETER_CATALOG_VERSION,
+      checksum: v1Document.checksum,
+      migrationVersion: PROFILE_V2_MIGRATION_VERSION,
+      targetSchemaVersion: V2_PARAMETER_SCHEMA_VERSION,
+      targetCatalogVersion: V2_PARAMETER_CATALOG_VERSION,
+      strategy,
+      v2CatalogDefaults: clonePlain(defaultsParsed.normalized),
+      addedDefaultKeys: [...addedKeys],
+      versionChecksums: clonePlain(versionChecksums),
+      document: clonePlain(v1Document),
+    },
+  };
+  let document;
+  try {
+    document = sealProfileExportDocument(v2Content);
+  } catch (error) {
+    return refusal(CODES.MIGRATION_NOT_REPRESENTABLE, `V2 catalog migration document cannot be canonicalized: ${error && error.message ? error.message : 'invalid'}`, '$', { reason: 'NON_JSON_VALUE' });
+  }
+  return success(PROFILE_TRANSFER_STATUSES.MIGRATED, {
+    document,
+    checksum: document.checksum,
+    schemaVersion: V2_PARAMETER_SCHEMA_VERSION,
+    catalogVersion: V2_PARAMETER_CATALOG_VERSION,
+    strategy,
+    missingKeyStrategy: strategy,
+    addedDefaultKeys: addedKeys,
+    preservedV1Checksum: v1Document.checksum,
+    sourceChecksum: v1Document.checksum,
+    v1VersionChecksums: clonePlain(versionChecksums),
+    sourceUntouched: true,
+  });
+}
+
 /**
  * Roll back an unedited V2 migration result to the exact V1 document stored in
- * `migratedFrom`. Any post-migration V2 edit that cannot be represented in V1
- * (including re-stamped value/provenance/key/aggregate changes) is refused
- * with `MIGRATION_NOT_REPRESENTABLE`.
+ * `migratedFrom`. Supports both the PBI 343 legacy schema-2/catalog-1 helper
+ * documents and full PBI 355 schema-2/catalog-2 catalog migration documents.
+ * Any post-migration V2 edit that cannot be represented in V1 (including
+ * re-stamped value/provenance/key/aggregate/metadata changes) is refused with
+ * `MIGRATION_NOT_REPRESENTABLE`; newer/unsupported schema or catalog versions
+ * are refused before interpreting values.
  */
 export function rollbackProfileV2ToV1(documentInput) {
   if (!isPlainObject(documentInput)) {
@@ -2462,18 +2790,37 @@ export function rollbackProfileV2ToV1(documentInput) {
   if (documentInput.schemaVersion !== PROFILE_EXPORT_V2_SCHEMA_VERSION) {
     return refusal(CODES.INVALID_PROFILE, 'rollbackProfileV2ToV1 requires schemaVersion 2', '$.schemaVersion', { actual: documentInput.schemaVersion });
   }
-  if (documentInput.catalogVersion !== undefined && documentInput.profile?.catalogVersion !== undefined
-    && documentInput.profile.catalogVersion !== documentInput.catalogVersion) {
-    return refusal(CODES.CATALOG_UNSUPPORTED, 'V2 catalogVersion is inconsistent', '$.profile.catalogVersion');
+  if (hasOwn(documentInput, 'integrityVersion')
+    && documentInput.integrityVersion !== PROFILE_EXPORT_INTEGRITY_VERSION) {
+    return refusal(CODES.UNSUPPORTED_INTEGRITY, 'Unsupported V2 integrityVersion', '$.integrityVersion', { supported: PROFILE_EXPORT_INTEGRITY_VERSION });
   }
-  const catalogVersion = documentInput.catalogVersion ?? documentInput.profile?.catalogVersion;
+  if (hasOwn(documentInput, 'checksumAlgorithm') && documentInput.checksumAlgorithm !== 'SHA-256') {
+    return refusal(CODES.UNSUPPORTED_ALGORITHM, 'Unsupported V2 checksum algorithm', '$.checksumAlgorithm', { supported: 'SHA-256' });
+  }
+  if (hasOwn(documentInput, 'canonicalization') && documentInput.canonicalization !== 'SDA-CJSON-1') {
+    return refusal(CODES.UNSUPPORTED_CANONICALIZATION, 'Unsupported V2 canonicalization', '$.canonicalization', { supported: 'SDA-CJSON-1' });
+  }
+  const profileSection = isPlainObject(documentInput.profile) ? documentInput.profile : null;
+  const topCatalog = hasOwn(documentInput, 'catalogVersion') ? documentInput.catalogVersion : undefined;
+  const profileCatalog = profileSection && hasOwn(profileSection, 'catalogVersion')
+    ? profileSection.catalogVersion
+    : undefined;
+  if (topCatalog !== undefined && profileCatalog !== undefined && !Object.is(topCatalog, profileCatalog)) {
+    if ((typeof topCatalog === 'number' && topCatalog > V2_PARAMETER_CATALOG_VERSION)
+      || (typeof profileCatalog === 'number' && profileCatalog > V2_PARAMETER_CATALOG_VERSION)) {
+      return refusal(CODES.CATALOG_TOO_NEW, 'V2 catalogVersion is newer than supported', '$.profile.catalogVersion', { supported: V2_PARAMETER_CATALOG_VERSION });
+    }
+    return refusal(CODES.CATALOG_UNSUPPORTED, 'V2 catalogVersion is inconsistent between document and profile', '$.profile.catalogVersion');
+  }
+  const catalogVersion = topCatalog ?? profileCatalog;
   if (!isPositiveSafeInteger(catalogVersion)) {
     return refusal(CODES.CATALOG_UNSUPPORTED, 'V2 catalogVersion is unsupported', '$.profile.catalogVersion');
   }
-  if (catalogVersion > PARAMETER_CATALOG_VERSION) {
-    return refusal(CODES.CATALOG_TOO_NEW, `Parameter catalog ${catalogVersion} is newer than supported ${PARAMETER_CATALOG_VERSION}`, '$.profile.catalogVersion');
+  if (catalogVersion > V2_PARAMETER_CATALOG_VERSION) {
+    return refusal(CODES.CATALOG_TOO_NEW, `Parameter catalog ${catalogVersion} is newer than supported ${V2_PARAMETER_CATALOG_VERSION}`, '$.profile.catalogVersion');
   }
-  if (catalogVersion !== PARAMETER_CATALOG_VERSION) {
+  if (catalogVersion !== PARAMETER_CATALOG_VERSION
+    && catalogVersion !== V2_PARAMETER_CATALOG_VERSION) {
     return refusal(CODES.CATALOG_UNSUPPORTED, `Parameter catalog ${catalogVersion} is unsupported`, '$.profile.catalogVersion');
   }
   if (documentInput.format !== PROFILE_EXPORT_FORMAT) {
@@ -2514,9 +2861,54 @@ export function rollbackProfileV2ToV1(documentInput) {
   if (computedV1Checksum !== v1Document.checksum) {
     return refusal(CODES.MIGRATION_NOT_REPRESENTABLE, 'migratedFrom V1 document checksum is invalid', '$.migratedFrom.document.checksum', { reason: 'CHECKSUM_MISMATCH' });
   }
-  const rerun = migrateProfileDocumentV1ToV2(v1Document, {
-    v2CatalogDefaults: isPlainObject(migratedFrom.addedDefaults) ? migratedFrom.addedDefaults : {},
-  });
+  let rerun;
+  if (migratedFrom.migrationVersion === PROFILE_V2_MIGRATION_VERSION) {
+    if (catalogVersion !== V2_PARAMETER_CATALOG_VERSION
+      || topCatalog !== V2_PARAMETER_CATALOG_VERSION
+      || profileCatalog !== V2_PARAMETER_CATALOG_VERSION) {
+      return refusal(CODES.CATALOG_UNSUPPORTED, 'V2 catalog migration requires catalogVersion 2 on the document and profile', '$.profile.catalogVersion');
+    }
+    if (migratedFrom.targetSchemaVersion !== undefined
+      && migratedFrom.targetSchemaVersion !== V2_PARAMETER_SCHEMA_VERSION) {
+      return refusal(CODES.MIGRATION_NOT_REPRESENTABLE, 'V2 migration targetSchemaVersion metadata is invalid', '$.migratedFrom.targetSchemaVersion', { reason: 'MIGRATION_TARGET_MISMATCH' });
+    }
+    if (migratedFrom.targetCatalogVersion !== undefined
+      && migratedFrom.targetCatalogVersion !== V2_PARAMETER_CATALOG_VERSION) {
+      return refusal(CODES.MIGRATION_NOT_REPRESENTABLE, 'V2 migration targetCatalogVersion metadata is invalid', '$.migratedFrom.targetCatalogVersion', { reason: 'MIGRATION_TARGET_MISMATCH' });
+    }
+    if (migratedFrom.schemaVersion !== undefined
+      && migratedFrom.schemaVersion !== PROFILE_EXPORT_SCHEMA_VERSION) {
+      return refusal(CODES.MIGRATION_NOT_REPRESENTABLE, 'V2 migration source schemaVersion metadata is invalid', '$.migratedFrom.schemaVersion', { reason: 'MIGRATION_SOURCE_MISMATCH' });
+    }
+    if (migratedFrom.catalogVersion !== undefined
+      && migratedFrom.catalogVersion !== PARAMETER_CATALOG_VERSION) {
+      return refusal(CODES.MIGRATION_NOT_REPRESENTABLE, 'V2 migration source catalogVersion metadata is invalid', '$.migratedFrom.catalogVersion', { reason: 'MIGRATION_SOURCE_MISMATCH' });
+    }
+    const strategy = migratedFrom.strategy;
+    if (strategy !== V2_MIGRATION_STRATEGIES.CATALOG_DEFAULTS
+      && strategy !== V2_MIGRATION_STRATEGIES.RESERVED_UNSET) {
+      return refusal(CODES.MIGRATION_NOT_REPRESENTABLE, 'V2 migration metadata has an invalid strategy', '$.migratedFrom.strategy', { reason: 'INVALID_MIGRATION_OPTIONS' });
+    }
+    if (migratedFrom.v2CatalogDefaults !== undefined && !isPlainObject(migratedFrom.v2CatalogDefaults)) {
+      return refusal(CODES.MIGRATION_NOT_REPRESENTABLE, 'V2 migration metadata has invalid v2CatalogDefaults', '$.migratedFrom.v2CatalogDefaults', { reason: 'INVALID_MIGRATION_OPTIONS' });
+    }
+    rerun = migrateProfileDocumentV1ToV2Catalog(v1Document, {
+      strategy,
+      ...(migratedFrom.v2CatalogDefaults !== undefined
+        ? { v2CatalogDefaults: migratedFrom.v2CatalogDefaults }
+        : {}),
+    });
+  } else if (migratedFrom.migrationVersion === undefined) {
+    if (catalogVersion !== PARAMETER_CATALOG_VERSION
+      || (topCatalog !== undefined && topCatalog !== PARAMETER_CATALOG_VERSION)) {
+      return refusal(CODES.MIGRATION_NOT_REPRESENTABLE, 'Legacy V2 document has no V2 catalog migration metadata', '$.migratedFrom', { reason: 'MIGRATED_FROM_MIGRATION_MISSING' });
+    }
+    rerun = migrateProfileDocumentV1ToV2(v1Document, {
+      v2CatalogDefaults: isPlainObject(migratedFrom.addedDefaults) ? migratedFrom.addedDefaults : {},
+    });
+  } else {
+    return refusal(CODES.MIGRATION_NOT_REPRESENTABLE, `Unsupported migrationVersion "${String(migratedFrom.migrationVersion)}"`, '$.migratedFrom.migrationVersion', { reason: 'UNSUPPORTED_MIGRATION_VERSION' });
+  }
   if (!rerun.ok) {
     return refusal(CODES.MIGRATION_NOT_REPRESENTABLE, `V1 document cannot be migrated again: ${rerun.message}`, '$.migratedFrom', { reason: rerun.code });
   }
@@ -2532,9 +2924,203 @@ export function rollbackProfileV2ToV1(documentInput) {
     restored: true,
     document: restoredDocument,
     checksum: restoredDocument.checksum,
-    schemaVersion: 1,
+    schemaVersion: PARAMETER_SCHEMA_VERSION,
   });
 }
+
+/**
+ * Atomically commit a full V1->V2 catalog migration through an injected
+ * repository-style transaction port (`runTransaction({ stores, mode, crashAt,
+ * execute })`). The pure migration validates and runs before any port call, so
+ * validation refusals never touch storage. On commit exactly one `meta` row
+ * `profile-v2-migration:<profileId>` stores the migrated document, source and
+ * target checksums and strategy; V1 `profiles`/`profileActivations` rows are
+ * never rewritten. A pre-commit failure returns closed `MIGRATION_FAILED` with
+ * zero writes, byte-identical source and `retryable: true`; retrying the same
+ * request succeeds (a previously committed row is idempotently deduplicated).
+ */
+export async function commitProfileDocumentV1ToV2Migration(documentInput, options = {}) {
+  if (!isPlainObject(options)) {
+    return refusal(CODES.MIGRATION_OPTIONS_INVALID, 'Migration options must be a plain object', '$', { reason: 'INVALID_REQUEST' });
+  }
+  for (const name of Object.keys(options)) {
+    if (!V2_MIGRATION_ATOMIC_OPTION_FIELDS.has(name)) {
+      return refusal(CODES.MIGRATION_OPTIONS_INVALID, `Unknown V2 migration option "${name}"`, name, { reason: 'UNKNOWN_FIELD', field: name });
+    }
+  }
+  const port = options.transactionPort ?? options.repository ?? options.port;
+  if (!port || typeof port !== 'object' || typeof port.runTransaction !== 'function') {
+    return refusal(CODES.MIGRATION_OPTIONS_INVALID, 'Atomic V2 migration requires a transaction port exposing runTransaction', 'transactionPort', { reason: 'TRANSACTION_PORT_REQUIRED' });
+  }
+  const targetStore = options.targetStore === undefined ? 'meta' : options.targetStore;
+  if (targetStore !== 'meta') {
+    return refusal(CODES.MIGRATION_OPTIONS_INVALID, 'V2 migration rows may only target the meta store', 'targetStore', { reason: 'TARGET_STORE_UNSUPPORTED' });
+  }
+  const writeOptions = {};
+  if (options.writeOptions !== undefined) {
+    if (!isPlainObject(options.writeOptions)) {
+      return refusal(CODES.MIGRATION_OPTIONS_INVALID, 'writeOptions must be a plain object', 'writeOptions', { reason: 'INVALID_WRITE_OPTIONS' });
+    }
+    for (const name of Object.keys(options.writeOptions)) {
+      if (name !== 'crashAt') {
+        return refusal(CODES.MIGRATION_OPTIONS_INVALID, `Unknown writeOptions field "${name}"`, `writeOptions.${name}`, { reason: 'UNKNOWN_FIELD' });
+      }
+    }
+    if (options.writeOptions.crashAt !== undefined) writeOptions.crashAt = options.writeOptions.crashAt;
+  }
+  const migrationOptions = {};
+  for (const name of V2_MIGRATION_OPTION_FIELDS) {
+    if (hasOwn(options, name)) migrationOptions[name] = options[name];
+  }
+  const migrated = migrateProfileDocumentV1ToV2Catalog(documentInput, migrationOptions);
+  if (!migrated.ok) return migrated;
+  const profileId = migrated.document.profile.profileId;
+  const sourceChecksum = migrated.preservedV1Checksum;
+  const targetKey = options.targetKey === undefined
+    ? `profile-v2-migration:${profileId}`
+    : options.targetKey;
+  if (typeof targetKey !== 'string' || targetKey.length === 0
+    || targetKey.length > PROFILE_LIMITS.idCodeUnits || CONTROL_CHARS.test(targetKey)) {
+    return refusal(CODES.MIGRATION_OPTIONS_INVALID, 'targetKey must be a bounded identifier', 'targetKey', { reason: 'INVALID_TARGET_KEY' });
+  }
+  const migrationRow = clonePlain({
+    key: targetKey,
+    kind: 'profile-v2-migration',
+    profileId,
+    sourceSchemaVersion: PROFILE_EXPORT_SCHEMA_VERSION,
+    sourceCatalogVersion: PARAMETER_CATALOG_VERSION,
+    sourceChecksum,
+    targetSchemaVersion: V2_PARAMETER_SCHEMA_VERSION,
+    targetCatalogVersion: V2_PARAMETER_CATALOG_VERSION,
+    targetChecksum: migrated.checksum,
+    strategy: migrated.strategy,
+    migratedDocument: migrated.document,
+  });
+  const failureFields = {
+    sourceUntouched: true,
+    sourceUnchanged: true,
+    sourceChecksum,
+    profileId,
+    targetKey,
+    targetStore,
+    portCalled: true,
+  };
+  let txResult;
+  try {
+    const request = {
+      stores: [targetStore],
+      mode: 'readwrite',
+      execute: async (transaction) => {
+        if (!transaction || typeof transaction.get !== 'function' || typeof transaction.put !== 'function') {
+          const invalid = new Error('Transaction does not expose get/put');
+          invalid.code = 'INVALID_RECORD';
+          invalid.details = { reason: 'INVALID_TRANSACTION_PORT' };
+          throw invalid;
+        }
+        const existing = await transaction.get(targetStore, targetKey);
+        if (existing !== undefined && existing !== null) {
+          if (isPlainObject(existing)
+            && existing.kind === 'profile-v2-migration'
+            && existing.profileId === profileId
+            && existing.sourceChecksum === sourceChecksum
+            && existing.targetChecksum === migrated.checksum) {
+            return { deduplicated: true, rowsWritten: 0, targetChecksum: existing.targetChecksum };
+          }
+          const conflict = new Error(`Migration target "${targetKey}" already contains different content`);
+          conflict.code = CODES.MIGRATION_FAILED;
+          conflict.details = { reason: 'TARGET_CONFLICT' };
+          throw conflict;
+        }
+        await transaction.put(targetStore, migrationRow);
+        return { deduplicated: false, rowsWritten: 1, targetChecksum: migrated.checksum };
+      },
+    };
+    if (writeOptions.crashAt !== undefined) request.crashAt = writeOptions.crashAt;
+    txResult = await port.runTransaction(request);
+  } catch (error) {
+    const causeCode = error && typeof error.code === 'string' ? error.code : null;
+    const reason = error && error.details && typeof error.details.reason === 'string'
+      ? error.details.reason
+      : (error && typeof error.reason === 'string' ? error.reason : 'TRANSACTION_FAILED');
+    return refusal(CODES.MIGRATION_FAILED, error && error.message ? error.message : 'Atomic V2 migration failed', null, {
+      causeCode,
+      reason,
+      rolledBack: true,
+      committed: false,
+      durable: false,
+      rowsWritten: 0,
+      retryable: true,
+    }, {
+      ...failureFields,
+      status: PROFILE_TRANSFER_STATUSES.FAILED,
+      reason,
+      rolledBack: true,
+      committed: false,
+      durable: false,
+      rowsWritten: 0,
+      retryable: true,
+    });
+  }
+  if (!txResult || txResult.status !== 'COMMITTED' || txResult.ok !== true) {
+    const causeCode = txResult && typeof txResult.code === 'string' ? txResult.code : 'TRANSACTION_FAILED';
+    const txReason = txResult && txResult.details && typeof txResult.details.reason === 'string'
+      ? txResult.details.reason
+      : causeCode;
+    const committed = txResult ? txResult.committed === true : false;
+    const durable = txResult ? txResult.durable === true : false;
+    const rolledBack = committed ? false : (txResult ? txResult.rolledBack !== false : true);
+    const rowsWritten = committed ? 1 : 0;
+    return refusal(CODES.MIGRATION_FAILED, `Atomic V2 migration did not commit: ${causeCode}`, null, {
+      causeCode,
+      reason: txReason,
+      rolledBack,
+      committed,
+      durable,
+      rowsWritten,
+      retryable: true,
+    }, {
+      ...failureFields,
+      status: PROFILE_TRANSFER_STATUSES.FAILED,
+      reason: txReason,
+      rolledBack,
+      committed,
+      durable,
+      rowsWritten,
+      retryable: true,
+    });
+  }
+  const value = txResult.value ?? {};
+  const deduplicated = value.deduplicated === true;
+  return success(PROFILE_TRANSFER_STATUSES.MIGRATED, {
+    document: migrated.document,
+    checksum: migrated.checksum,
+    schemaVersion: migrated.schemaVersion,
+    catalogVersion: migrated.catalogVersion,
+    strategy: migrated.strategy,
+    missingKeyStrategy: migrated.strategy,
+    addedDefaultKeys: migrated.addedDefaultKeys,
+    preservedV1Checksum: migrated.preservedV1Checksum,
+    sourceChecksum: migrated.preservedV1Checksum,
+    v1VersionChecksums: migrated.v1VersionChecksums,
+    profileId,
+    targetStore,
+    targetKey,
+    targetChecksum: migrated.checksum,
+    migratedChecksum: migrated.checksum,
+    rowsWritten: deduplicated ? 0 : 1,
+    deduplicated,
+    committed: true,
+    durable: true,
+    portCalled: true,
+    sourceUntouched: true,
+    sourceUnchanged: true,
+    retryable: false,
+    sourceDocumentPreservedInMigratedFrom: true,
+    status: PROFILE_TRANSFER_STATUSES.MIGRATED,
+  });
+}
+
+export const migrateProfileDocumentV1ToV2Atomic = commitProfileDocumentV1ToV2Migration;
 
 /* -------------------------------------------------------------------------- */
 /* Transfer service (export from store, validated import, explicit activation) */
