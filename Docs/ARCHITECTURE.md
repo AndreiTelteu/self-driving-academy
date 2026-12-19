@@ -256,6 +256,37 @@ rollback and idempotent repeat) and barrier-only style restore (`PENDING`/
 writes nothing, old-generation late results refused, world untouched); verified
 by `tests/recovery-reset.test.mjs`, live `src/main.js`/UI wiring remains
 planned.
+PBI 353 adds the pure deterministic destructible decor runtime
+`src/sim/destructible.js`: injected real layout ports derive the
+`SKID_PARKING` (largest intersection inset), `RAMP` (longest lane >=60 m,
+12 m x 3.2 m x 0.6 m) and `DEMOLITION_ALLEY` (longest sidewalk >=24 m) zones
+with 35 objects/six archetypes/every-fourth chain packs/3 intro points/2
+routes/edge policies and closed missing-layout refusals; `INTACT -> MOVED ->
+BROKEN` terminal-per-generation impulses and `min(impulse, mass x 12 m/s)`
+vehicle reaction run identically for `MANUAL`/`LEARNING`/`AUTO` (mode/source
+only counted); moved objects are real obstacles in the fixed 96-obstacle
+registry (90 structural/building + 6 live physical colliders) returned via
+camera-independent `queryObstacles`/`obstacleFrame`, while buildings, roads,
+intersections, STOP lines and signal heads are refused as non-destructible;
+`DESTRUCTIBLE_BROKEN` publishes once per object+generation on the real
+validated event bus with stable identity and real vehicle/chain instigator
+(AI never fabricates player credit), bounded by 2.6 m/8-neighbour/depth-3
+chains and 24 reactions/incident; caps cover 96 objects, 192 fragments, 256
+retained identities, 4,096 replay events, 4 impact voices, 14 total voices
+and 8 audio buffers; fragments are cosmetic 120-tick data (3 vs LOW 1, drop
+counter) and material playback-rate/`AWAITING_GESTURE`/`SHOCK_RING` feedback
+is pure descriptors; checksummed PBI 351 decor snapshots restore into a new
+generation, PBI 340 checkpoint `decor` slot and PBI 352 reset adapters are
+published, and sealed replay chunks read `DESTRUCTIBLE_BROKEN`/`WORLD_RESET`
+in order with zero simulation/physics/policy/award/learning artifacts.
+`src/main.js` builds real layout ports from the map/lane graph/street sections
+and the shared event bus, registers the `decor` checkpoint adapter, steps
+fragments on the fixed 120 Hz loop, and exposes `sim.destructible`,
+`sim.decorCheckpointAdapter` and `sim.decorReset` under `/?test`; verified by
+`tests/destructible.test.mjs` and `tools/probe-destructible.mjs`. Automatic
+live collision-event producers, Three.js decor/fragment rendering, material
+audio playback, HUD feedback and replay/live-reset UI wiring remain pending
+(PBI 354 / release integration).
 [README.md](README.md) indexes all documents.
 
 ## Repository layout
@@ -275,7 +306,8 @@ src/core/                  three boundary, pack loader, runtime, persistence,
                            operations, Eden geometry, crash
 src/render/                surface, HDR optics (+ optional WebGPU), sun study
 src/sim/                   driver physics, race director, demo autopilot, modes,
-                           autonomous pure contracts incl. traffic-presentation
+                           destructible decor/play zones (PBI 353), autonomous
+                           pure contracts incl. traffic-presentation
 src/world/                 city, streets, arcology, tidal, biome, population,
                            fleet, traffic, actor-traffic, taxi-markers, car,
                            wyrm, props, train
@@ -661,7 +693,27 @@ reads the same overlay state.
   gates for AUTO/MANUAL/LEARNING, terminal settlement, mode segment telemetry,
   selected-taxi takeover/return continuity, recovery with passenger
   `RECOVERED_WITH_PASSENGER` once with zero revenue, idempotent scenario reset
-  with `SCENARIO_RESET` and no invented revenue; exposed on `sim.taxiService`).
+  with `SCENARIO_RESET` and no invented revenue; exposed on `sim.taxiService`),
+  and `destructible` (PBI 353: pure deterministic layout-derived
+  skid-parking/ramp/demolition-alley zones with 35 objects/six archetypes/
+  every-fourth chain packs/edge policies, `INTACT -> MOVED -> BROKEN`
+  terminal-per-generation impulse state machine with provisional mass×vMove/
+  mass×vBreak thresholds and `min(impulse, mass×12)/vehicleMass` reaction,
+  mode/source-independent impact path, moved obstacles in the fixed
+  96-obstacle registry (90 structural + 6 live colliders) with
+  camera-independent `queryObstacles`/`obstacleFrame`, structural
+  building/road/intersection/STOP-line/signal-head refusals, real-bus
+  idempotent `DESTRUCTIBLE_BROKEN` with real vehicle/chain instigator and no
+  fabricated AI player credit, 2.6 m/8-neighbour/depth-3/24-reaction chains,
+  caps 96 objects/192 fragments/256 identities/4,096 replay events/4 impact
+  voices/14 total voices/8 buffers, cosmetic 120-tick fragments (3 vs LOW 1,
+  drop counter), pure material playback-rate/`AWAITING_GESTURE`/`SHOCK_RING`/
+  visual-effect feedback descriptors, checksummed PBI 351 decor snapshot/
+  restore new generation, PBI 340 checkpoint `decor` slot and PBI 352 reset
+  adapters, sealed replay read path with zero artifacts; composed explicitly
+  in `src/main.js` and exposed as `sim.destructible`/`sim.decorCheckpointAdapter`/
+  `sim.decorReset`; automatic collision triggers, rendered decor/fragments,
+  audio playback, HUD and replay UI remain planned PBI 354).
 - **world** — `city` (retail fabric, 4096² procedural atlas, plots), `streets`
   (kerbs, sidewalks, signals, vending, viaduct, 2048² street atlas), `arcology`
   (Senbon/Suiren towers, arcades, skybridges), `tidal` (cliffs, canal, cascades,

@@ -97,8 +97,8 @@ Related: [PRODUCT.md](PRODUCT.md), [ROADMAP.md](ROADMAP.md),
 | Daily missions | `src/sim/daily.js` (implemented foundation, PBI 333); read-only panel in `src/ui/missions-panel.js` (PBI 350) | Calendar, deterministic set generation, live daily progress, family/day reward identity; live event/persistence wiring remains planned. |
 | XP and levels | `src/sim/progress.js` (implemented foundation, PBI 329) | Separate `PlayerProgress` micro-XP ledger, versioned levels, active-time accounting; never embedded in `DrivingProfile`. |
 | Challenges | `src/sim/challenges.js` (implemented catalog/evaluators/preflight foundation, PBI 334), `src/sim/challenge-director.js` (implemented director foundation, PBI 335), read-only panel in `src/ui/missions-panel.js` (PBI 350) | Catalog, objective vocabulary, pure evaluators, planning and named preflight refusals; director/offers/lifecycle, personal records and reactions; live world wiring remains planned. |
-| Free play/Chaos | `src/core/sessions.js` (implemented foundation, PBI 351: `SessionKind`/capability parity, isolation gates, session slots/decor snapshots, independent profile copy, explicit style-copy barrier transfer, checkpoint-committed world switch with rollback/job invalidation/audits; live `main.js`/UI composition remains planned) | Session kinds, profile copy, accounting isolation, checkpoint switching; destructible world runtime still `proposed: src/world/destructible.js` |
-| Destructible world | `proposed: src/world/destructible.js` | Decor state, play zones, impacts, structural exclusions, feedback/replay descriptors. |
+| Free play/Chaos | `src/core/sessions.js` (implemented foundation, PBI 351: `SessionKind`/capability parity, isolation gates, session slots/decor snapshots, independent profile copy, explicit style-copy barrier transfer, checkpoint-committed world switch with rollback/job invalidation/audits; live `main.js`/UI composition remains planned), `src/sim/destructible.js` (implemented pure foundation, PBI 353: layout-derived play zones/objects, state machine, impacts/obstacles/structural exclusions, events/chains/caps, fragments, feedback descriptors, checksummed decor snapshot/restore, PBI 340 checkpoint slot and PBI 352 reset adapters, sealed replay read path; composed explicitly in `src/main.js` as `sim.destructible`, automatic physics triggers/rendering/audio/replay UI remain PBI 354) | Session kinds, profile copy, accounting isolation, checkpoint switching; destructible decor zone generation, physics/state/events and replay descriptors |
+| Destructible world | `src/sim/destructible.js` (implemented pure deterministic runtime, PBI 353; `tests/destructible.test.mjs`, `tools/probe-destructible.mjs`) | Decor state, play zones, impulses, structural exclusions, obstacle queries, feedback/replay descriptors. |
 | UI | `src/ui/missions-panel.js` (implemented, PBI 350: single accessible read-only campaign/tutorial/daily/progress/challenge dialog, semantic progress bars, real intent ports and refusal/duplicate status, closed zero work and <=10 Hz open refresh; live event/persistence wiring remains planned); proposed mission/daily/progress/challenge micro-frontends are covered by the single `missions` dialog | Read-only projections; hosts perform actions through intent ports. |
 
 Cross-cutting rules:
@@ -1427,8 +1427,119 @@ and the module creates no second ledger, store, clock, queue, loop or renderer
   messaging. **Implemented snapshot foundation (PBI 351):**
   `buildDecorSnapshot`/`validateDecorSnapshot` in `src/core/sessions.js`
   provide the checksummed decor slot bound to `sessionId`/`sessionKind`/
-  `worldEpoch` with closed `INTACT`/`MOVED`/`BROKEN` states and object limit;
-  full destructible simulation/impulse/replay remain planned.
+  `worldEpoch` with closed `INTACT`/`MOVED`/`BROKEN` states and object limit.
+- **Implemented contract (PBI 353).** `src/sim/destructible.js` exports
+  `createDestructible(options)`, `derivePlayZonesFromLayout(layout)`,
+  `createWorldLayoutPorts({ map, graph, sidewalkSections })`,
+  `computeVehicleReaction`, `evaluateImpactFeedback`,
+  `destructibleBrokenEventId`, `readSealedReplayChunk`,
+  `isStructuralObjectId`, `createDecorCheckpointAdapter`,
+  `createDecorWorldResetAdapter` and frozen constants (`DESTRUCTIBLE_VERSION
+  = '353-destructible-v1'`, `DESTRUCTIBLE_LIMITS`, `DESTRUCTIBLE_STATES`,
+  `DESTRUCTIBLE_ARCHETYPES`, `DESTRUCTIBLE_ZONES`, `EDGE_POLICIES`,
+  `ZONE_EDGE_POLICIES`, `STRUCTURAL_CATEGORIES`, `RAMP_DIMENSIONS`,
+  `DESTRUCTIBLE_MATERIAL_RATES`, `DESTRUCTIBLE_ARCHETYPE_DEFS`,
+  `DESTRUCTIBLE_REASONS` closed vocabulary, `DESTRUCTIBLE_BROKEN_EVENT`
+  schema). The module is pure deterministic CPU ES code with no DOM,
+  renderer, Three.js, wall clock, timers, network, storage or `Math.random`;
+  structural side-effect counters `xpWrites`/`scoreWrites`/`ledgerWrites`/
+  `profileWrites` remain zero.
+
+  - **Layout-derived zones.** Injected `map`, `lanePort`, `intersectionPort`
+    and `sidewalkPort` facts are validated closed (`LAYOUT_*_MISSING`,
+    `LAYOUT_*_EMPTY`, `LAYOUT_*_INVALID`, `INVALID_LAYOUT_MAP`,
+    `NO_RAMP_LANE_60M`, `NO_SIDEWALK_24M`) without inventing geometry.
+    `SKID_PARKING` uses the largest intersection inset (with
+    `REDIRECT_TO_ENTRY`), `RAMP` uses the longest lane >= 60 m with the
+    documented 12 m x 3.2 m x 0.6 m `RAMP_DIMENSIONS` (`CONTINUE_IN_LANE`) and
+    `DEMOLITION_ALLEY` uses the longest sidewalk >= 24 m (`STOP_AT_EDGE`).
+    Each zone carries 3 intro points on drivable surface (intersection inset
+    or real lane centerlines) and 2 routes. 35 deterministic objects cover
+    all six archetypes (`LIGHT_FENCE`, `CONE`, `CRATE`, `BIN`,
+    `DECORATIVE_SIGN`, `STREET_FURNITURE`) and every fourth global slot
+    (`4,8,...,32`; 8 packs) carries `chainPack` for chain reactions. The
+    `createWorldLayoutPorts` adapter derives real map/graph lanes, computed
+    intersection insets and the authored 5 m x 90 m `streets.sections`
+    sidewalk frames; `resolveEdge` applies the declared policies.
+  - **State machine, impulses and reaction.** `INTACT -> MOVED -> BROKEN`;
+    `BROKEN` is terminal per generation and further/late/replayed impacts
+    return `IGNORED_TERMINAL`/`BROKEN_TERMINAL` without events. Impulses
+    accumulate per object; provisional calibration thresholds are
+    `moveImpulseNs = massKg * vMoveMps` and
+    `breakImpulseNs = massKg * vBreakMps` (definitions per archetype are
+    documented proposals). `computeVehicleReaction` applies
+    `min(impulse, objectMassKg * 12 m/s) / vehicleMassKg` to the vehicle
+    (60 N·s on 1400 kg = 0.042857 m/s; light caps included). The same path
+    runs for `MANUAL`/`LEARNING`/`AUTO`: mode and source are counted in
+    `stats().impacts.byMode/bySource`, never used to change state, event
+    payload, feedback or reaction. `MOVED` objects enter the fixed 96-obstacle
+    registry (<= 90 structural/building entries + <= 6 live physical
+    colliders) and are returned by `queryObstacles`/`obstacleFrame` in
+    road-context-compatible obstacle shape independently of camera/renderer;
+    `BROKEN` removes the collider. Structural buildings, roads, intersections,
+    STOP lines and signal heads are refused with `STRUCTURAL_NOT_DESTRUCTIBLE`
+    on impact/break/registration and layout stays intact.
+  - **Events, chains and caps.** `DESTRUCTIBLE_BROKEN` is published on the
+    real validated event bus with stable
+    `destructible-broken:<generation>:<objectId>` identity once per object +
+    generation and real instigator (`VEHICLE` or `CHAIN_OBJECT`); only direct
+    `PLAYER` vehicle impacts set `creditPlayer: true`, so AI impacts never
+    fabricate player credit. Chains use radius 2.6 m, <= 8 neighbours, depth
+    <= 3, provisional full break-impulse transfer (`CHAIN_IMPULSE_FACTOR = 1`)
+    and <= 24 reactions/incident; overflow returns
+    `INCIDENT_REACTION_LIMIT`. Enforced caps: 96 objects, 192 active
+    fragments, 6 live physical colliders + 90 structural obstacle slots in the
+    fixed 96-obstacle registry, 256 retained identities (FIFO with eviction
+    counter), 4,096 replay events (FIFO with counter), 4 impact voices, 14
+    total voices and 8 audio buffers, each with closed reasons/counters.
+  - **Fragments and feedback descriptors.** Broken objects spawn cosmetic
+    fragments (120-tick lifetime, `blocksTraffic: false`,
+    `producesScore: false`, `createsCollisions: false`); `HIGH` spawns 3 and
+    `LOW` quality spawns 1 only (never state/events/obstacles); full pool
+    drops excess fragments with `droppedFragments` and no gameplay events.
+    `evaluateImpactFeedback` publishes pure descriptors/states with six
+    material playback rates (`LIGHT_FENCE` WOOD 0.82, `CRATE` WOOD 0.70,
+    `CONE` PLASTIC 1.25, `BIN` METAL 1.05, `STREET_FURNITURE` METAL 0.60,
+    `DECORATIVE_SIGN` GLASS 1.45), intensity `min(1, impulse / breakImpulseNs)`,
+    `light = intensity < 0.85`, and before an audio user gesture
+    `AWAITING_GESTURE` with visual `SHOCK_RING` plus explicit “visual effect”
+    text; visual feedback never depends on audio. Playback states are pure
+    data (`AWAITING_GESTURE`/`PLAYBACK`/`VOICE_LIMIT`) with voice/buffer caps.
+  - **Snapshot, adapters and replay.** `captureDecorSnapshot`/
+    `restoreDecorSnapshot` reuse PBI 351 `buildDecorSnapshot`/
+    `validateDecorSnapshot` bound to `sessionId`/`sessionKind`/`worldEpoch`;
+    tampered (`CHECKSUM_MISMATCH`), foreign (`DECOR_SESSION_MISMATCH`) and
+    inconsistent (`INCONSISTENT_DECOR_SNAPSHOT`: object set/archetype/order,
+    > 6 `MOVED`) snapshots are refused without mutation, and valid restore
+    opens a new monotonic generation and rebuilds `MOVED` colliders.
+    `createDecorCheckpointAdapter` supplies the PBI 340 `decor` slot
+    (capture/validate/restore). `worldReset`/`sessionReset`/`reset` increment
+    generation deterministically, reopen only `INTACT` objects/fresh world,
+    clear fragments/colliders/current-generation identity and incident state
+    within caps, append a `WORLD_RESET` marker to replay, advance the real
+    event bus world epoch when given, are idempotent at the same tick and
+    never write XP/score/ledger/profile. `createDecorWorldResetAdapter`
+    publishes a PBI 352 `prepare`/stage `activate`/`abort` decor slice.
+    `sealReplayChunk`/`readSealedReplayChunk` keep only
+    `DESTRUCTIBLE_BROKEN`/`WORLD_RESET` in recorded order with checksummed
+    read-back, zero simulation/physics/policy/award/learning artifacts, no
+    live mutation and no reaction for absent events.
+  - **Composition and limits.** `src/main.js` builds the real layout ports
+    from `serviceZones.map`/`graph` and `streets.sections`, creates the
+    destructible runtime on the shared real `events` bus and fixed 120 Hz
+    loop, registers the `decor` checkpoint adapter (including savefile import
+    restore), and exposes `sim.destructible`, `sim.decorCheckpointAdapter`
+    and `sim.decorReset` under `/?test`. Verified by
+    `tests/destructible.test.mjs` (16 deterministic tests) and
+    `tools/probe-destructible.mjs` (impact, moved obstacle independent of
+    camera, structural refusal, reset idempotency, snapshot/restore,
+    checkpoint slot and replay with zero console errors). **Partial limits:**
+    automatic live physics/incident-driven impacts from the driving/fleet
+    controller are not yet mounted (the real `applyImpact`/`breakObject`
+    handle path is composed); no Three.js decor/fragment rendering, AudioWorklet
+    material playback or HUD/replay UI consumer is wired yet — descriptors and
+    states are pure data for PBI 354; live PBI 352 reset operation/UI control
+    wiring remains planned.
 
 ## 10. UI, panels and persistence interactions
 
@@ -1519,7 +1630,12 @@ and the module creates no second ledger, store, clock, queue, loop or renderer
       separate recovery/reset/style-restore operations in
       `src/core/session-operations.js` + `tests/recovery-reset.test.mjs`;
       live composition remains planned.)
-- [ ] Destruction obeys one impact path, caps, structural exclusions, material
+- [x] Destruction obeys one impact path, caps, structural exclusions, material
       feedback and replay truth; Low quality never changes gameplay facts.
+      (PBI 353 pure deterministic module `src/sim/destructible.js` +
+      `tests/destructible.test.mjs` + real `/?test` `sim.destructible`
+      composition/probe verify the contract; automatic live physics triggers,
+      rendered decor/fragments, audio playback and replay UI remain planned
+      PBI 354.)
 - [ ] Every panel passes focus/Escape/no-global-listener/closed-panel-zero-work
       checks and uses no XP-loss wording.
