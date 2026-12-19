@@ -65,6 +65,7 @@ export const SEGMENT_CLOSE_REASONS = Object.freeze({
   ASSIST_CHANGE: 'ASSIST_CHANGE',
   VERSION_CHANGE: 'VERSION_CHANGE',
   DISPOSED: 'DISPOSED',
+  RELOAD: 'RELOAD',
 });
 
 export const SEGMENT_LIMITS = Object.freeze({
@@ -596,6 +597,7 @@ function validateRestoredRecord(raw) {
   if (!isNonNegativeSafeInteger(closeTick) || closeTick < header.openTick) return null;
   if (typeof closeReason !== 'string' || !CLOSE_REASON_VALUES.includes(closeReason)) return null;
   const expectedState = closeReason === SEGMENT_CLOSE_REASONS.INCOMPLETE
+    || closeReason === SEGMENT_CLOSE_REASONS.RELOAD
     ? SEGMENT_STATES.INCOMPLETE
     : SEGMENT_STATES.CLOSED;
   if (state !== expectedState) return null;
@@ -702,13 +704,15 @@ export function createSegmentLedger(options) {
 
     let closedSegment = null;
     if (previousOpen) {
+      const closedState = resolvedReason === SEGMENT_CLOSE_REASONS.INCOMPLETE
+        || resolvedReason === SEGMENT_CLOSE_REASONS.RELOAD
+        ? SEGMENT_STATES.INCOMPLETE
+        : SEGMENT_STATES.CLOSED;
       const closed = closeHeaderRecord(
         previousOpen,
         candidate.openTick,
         resolvedReason,
-        resolvedReason === SEGMENT_CLOSE_REASONS.INCOMPLETE
-          ? SEGMENT_STATES.INCOMPLETE
-          : SEGMENT_STATES.CLOSED,
+        closedState,
       );
       state.entries.set(previousOpen.segmentId, closed);
       state.counters.segmentsClosed += 1;
@@ -746,6 +750,7 @@ export function createSegmentLedger(options) {
       return refuse(SEGMENT_REASONS.INVALID_TICK, { field: 'closeTick' });
     }
     const closedState = reason === SEGMENT_CLOSE_REASONS.INCOMPLETE
+      || reason === SEGMENT_CLOSE_REASONS.RELOAD
       ? SEGMENT_STATES.INCOMPLETE
       : SEGMENT_STATES.CLOSED;
     const closed = closeHeaderRecord(open, closeTick, reason, closedState);

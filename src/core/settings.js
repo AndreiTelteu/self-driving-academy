@@ -22,11 +22,14 @@
  *   createSettings({ playerId? }) -> pure controller
  *   createSettingsService({ playerId?, repository? }) -> service
  *     service.init(), remap(action, key), setPreference(key, value),
- *     cyclePreference(key), reset(), read(), snapshot(), status(),
- *     resolveAction(code), evaluateKey(input), subscribe(fn), dispose()
+ *     cyclePreference(key), reset(), restoreSnapshot(snapshot, { playerId? }),
+ *     read(), snapshot(), status(), resolveAction(code), evaluateKey(input),
+ *     subscribe(fn), dispose()
  *   Pure helpers:
  *     loadSettingsFromRow(row, { playerId? }), validateSettingsRow(row),
  *     validateControlPreferences(prefs), validateSettingsDocument(body),
+ *     validateSettingsSnapshot(snapshot, { playerId? }),
+ *     restoreSettingsSnapshot(target, snapshot, { playerId? }),
  *     resolveSettingsAction(settings, code), evaluateSettingsKey(settings, input),
  *     nextPreferenceValue(key, value), preferenceValueLabel(key, value),
  *     keyLabelForCode(code)
@@ -103,6 +106,8 @@ export const SETTINGS_REASONS = Object.freeze({
   NOT_SAVED: 'NOT_SAVED',
   SAVED: 'SAVED',
   NOT_READY: 'NOT_READY',
+  STALE_VERSION: 'STALE_VERSION',
+  VERSION_CONFLICT: 'VERSION_CONFLICT',
 });
 
 export const SETTINGS_STORAGE_STATES = Object.freeze({
@@ -297,6 +302,17 @@ function requireOwn(inspected, names) {
     }
   }
   return null;
+}
+
+function canonicalSettingsJSON(value) {
+  if (value === null || typeof value !== 'object') return JSON.stringify(value);
+  if (Array.isArray(value)) return `[${value.map((item) => canonicalSettingsJSON(item)).join(',')}]`;
+  const keys = Object.keys(value).sort(compareCodeUnits);
+  return `{${keys.map((key) => `${JSON.stringify(key)}:${canonicalSettingsJSON(value[key])}`).join(',')}}`;
+}
+
+function canonicalSettingsCompare(left, right) {
+  return canonicalSettingsJSON(left) === canonicalSettingsJSON(right);
 }
 
 const CONTROL_CHARS = /[\u0000-\u001f\u007f]/;
@@ -738,6 +754,176 @@ export function loadSettingsFromRow(row, options = {}) {
     playerId,
     settingsSource: SETTINGS_SOURCES.REPOSITORY,
     settingsSourceReason: null,
+    controlPreferences: checked.controlPreferences,
+  });
+}
+
+/**
+ * Validate a settings snapshot captured for a coherent checkpoint. The real
+ * `ControlPreferences` validator owns the document rules; snapshots must keep
+ * the player identity and monotonic version explicit.
+ */
+export function validateSettingsSnapshot(snapshotInput, options = {}) {
+  if (options !== undefined && options !== null && (typeof options !== 'object' || Array.isArray(options))) {
+    return freezeOutcome({
+      ok: false,
+      code: SETTINGS_REASONS.INVALID_OPTIONS,
+      reason: SETTINGS_REASONS.INVALID_OPTIONS,
+      field: 'options',
+    });
+  }
+  const expectedPlayerId = options && options.playerId !== undefined
+    ? normalizePlayerId(options.playerId)
+    : null;
+  const inspected = inspectPlainRecord(snapshotInput);
+  if (!inspected.ok) {
+    return freezeOutcome({
+      ok: false,
+      code: SETTINGS_REASONS.INVALID_SETTINGS,
+      reason: inspected.code,
+      field: inspected.field ?? 'snapshot',
+    });
+  }
+  const allowed = [
+    'modelVersion', 'schemaVersion', 'playerId', 'version',
+    'settingsSource', 'settingsSourceReason', 'controlPreferences',
+  ];
+  for (const name of inspected.names) {
+    if (!allowed.includes(name)) {
+      return freezeOutcome({
+        ok: false,
+        code: SETTINGS_REASONS.INVALID_SETTINGS,
+        reason: SETTINGS_REASONS.UNKNOWN_FIELD,
+        field: name,
+      });
+    }
+  }
+  if (!inspected.has('playerId') || !inspected.has('controlPreferences')) {
+    return freezeOutcome({
+      ok: false,
+      code: SETTINGS_REASONS.INVALID_SETTINGS,
+      reason: SETTINGS_REASONS.MISSING_FIELD,
+      field: inspected.has('playerId') ? 'controlPreferences' : 'playerId',
+    });
+  }
+  const snapshotPlayerId = inspected.get('playerId');
+  if (!isBoundedId(snapshotPlayerId)) {
+    return freezeOutcome({
+      ok: false,
+      code: SETTINGS_REASONS.INVALID_SETTINGS,
+      reason: SETTINGS_REASONS.INVALID_VERSION,
+      field: 'playerId',
+    });
+  }
+  if (expectedPlayerId !== null && snapshotPlayerId !== expectedPlayerId) {
+    return freezeOutcome({
+      ok: false,
+      code: SETTINGS_REASONS.ROW_KEY_MISMATCH,
+      reason: SETTINGS_REASONS.ROW_KEY_MISMATCH,
+      field: 'playerId',
+    });
+  }
+  if (inspected.has('modelVersion') && inspected.get('modelVersion') !== SETTINGS_VERSION) {
+    return freezeOutcome({
+      ok: false,
+      code: SETTINGS_REASONS.INVALID_VERSION,
+      reason: SETTINGS_REASONS.INVALID_VERSION,
+      field: 'modelVersion',
+    });
+  }
+  if (inspected.has('schemaVersion') && inspected.get('schemaVersion') !== SETTINGS_SCHEMA_VERSION) {
+    return freezeOutcome({
+      ok: false,
+      code: SETTINGS_REASONS.INVALID_VERSION,
+      reason: SETTINGS_REASONS.INVALID_VERSION,
+      field: 'schemaVersion',
+    });
+  }
+  const checked = validateControlPreferences(inspected.get('controlPreferences'));
+  if (!checked.ok) {
+    return freezeOutcome({
+      ok: false,
+      code: checked.code || SETTINGS_REASONS.INVALID_SETTINGS,
+      reason: checked.reason || checked.code || SETTINGS_REASONS.INVALID_SETTINGS,
+      field: checked.field ? `controlPreferences.${checked.field}` : 'controlPreferences',
+    });
+  }
+  if (inspected.has('version') && inspected.get('version') !== checked.controlPreferences.version) {
+    return freezeOutcome({
+      ok: false,
+      code: SETTINGS_REASONS.INVALID_VERSION,
+      reason: SETTINGS_REASONS.INVALID_VERSION,
+      field: 'version',
+    });
+  }
+  let settingsSource = SETTINGS_SOURCES.REPOSITORY;
+  if (inspected.has('settingsSource')) {
+    const source = inspected.get('settingsSource');
+    if (typeof source !== 'string'
+      || !Object.prototype.hasOwnProperty.call(SETTINGS_SOURCES, source)) {
+      return freezeOutcome({
+        ok: false,
+        code: SETTINGS_REASONS.INVALID_SETTINGS,
+        reason: SETTINGS_REASONS.UNKNOWN_FIELD,
+        field: 'settingsSource',
+      });
+    }
+    settingsSource = source;
+  }
+  let settingsSourceReason = null;
+  if (inspected.has('settingsSourceReason') && inspected.get('settingsSourceReason') !== null) {
+    const reason = inspected.get('settingsSourceReason');
+    if (typeof reason !== 'string' || reason.length === 0 || reason.length > 256) {
+      return freezeOutcome({
+        ok: false,
+        code: SETTINGS_REASONS.INVALID_SETTINGS,
+        reason: SETTINGS_REASONS.UNKNOWN_FIELD,
+        field: 'settingsSourceReason',
+      });
+    }
+    settingsSourceReason = reason;
+  }
+  return freezeOutcome({
+    ok: true,
+    code: SETTINGS_REASONS.LOADED,
+    playerId: snapshotPlayerId,
+    version: checked.controlPreferences.version,
+    settingsSource,
+    settingsSourceReason,
+    controlPreferences: checked.controlPreferences,
+  });
+}
+
+/**
+ * Restore a validated settings snapshot into a settings controller or service
+ * without writing the repository (restore performs no writes).
+ */
+export function restoreSettingsSnapshot(target, snapshotInput, options = {}) {
+  if (!target || typeof target !== 'object') {
+    return freezeOutcome({
+      ok: false,
+      code: SETTINGS_REASONS.INVALID_OPTIONS,
+      reason: SETTINGS_REASONS.INVALID_OPTIONS,
+      field: 'target',
+    });
+  }
+  const checked = validateSettingsSnapshot(snapshotInput, options);
+  if (!checked.ok) return checked;
+  if (typeof target.restoreSnapshot === 'function') return target.restoreSnapshot(snapshotInput, options);
+  if (typeof target.applyLoad !== 'function') {
+    return freezeOutcome({
+      ok: false,
+      code: SETTINGS_REASONS.INVALID_OPTIONS,
+      reason: SETTINGS_REASONS.INVALID_OPTIONS,
+      field: 'target',
+    });
+  }
+  return target.applyLoad({
+    ok: true,
+    code: SETTINGS_REASONS.LOADED,
+    loadedFromRow: false,
+    settingsSource: checked.settingsSource,
+    settingsSourceReason: checked.settingsSourceReason,
     controlPreferences: checked.controlPreferences,
   });
 }
@@ -1698,6 +1884,85 @@ export function createSettingsService(options = {}) {
     });
   }
 
+  async function restoreSnapshot(snapshotInput, options = {}) {
+    if (disposed) {
+      return refusalOutcome(SETTINGS_REASONS.DISPOSED, {
+        version: controller.version,
+        controlPreferences: controller.controlPreferences,
+        settingsSource: controller.settingsSource,
+      });
+    }
+    const checked = validateSettingsSnapshot(snapshotInput, { ...options, playerId });
+    if (!checked.ok) return checked;
+    const initP = ensureInit();
+    try {
+      await initP;
+    } catch {
+      // Initialisation failures already resolved; restore still applies in memory.
+    }
+    if (disposed) {
+      return refusalOutcome(SETTINGS_REASONS.DISPOSED, {
+        version: controller.version,
+        controlPreferences: controller.controlPreferences,
+        settingsSource: controller.settingsSource,
+      });
+    }
+    const current = controller.snapshot();
+    if (checked.version < controller.version) {
+      return freezeOutcome({
+        ok: false,
+        code: SETTINGS_REASONS.STALE_VERSION,
+        reason: SETTINGS_REASONS.STALE_VERSION,
+        field: 'version',
+        version: checked.version,
+        currentVersion: controller.version,
+      });
+    }
+    if (checked.version === controller.version) {
+      const same = canonicalSettingsCompare(checked.controlPreferences, current.controlPreferences);
+      if (!same) {
+        return freezeOutcome({
+          ok: false,
+          code: SETTINGS_REASONS.VERSION_CONFLICT,
+          reason: SETTINGS_REASONS.VERSION_CONFLICT,
+          field: 'version',
+          version: checked.version,
+        });
+      }
+      return freezeOutcome({
+        ok: true,
+        code: SETTINGS_REASONS.LOADED,
+        reason: null,
+        changed: false,
+        unchanged: true,
+        loaded: true,
+        loadedFromRow: false,
+        version: controller.version,
+        playerId,
+        settingsSource: current.settingsSource,
+        settingsSourceReason: current.settingsSourceReason,
+        controlPreferences: current.controlPreferences,
+        storage: storageSnapshot(),
+      });
+    }
+    mutationSerial += 1;
+    const applied = controller.applyLoad({
+      ok: true,
+      code: SETTINGS_REASONS.LOADED,
+      loadedFromRow: false,
+      settingsSource: checked.settingsSource,
+      settingsSourceReason: checked.settingsSourceReason,
+      controlPreferences: checked.controlPreferences,
+    });
+    emit('LOAD', applied);
+    return freezeOutcome({
+      ...applied,
+      changed: true,
+      restored: true,
+      storage: storageSnapshot(),
+    });
+  }
+
   return Object.freeze({
     playerId,
     init: ensureInit,
@@ -1707,6 +1972,7 @@ export function createSettingsService(options = {}) {
     reset,
     read: currentRead,
     snapshot: () => controller.snapshot(),
+    restoreSnapshot,
     status,
     subscribe,
     dispose,

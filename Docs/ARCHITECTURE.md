@@ -123,7 +123,17 @@ with structural `historyRebuilds: 0`, `xpLossMessages: 0` and zero-XP read
 model). `src/main.js` composes these minimally over real in-memory economy
 clock/tariff/ledger/review/KPI instances plus real fleet-health/passenger read
 models; live ride-settlement event producers, company ledger/panel and
-persistence remain planned.
+persistence remain planned. PBI 340 adds the coherent checkpoint/autosave
+module `src/core/checkpoints.js` (`buildCheckpointRecord`,
+`validateCheckpointRecord`, protected-fact registry, progression-row-first
+commit service, newest-valid-generation restore plan and `createTickAutosave`)
+composed minimally in `src/main.js` over the shared IndexedDB repository:
+preload aligns fresh world/tick/epoch start, the fixed loop triggers due
+1,800-tick autosave off-tick, and reload restores validated
+settings/progression/economy/mission domains `PAUSED_AUTO` with recovered
+`INCOMPLETE/RELOAD` segments, job relaunch/invalidation classification and
+zero reward/offline credit; full physical resume of live modes/fleet/taxi
+rides and full profile-history restore remain Partial.
 [README.md](README.md) indexes all documents.
 
 ## Repository layout
@@ -134,7 +144,8 @@ vendor/three.min.js        Three.js r160 UMD (MIT)
 public/assets/packs/       10 binary Blender packs + manifest.json
 src/main.js                composition root, frame loop, input, camera, sim API
 src/core/                  three boundary, pack loader, runtime, persistence,
-                           versioned settings/remap, Eden geometry, crash
+                           versioned settings/remap, coherent checkpoints/autosave,
+                           Eden geometry, crash
 src/render/                surface, HDR optics (+ optional WebGPU), sun study
 src/sim/                   driver physics, race director, demo autopilot, modes,
                            autonomous pure contracts incl. traffic-presentation
@@ -553,7 +564,9 @@ reads the same overlay state.
   exact copied day-over-day consequence feedback/directions, style fidelity,
   mission plan NONE/xpGranted 0 and hidden-until-event consequence HUD with
   structural zero historyRebuilds/xpLossMessages).
-- **core** — `settings` (PBI 345: versioned `ControlPreferences`, documented
+- **core** — `three` (THREE boundary), `packs` (fetch + `getPack`, `packIndex`),
+  `runtime` (the only cross-domain mutable state), `geometry` (`Eden`: quantised
+  binary mesh decoder + shared `finish` shader material), `checkpoints` (PBI 340: canonical SHA-256 checkpoint envelope/snapshot records, real slot digests, protected-fact registry, progression-before-checkpoint commits, newest-valid selection and restore planning, bounded 1,800-tick autosave with `close`/`retryClose`), `settings` (PBI 345: versioned `ControlPreferences`, documented
   defaults, remap validation/resolution via `src/sim/modes.js`, repository
   `settings` store service with explicit `DEFAULTS`/`REPOSITORY`/invalid/
   unavailable sources and applied-not-saved fallback), `persistence` (PBI 337
@@ -831,6 +844,26 @@ fullscreen shader. `forceGL` (URL `?gl`) skips WebGPU.
   manual-tuning controller in the fixed 120 Hz loop for the UI read/write flow
   over the two hero vehicles; live telemetry/fleet actors and persistence remain
   planned.
+- **Checkpoint composition (PBI 340):** `src/main.js` shares one IndexedDB
+  repository between `src/core/settings.js` and `src/core/checkpoints.js`.
+  Settings/repository initialization runs behind a bounded boot gate before
+  live composition; `preloadCheckpointMetadata()` validates stored rows and
+  seeds the fresh world/tick/learning-epoch start boundary from the newest
+  structurally valid generation. Checkpoint adapters capture the real settings,
+  profile reference, open-segment recovery list, telemetry metadata, modes,
+  fleet/taxi read models, economy clock/tariff/ledger/reviews/KPI, progress,
+  daily, challenges, campaign, tutorial, jobs and hero world state. The fixed
+  loop calls `createTickAutosave().onTick(simTick)` at every fixed boundary;
+  non-due ticks return a constant skip, due multiples (not tick 0) capture
+  synchronously and commit progression rows then the checkpoint row off-tick.
+  Boot `restoreLatest()` validates all generations with real domain validators
+  (economy, progress, campaign, daily, challenges, tutorial, settings, modes,
+  segments/telemetry shape, profiles checksum), applies adapters in
+  progression/economy/world order, pauses/clears input, reconciles the daily
+  calendar without credit, and exposes `sim.checkpoints`/`sim.persistence` under
+  `?test`. Live physical resume of fleet/taxi actors and rides remains fresh
+  aligned state + read-model capture (Partial); full derived profile-history
+  restore and raw telemetry replay are planned.
 - `src/ui/missions-panel.js` mounts the single `missions` dialog (`F4` hotkey /
   pause row) on the same host: read-only projections of the real campaign and
   tutorial, three daily missions, XP progress/level/history (newest 12 rows)
@@ -940,6 +973,13 @@ All other textures, atlases, HUD art and audio are procedural (see
   reserved in `modes.js`), checks reserved/duplicate refusal, mode action
   dispatch, preference application and load/save/reload through the IndexedDB
   `settings` store.
+- `tools/probe-checkpoints.mjs` - headless Chrome probe for PBI 340 in an
+  isolated temporary browser profile/DB: opens a real MANUAL segment and one
+  daily XP credit, advances to the exact 1,800-tick boundary, verifies durable
+  IndexedDB generation 1 with progression-before-checkpoint ordering, reloads
+  and asserts `PAUSED_AUTO`, `INCOMPLETE/RELOAD` open-segment recovery, matching
+  saved XP/daily/economy state with zero reward reapplication or offline ticks,
+  coherent resumed ticks and no console errors.
 - `tools/probe-kpi-city-ui.mjs` — headless Chrome probe for PBI 348: checks
   closed KPI/City zero-read/zero-render, native `KPIs`/`City` triggers, one
   live economy `role="status"` HUD with simulated labels, host `K` gating

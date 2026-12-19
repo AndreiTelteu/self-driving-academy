@@ -1,7 +1,31 @@
 # PERSISTENCE.md — Saves, profiles, integrity and recovery
 
 Status: source of truth for the target persistence design. **Implemented
-foundation (PBI 337):** `src/core/persistence.js` provides the local IndexedDB
+checkpoints and tick autosave (PBI 340):** `src/core/checkpoints.js` implements
+the pure deterministic checkpoint contract and bounded autosave pipeline:
+frozen envelope/snapshot/body records with a single deterministic generation
+identity, canonical JSON + SHA-256 envelope and per-slot digests, bounded
+protected-fact registry (`PROTECTED_OVERFLOW` suspension and explicit
+`resume()`), progression rows committed in one `progress`+`settings`
+transaction before the `checkpoints` row, newest-valid-generation selection
+with exact skip reasons, fail-closed restore validation, and a non-blocking
+1,800-tick autosave state machine that skips tick 0, coalesces slow I/O into
+one staged generation plus one committing generation, and preserves the
+previous durable generation on failed commits. `src/main.js` composes the
+shared IndexedDB repository/settings with real checkpoint adapters: boot
+preload aligns fresh world/tick/epoch start state, restoration launches
+`PAUSED_AUTO` with input released, open segments reported
+`INCOMPLETE/RELOAD`, foreign `profileId`/`learningEpoch` jobs classified
+`INVALIDATED` (matching descriptors `RELAUNCH`), zero reward reapplication and
+zero offline ticks credited, and restored progression/settings/economy/mission
+snapshots verified by their real domain validators. **Partial limits:** live
+physical world resume of modes/fleet actors/taxi rides is read-model capture
+plus fresh aligned world state (full actor/ride/controller rehydration, raw
+telemetry recorder slots, full derived profile-history restore and live job
+request payload relaunch remain planned); the browser final `pagehide` close is
+not guaranteed. The pure contract is verified by `tests/checkpoints.test.mjs`
+and the real browser reload flow by `tools/probe-checkpoints.mjs`.
+**Implemented foundation (PBI 337):** `src/core/persistence.js` provides the local IndexedDB
 repository `self-driving-academy` (local format
 `self-driving-academy-local`, schema v2 with explicit step 1/2 upgrades), the
 Web Locks single-writer role, JSON record validation and size limits, atomic
@@ -100,7 +124,8 @@ economy or world state there; those use the repository and file formats below.
 
 | Module | Responsibility |
 | --- | --- |
-| `src/core/persistence.js` | Implemented foundation (PBI 337): IndexedDB repository/ports, single-writer lock, schema steps, record validation, transactions and migration export/recovery. Planned here: checkpoint helpers, bounded autosave pipeline, retention. |
+| `src/core/persistence.js` | Implemented foundation (PBI 337): IndexedDB repository/ports, single-writer lock, schema steps, record validation, transactions and migration export/recovery. Checkpoint helpers and the bounded autosave pipeline live in `src/core/checkpoints.js` (PBI 340); retention remains planned. |
+| `src/core/checkpoints.js` | Implemented (PBI 340): pure deterministic checkpoint envelope/snapshot build, canonical SHA-256 checksum and slot digests, version/session/epoch validation, bounded protected-facts registry, `progress`+`settings` progression-row-first commit ordering, newest-valid-generation selection with exact skip reasons, fail-closed restore plan/launch (`PAUSED_AUTO`, `INCOMPLETE/RELOAD` segments, job relaunch/invalidation, zero reward/offline credit), and bounded non-blocking tick autosave with one staged + one committing generation, coalescing, `close()`/`retryClose()` and `status()`. |
 | `src/core/segment-storage.js` | Implemented (PBI 339): manifest/event-chunk/seal segment writes with FNV-1a 64 digest verification, incomplete-read reasons, incremental 6-tick/4 KiB compaction (64 chunks / 4 MiB), bounded FIFO write queue with explicit overflow/retry/abandon, and aggregate evidence rows linked to profile/version identity and protected from telemetry deletion/eviction. |
 | `src/core/profile-store.js` | Implemented foundation (PBI 338): immutable profile version/activation rows, atomic version+activation transaction with checksum/chain verification and deterministic crash injection, monotonic sequence/learning epoch, gap-reporting reads, fail-closed restore, non-destructive import and explicit replace over the repository port. |
 | `src/core/settings.js` | Implemented (PBI 345): versioned settings/`ControlPreferences`, key remap validation/resolution and repository `settings` row service with `DEFAULTS`/`REPOSITORY`/invalid/unavailable sources and honest applied-not-saved fallback. |
@@ -263,10 +288,20 @@ subsystem is not at the captured tick. Validation rejects missing/unknown
 fields, duplicate identities, dangling references, non-finite numbers, size
 overflow and incompatible versions; it never truncates a snapshot.
 
-> Current base limitation: the base has no world snapshot contract. Full
-> physical resume is a target requirement. The target restore must rehydrate
-> actor positions/routes/etc. from the snapshot rather than only re-adopting
-> metadata.
+> Current base status (PBI 340): the checkpoint contract is implemented in
+> `src/core/checkpoints.js` over explicit domain adapters and wired in
+> `src/main.js` for the composed domains. Capture is synchronous at the fixed
+> tick boundary and frozen; validation rejects non-boundary captures, mixed
+> subsystem ticks, missing/unknown slots, non-finite values and size overflow.
+> The live browser composition captures real progression/settings/economy/
+> mission/mode/fleet/taxi read-model snapshots and restores the validated
+> progression/economy/mission/settings domains (world hero pose and tick/epoch
+> alignment; launch paused/AUTO). Full physical resume of live modes, fleet
+> actors, taxi rides/autopilots/controllers, raw telemetry samples and derived
+> profile history remains a documented **Partial** limitation: those domains
+> are captured for identity/coherence and inspected on restore, while a fresh
+> world starts at the restored tick with all vehicles `AUTO`; recreation of
+> every actor/route/ride from the snapshot is planned.
 
 ### 5.2 Loading and launch
 
@@ -294,6 +329,26 @@ overflow and incompatible versions; it never truncates a snapshot.
   current sets persist, no offline XP/income is credited.
 - A checkpoint from another session or with a bad checksum is refused
   (`FOREIGN_CHECKPOINT` / `CHECKPOINT_INVALID`), never accepted by name.
+- **Implemented (PBI 340, `src/core/checkpoints.js` + `src/main.js`):**
+  `loadLatest()` and `restoreLatest()` verify the envelope checksum, slot
+  digests/sizes, session/player/profile/epoch consistency, versions, schema
+  and optional real domain validators, try older generations with exact skip
+  reasons (`CHECKSUM_MISMATCH`, `TICK_MISMATCH`, `PROFILE_MISMATCH`,
+  `LEARNING_EPOCH_MISMATCH`, `INCOMPATIBLE_VERSION`, `CHECKPOINT_INVALID`),
+  block with `CHECKPOINT_INVALID` when none is valid and mutate no target on
+  refusal. Restore applies adapters in documented progression → economy →
+  world order, returns `recoveredSegments` (`INCOMPLETE`/`RELOAD` with IDs and
+  close ticks; real `segments` ledger snapshots restore with no open segment),
+  classifies jobs (`RELAUNCH` only for matching `profileId`+`learningEpoch`,
+  otherwise `INVALIDATED` with both mismatch reasons; descriptors without a
+  relaunch payload are refused honestly), returns `PAUSED_AUTO` launch
+  metadata with `rewardsReapplied: 0` and `offlineTicksCredited: 0`, and never
+  calls reward settlement or offline catch-up. `src/main.js` boots with the
+  restored generation tick/learning epoch on fresh aligned live domains,
+  pauses/clears input, reconciles the daily calendar to the real current date
+  without credit and exposes `sim.checkpoints`/`sim.persistence` under
+  `/?test`. Cross-day daily snapshots reconcile by skipping a regressed old
+  set; full profile version-history reconstruction remains partial.
 
 ### 5.3 Autosave pipeline
 
@@ -334,6 +389,22 @@ overflow and incompatible versions; it never truncates a snapshot.
   `IDLE`, `PENDING`, `SUCCESS`, `ERROR`, `CLOSING`, `CLOSED`; labels
   `NOT_SAVED_YET`, `SAVING`, `SAVED`, `SAVE_FAILED`. `claimsCompletedSave` is
   true only after a confirmed durable commit with zero unsaved ticks.
+- **Implemented (PBI 340, `src/core/checkpoints.js` + `src/main.js`):**
+  `createTickAutosave()` performs one cheap due check (multiples of 1,800
+  ticks; tick 0 skipped with zero wall-clock reads, captures or writes), runs
+  the synchronous capture inside the `src/main.js` fixed-step loop and starts
+  commit asynchronously off the tick. At most one generation commits and one
+  newest staged generation is kept (no queue); a staged replacement supersedes
+  older pending work, a failed commit leaves the older durable rows and
+  retained protected facts intact (staged work discarded), progress rows and
+  the checkpoint row commit in order with part statuses, `close()` waits for
+  the in-flight commit and reports `SAVED`/`PARTIAL`/`FAILED`/
+  `NOTHING_TO_SAVE`/`ALREADY_CLOSED` with per-part states, and `retryClose()`
+  retries missing parts. Wall-clock fields come from an injected host clock;
+  the deterministic module has no clock/timer/DOM/random dependency. The live
+  browser composition verifies capture at tick 1800, durable IndexedDB
+  generation 1 and reload restore; `pagehide` best-effort close remains a
+  planned UI hook (the last confirmed commit is the recovery base).
 
 ### 5.4 Planning budgets (calibration target proposals)
 
@@ -386,7 +457,15 @@ run in the tick. Slow storage never blocks tick progress; it increases
 - Daily, XP, challenges, economy/company and world state are persisted as
   coherent checkpoint slots/rows owned by their domains and validated by their
   real parsers. A row exceeding the body budget is refused (`BODY_TOO_LARGE`),
-  never truncated.
+  never truncated. **Implemented (PBI 340):** the checkpoint default
+  progression builder writes the settings row plus `progress` rows
+  `tracker:<sessionId>`, `campaign:<sessionId>`, `xp:<sessionId>`,
+  `daily:<sessionId>` and `challenges:<sessionId>` in one transaction before
+  the checkpoint row; every row carries the same generation/tick identity and
+  is validated against repository limits. Restoring uses the checkpoint slots
+  and real domain validators; campaign-journal replay-digest comparison
+  against live progression rows and cross-domain row reconciliation remain
+  planned (`Partial`).
 
 ### 6.2 Retention, quotas and deletion
 
