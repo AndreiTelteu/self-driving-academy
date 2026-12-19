@@ -55,17 +55,25 @@ in [ECONOMY.md](ECONOMY.md).
   implemented as pure data in `src/sim/ride-demand.js` (PBI 314),
   `src/sim/dispatcher.js` (PBI 315), `src/sim/ride-fsm.js` (PBI 316),
   `src/sim/pickup-dropoff.js` (PBI 317), `src/sim/eta-progress.js` (PBI 318) and
-  `src/sim/autonomy/taxi-autopilot.js` (PBI 320); live composition remains
-  planned (PBI 321);
+  `src/sim/autonomy/taxi-autopilot.js` (PBI 320);
+- PBI 321 composes those contracts live in `src/sim/taxi-service.js`
+  (`createLiveTaxiService`) inside the single fixed 120 Hz loop in
+  `src/main.js`: real demand, 10 Hz dispatch, ride FSM, physical
+  pickup/dropoff gates, ETA/progress, live fleet actors/health, autonomous
+  taxi autopilot execution, passenger/marker/HUD read models, tariff/ledger
+  terminal settlement, MANUAL/LEARNING telemetry segments, selected-taxi host
+  takeover/manual driving/return to AUTO, recovery with passenger and scenario
+  reset. Fleet/ride UI panels, full live economy/KPI/review wiring and class
+  catalog mechanics remain planned (PBI 325–327, PBI 347);
 - service-zone generation and lane/route anchors are implemented as pure data
   in `src/sim/service-zones.js` (PBI 313); passenger phases/occupancy/markers
   are implemented in `src/sim/passengers.js` and the pooled Three.js layer
-  `src/world/taxi-markers.js` (PBI 319, ?9.3) with minimal live wiring for
-  projection/markers/reset; ETA/progress (PBI 318) and live ride composition
-  remain planned;
+  `src/world/taxi-markers.js` (PBI 319, §9.3) and are fed by the live ride
+  lifecycle composed in `src/main.js`;
 - live fleet actors and taxi integration of the pure fleet registry (PBI 308)
   and fleet health (PBI 309) modules in `src/sim/fleet-registry.js` and
-  `src/sim/fleet-health.js` remain planned;
+  `src/sim/fleet-health.js` are live since PBI 321 through the service fleet
+  port and fleet-health coordinator;
 - tariff/settlement are implemented as pure foundations in
   `src/sim/economy-tariff.js` and `src/sim/economy-ledger.js` (PBI 323,
   `tests/tariffs.test.mjs`; see [ECONOMY.md](ECONOMY.md) §4.4); simulated
@@ -113,8 +121,8 @@ Proposed files (except `src/sim/fleet-registry.js`, implemented in PBI 308,
 | `src/sim/pickup-dropoff.js` (implemented, PBI 317) | physical pickup/dropoff gates: XZ zone/speed/dwell proof, closed reasons, one-shot events and claim release through the lifecycle |
 | `src/sim/eta-progress.js` (implemented, PBI 318) | interval ETA from the real planned stage route, closed service states/reasons, freshness checks, forward-only certified map progress with tolerance/window/direction guards, bounded read models |
 | `src/sim/passengers.js` (implemented, PBI 319) | pure passenger phase/occupancy/visibility read model, stable P/S/D marker descriptors/omissions, duplicate-passenger guard and pooled marker controller |
-| `src/sim/autonomy/taxi-autopilot.js` (implemented pure module, PBI 320) | route-following AI taxi driver with anchor stop/dwell, live-rules signals/STOP/priority/yield, blocked reroute/recovery and ambient resume; live vehicle/main composition remains PBI 321 |
-| `proposed: src/sim/taxi-service.js` | live ride composition over dispatch, lifecycle, gates, ETA/progress and passenger markers |
+| `src/sim/autonomy/taxi-autopilot.js` (implemented pure module, PBI 320) | route-following AI taxi driver with anchor stop/dwell, live-rules signals/STOP/priority/yield, blocked reroute/recovery and ambient resume; composed live by `src/sim/taxi-service.js` (PBI 321) |
+| `src/sim/taxi-service.js` (implemented, PBI 321) | live ride composition over dispatch, lifecycle, gates, ETA/progress, autopilot, health, passenger markers, economy settlement, takeover/recovery/reset and MANUAL/LEARNING telemetry |
 | `src/sim/fleet-registry.js` (implemented, PBI 308) | stable taxi/civilian identities, classes and per-vehicle state |
 | `src/sim/fleet-health.js` (implemented, PBI 309) | availability facts and scenario reset |
 | `src/sim/service-zones.js` (implemented, PBI 313) | deterministic grid service zones, lane anchors, reachable routes and closed no-access reports |
@@ -124,10 +132,17 @@ Proposed files (except `src/sim/fleet-registry.js`, implemented in PBI 308,
 | `proposed: src/core/save.js` | versioned persistence beyond sprint bests (see ECONOMY.md) |
 
 Integration order in `src/main.js`:
-`world construction → traffic → race → driver → taxi service (pure) → economy
-(see ECONOMY.md) → HUD/atlas/panels`. The fixed-step loop order is:
-autopilot/player inputs → player `driver.step` → traffic/actors → ride/taxi
-observation → dispatch (on its cadence) → economy settle (after terminal rides).
+`world construction → traffic → race → driver → fleetActors → taxi service
+(composing pure contracts) → HUD/atlas/panels`. The fixed 120 Hz step in
+`src/main.js` is: `scheduler.advance` → `modes.step` → `fleetActors.step` →
+host manual taxi physics when the PLAYER seat is a fleet taxi → `taxiService.step`
+(manual reconciliation, health facts, demand admission, 12-tick dispatch, ride
+begin/observation/autopilot or gate dwell, ETA, terminal settlement, passenger
+sync, 20 Hz MANUAL/LEARNING telemetry) → actor view sync → hero `driver.step`
+when not driving a fleet taxi → `race.update` → learning loop. The live
+`src/main.js` service passes an explicit 8-window × 1-request × 600-tick
+calibration demand plan (first spawn tick 120) to keep the live frame budget;
+the `ride-demand` default plan remains 8 × 8 = 64 requests.
 
 ### 2.1 Tick-rate adaptation (120 Hz)
 
@@ -152,7 +167,8 @@ with a smaller tick is rejected as `STALE_TICK`.
 ## 3. World geometry: service zones and routes
 
 `Status: Implemented in base` (pure data in `src/sim/service-zones.js` over the
-`src/sim/autonomy/*` map/graph/planner; not yet wired into the live frame loop)
+`src/sim/autonomy/*` map/graph/planner; composed live on every tick by
+`src/sim/taxi-service.js`, PBI 321)
 
 ### 3.1 Service zones
 
@@ -228,8 +244,8 @@ traffic; the exposed route data is pure and never mutated by that planner.
 ## 4. Ride requests and demand schedule
 
 `Status: Implemented in base` — pure data in `src/sim/ride-demand.js` (PBI 314)
-over `src/sim/service-zones.js` and the route planner; not yet wired into the
-live frame loop.
+over `src/sim/service-zones.js` and the route planner; composed live on every
+120 Hz tick by `src/sim/taxi-service.js` (PBI 321).
 
 Transforms a scenario plan and a uint32 seed into a deterministic list of ride
 requests, validates them against real zones and the route planner, and feeds a
@@ -335,8 +351,9 @@ Limits: 256 windows per plan, 1024 requests per plan, 256 requests per window,
 
 `Status: Implemented in base` — pure data in `src/sim/dispatcher.js` (PBI 315)
 over `src/sim/ride-demand.js`, `src/sim/service-zones.js`, the route planner,
-the fleet registry and explicit position/demand ports; not yet wired into the
-live frame loop.
+the fleet registry and explicit position/demand ports; composed live on the
+12-tick cadence by `src/sim/taxi-service.js` (PBI 321) with
+`keepPlayerClaims: true` and the live actor lane positions.
 
 Links the queue to real fleet taxis and the route planner. Candidates are only
 registry vehicles with `driverKind: 'TAXI'`, sorted by stable `vehicleId`.
@@ -486,8 +503,8 @@ never silently releases it.
 ## 6. Ride lifecycle FSM
 
 `Status: Implemented in base` — pure data in `src/sim/ride-fsm.js` (PBI 316)
-over the PBI 315 dispatcher claim/release port; not yet wired into the live
-frame loop.
+over the PBI 315 dispatcher claim/release port; composed live by
+`src/sim/taxi-service.js` (PBI 321).
 
 A ride exists only after dispatch claims a taxi for a request. It starts in
 `TO_PICKUP` (there is no `AVAILABLE` ride state; `AVAILABLE` belongs to taxi
@@ -525,7 +542,8 @@ Terminal reason vocabularies are closed:
 
 - `FAILED`: `TAXI_BLOCKED`, `TAXI_DAMAGED`, `TAXI_REMOVED`,
   `ROUTE_UNAVAILABLE`, `SERVICE_TIMEOUT`, `PLAYER_ABANDONED`,
-  `SCENARIO_RESET`.
+  `SCENARIO_RESET`, `RECOVERED_WITH_PASSENGER` (added by PBI 321 for the
+  documented recovery-with-passenger terminal outcome).
 - `CANCELLED`: `PLAYER_CANCELLED`, `PASSENGER_CANCELLED`,
   `DISPATCH_WITHDRAWN`.
 - Other events reject any `reason`; a reason from the wrong vocabulary is
@@ -620,8 +638,9 @@ returns the original transition with `duplicate: true`; any other reuse throws
 ## 7. Pickup and dropoff gates
 
 `Status: Implemented in base` — pure data in `src/sim/pickup-dropoff.js`
-(PBI 317) over the PBI 316 ride FSM and PBI 313 service zones; not yet wired
-into the live frame loop.
+(PBI 317) over the PBI 316 ride FSM and PBI 313 service zones; composed live
+for both AUTO (autopilot/dwell hold) and MANUAL/LEARNING (actor pose/speed)
+by `src/sim/taxi-service.js` (PBI 321) with one shared gate instance.
 
 One evaluation function serves manual and autonomous control identically; there
 is **no mode field** and unknown fields are rejected.
@@ -761,7 +780,9 @@ units per identity.
 
 `Status: Implemented in base` — pure module `src/sim/eta-progress.js` (PBI 318)
 over the PBI 316 ride lifecycle, PBI 300 lane graph/planner and PBI 313
-service-zone anchors; live frame-loop composition remains planned.
+service-zone anchors; evaluated live per active ride by
+`src/sim/taxi-service.js` (PBI 321) and exposed through `etaForRide()` and the
+service/panel read models.
 
 ETA turns the stored assignment routes and ride state into an estimate with a
 declared interval and a forward-only certified progress value. ETA is not a
@@ -963,11 +984,13 @@ pure CPU: no wall clock, DOM, Three.js, timers or unseeded randomness.
 
 ## 9. Passenger representation and world markers
 
-`Status: Implemented (PBI 319)` — pure read model in `src/sim/passengers.js`
-and pooled Three.js layer in `src/world/taxi-markers.js`, minimally composed
-in `src/main.js` (120 Hz projection sync, render-only marker update, reset
-hooks and `?test` handles). Live ride control/autopilot composition that
-produces the ride records remains planned (PBI 321).
+`Status: Implemented (PBI 319/321)` — pure read model in
+`src/sim/passengers.js` and pooled Three.js layer in `src/world/taxi-markers.js`,
+composed in `src/main.js`; since PBI 321 the passenger read model is attached to
+the live ride lifecycle and synced every 120 Hz tick by
+`src/sim/taxi-service.js` from real AUTO/MANUAL/LEARNING rides, with the HUD
+strip and world markers reflecting the active ride. The projection stays
+side-effect free and the marker layer remains render-only.
 
 The passenger is a read-model-driven representation, not a physical pedestrian
 system in V1. A simple character or indicator is allowed; style learning must
@@ -1057,15 +1080,20 @@ fixed 120 Hz tick, updates `sim.passengerMarkers` render-only in `sync(dt)` with
 HUD/photo/cinema visibility, resets on the Home scenario reset, and exposes
 `sim.passengers`/`sim.passengerMarkers` plus `sim.data().passenger*` fields;
 the base HUD paints the active passenger phase/occupancy strip from the read
-model. Live ride creation/dispatch composition that drives this projection
-remains PBI 321, so in normal free drive the frame stays `NONE`.
+model. Since PBI 321 `src/sim/taxi-service.js` drives this projection from the
+live AUTO/MANUAL/LEARNING ride lifecycle and syncs it every 120 Hz tick; the
+shared read model follows the canonical active ride (with optional explicit
+`setTaxiId()` focus) and shows `NONE` when no ride is active or after reset.
 
 ---
 
 ## 10. Player takeover, manual trip, live composition and autopilot
 
-`Status: Planned` (base `pursue` autopilot is `Status: Implemented in base` but
-is race-demo-only; `Status: Partial` for driver physics used by a takeover car)
+`Status: Partial` — PBI 321 implements the live composition, selected-taxi
+takeover/manual driving/return, recovery and scenario reset in
+`src/sim/taxi-service.js` and `src/main.js`; fleet/rides panels and full HUD
+mode/ride UI remain PBI 347. (Base `pursue` autopilot stays race-demo-only;
+takeover uses the base 120 Hz driver physics as a provisional class mapping.)
 
 ### 10.1 Live rides composition
 
@@ -1118,8 +1146,11 @@ impossible.
   `ambientDestination` is configured. Signals/STOP/priority/yield are evaluated
   through the shared live-rules adapter and behavior FSM; explicit blocked-route
   facts trigger the real blocked-recovery policy and planner reroute/recovery
-  reporting (`teleportsVehicle: false`). Live fleet/main-loop composition and
-  rendering of this autopilot remain planned (PBI 321).
+  reporting (`teleportsVehicle: false`). Since PBI 321 `src/sim/taxi-service.js`
+  composes this autopilot live for AUTO rides on the authoritative actor pose
+  (rendered through the same fleet actors; no separate mesh or second body) and
+  `src/main.js` feeds live block/health facts and the explicit default priority
+  sidecar.
 - `driver.js` specs exist for Akari R (`index 0`) and Kai GT (`index 1`) only;
   fleet class physics specs are part of the planned transition (`FLEET.md`).
   AI taxis may use the same kinematic lane controller as fleet actors; a
@@ -1131,11 +1162,13 @@ impossible.
 
 ### 10.3 Takeover and return continuity
 
-- Controls: proposed unbound keys in `src/main.js` (do not collide with current
-  bindings): `E` take over selected fleet vehicle in `MANUAL`, `Z` release back
-  to `AUTO`, `U` `LEARNING` (only once a learning system exists), `N` fleet panel,
-  `K` KPIs/company panel. All planned; current `M` is mute and `L`/`G` are
-  already bound.
+- Controls: persisted remappable mode actions (PBI 345 Settings defaults `E`
+  take over selected fleet taxi in `MANUAL`, `U` request `LEARNING`, `Z` return
+  to `AUTO`; `LEAVE_LEARNING` starts unbound) are host-wired in `src/main.js`
+  since PBI 321 for selected/current fleet taxis in free drive without modal
+  panels/studio/cinema. `N` fleet panel and `K` KPIs/company panel remain
+  proposed unbound keys (PBI 347). Current `M` is mute and `L`/`G` are already
+  bound.
 - On takeover of an AI actor: read authoritative pose/velocity; freeze actor with
   authority `MANUAL` (or `LEARNING`) at the same tick **without writing pose**;
   move player authority to the same position with matched state — no teleport,
@@ -1156,8 +1189,11 @@ impossible.
   mode.
 - **Manual vs learning segments:** Pure control authority, the one `PLAYER`
   seat, six mode transitions and same-tick segment open/close headers are
-  implemented in `src/sim/modes.js` (PBI 290); live taxi takeover wiring, HUD
-  labels and telemetry intake remain planned. MANUAL is service telemetry with
+  implemented in `src/sim/modes.js` (PBI 290); PBI 321 wires live taxi takeover/
+  return in `src/main.js` and feeds MANUAL/LEARNING mode segment open/close plus
+  20 Hz telemetry samples through `src/sim/taxi-service.js`. HUD mode labels and
+  the ride/ETA strip remain planned (PBI 347); full learning-pipeline consumers
+  and persistence remain planned. MANUAL is service telemetry with
   `learningEligible: false`; it never enters learning intake and never publishes
   parameters. LEARNING is eligible only from an explicit host eligibility fact;
   a closed eligible segment publishes only the parameter keys the host actually
@@ -1195,13 +1231,17 @@ impossible.
 
 ### 10.4 Learning integration
 
-`Status: Planned`
+`Status: Partial`
 
-- Base has no live learned driving profile, no learning worker and no live
-  profile wiring; pure immutable profile store/activation/barrier primitives
-  exist in `src/sim/profiles.js` (PBI 296) but are not composed into taxis.
-  Showrun autopilot is fixed pure pursuit; drift scoring and race times are not
-  learning evidence.
+- PBI 321 records live MANUAL/LEARNING fleet-taxi segments and 20 Hz telemetry
+  samples (mode transition open/close, vehicle class, pose, input, ride phase)
+  through `src/sim/taxi-service.js`; the learning-eligible flag is frozen from
+  the host fact at segment open and MANUAL stays ineligible. There is still no
+  live learned-profile consumer, estimator job or profile application wired
+  into taxis and no durable segment/profile persistence; pure immutable profile
+  store/activation/barrier primitives exist in `src/sim/profiles.js` (PBI 296)
+  but are not composed into taxis. Showrun autopilot is fixed pure pursuit;
+  drift scoring and race times are not learning evidence.
 - Target: learning consumes only closed, eligible LEARNING segments from real
   observed telemetry by the host; MANUAL segments and replay/isolated experiments
   never train or write profile versions. A profile activation affects new
@@ -1209,6 +1249,69 @@ impossible.
   vehicles keep their reference until explicit update/atomic activation.
 - Profile reset/import does not erase commercial history; style changes never
   rewrite economics (see [ECONOMY.md](ECONOMY.md)).
+
+### 10.5 Implemented live composition contract (PBI 321)
+
+`src/sim/taxi-service.js` exports `createLiveTaxiService(options)`,
+`deriveDefaultPriorityPolicy(map)`, `classifyHostModeAction(action)`,
+`TAXI_SERVICE_VERSION`,
+`TAXI_SERVICE_SCHEMA_VERSION`, `TAXI_SERVICE_UNITS`, `TAXI_SERVICE_TICK_HZ`,
+`TAXI_SERVICE_DEFAULTS`, `TAXI_SERVICE_REASONS` and `TaxiServiceError`. The
+factory is pure CPU (no DOM/renderer/wall clock/random) over an explicit fleet
+port (live `fleetActors` in `src/main.js` or a deterministic test port), the
+fleet registry and the PBI 313 service-zone domain; it never owns a second
+simulation loop, actor store, passenger read model or economy ledger.
+
+- `step(tick, { modeStep, playerPose, playerInputs })` advances exactly one
+  authoritative tick: manual pose reconciliation, live health/block facts,
+  demand admission, 12-tick dispatch, ride begin, AUTO autopilot execution or
+  MANUAL/LEARNING gate observation on the authoritative actor pose (same gate
+  instance and 0.3 m/s / 360-tick dwell rules in all modes, with pickup/dropoff
+  dwell continuity across mode changes), ETA/progress evaluation, terminal
+  settlement, passenger read-model sync and 20 Hz MANUAL/LEARNING telemetry.
+- `driveManual(vehicleId, pose)` supplies the host-driven pose for the next
+  step; `takeover(vehicleId, { mode, tick })` and `returnToAuto(vehicleId,
+  { tick })` change mode through the fleet port while preserving the same
+  `rideId`/`requestId`/`assignmentId`/claim, zones, routes/costs, passenger and
+  `startedTick`. In `src/main.js` a host takeover binds a provisional
+  `createDriver(classId === 'compact' ? 1 : 0)` seeded at the actor's exact pose
+  with the first tick skipped to avoid a jump, reconciles the driven pose into
+  the fleet actor each tick, and moves player authority back to the hero car on
+  return; there is still one `PLAYER` seat.
+- `recoverVehicle(vehicleId, { tick, pose?, safePoint? })` validates a safe lane
+  placement (within 12 m) and, when a ride is passenger-carrying, closes it
+  exactly once as `FAILED` / `RECOVERED_WITH_PASSENGER` with zero net revenue;
+  a passenger-less ride remains active when a feasible route exists; repeating
+  recovery at the same state closes nothing more. Host `recover()` and Home
+  reset use the completed tick (`simTick - 1`) for freshness.
+- `resetScenario({ tick, stats, profiles })` composes the fleet-health reset
+  with live lifecycle/dispatcher/demand/gates/ETA/passenger/autopilot cleanup:
+  active rides close with `SCENARIO_RESET`, claims release, service poses/
+  actions/autopilots are cleared, reset rides are not settled (no invented
+  revenue) and already-settled revenue is preserved; a second reset at the same
+  tick closes nothing and keeps structural state, and the Home key calls it.
+- Tariff quotes are frozen at assignment from the real planned route distance/
+  cost and the ledger settles terminal rides once (COMPLETED collection; FAILED
+  full refund yielding zero net revenue; `SCENARIO_RESET` skipped), with
+  totals exposed through `stats()`.
+- Read models and debug handles: `readModel()`, `activeRides()`,
+  `rideForTaxi(taxiId)`, `claimForTaxi(taxiId)`, `etaForRide(rideId)`,
+  `events()`, `stats()`, `dispose()`; `src/main.js` also exposes
+  `sim.requestModeAction(action)`, `sim.taxiService`, `sim.taxiDrive` and
+  `sim.data().taxiRidesActive`/`taxiMode`/`taxiRevenueMinorUnits` alongside the
+  existing passenger/marker fields.
+- Live calibration and honest limitations: the host uses a deterministic
+  8-window x 1-request x 600-tick demand plan (first spawn tick 120) to keep the
+  frame budget; `ride-demand`'s default remains 8 x 8. The live priority policy
+  is an explicit derived UNSIGNALIZED sidecar (X-before-Z/straight-before-turn
+  conflicts) for grid intersections. Vehicle-class physics for host takeover is
+  the provisional hero `createDriver` mapping (no class catalog yet); taxis
+  already past a same-lane pickup anchor are filtered out by the service
+  position selection (`ANCHOR_BEHIND` limitation of the single-lane autopilot
+  route rather than a loop reroute); the shared passenger read model follows
+  the canonical active ride or explicit focus taxi; no fleet/rides panel, full
+  HUD mode/ride strip, durable persistence, reviews/KPI/company composition or
+  full learning-pipeline consumer is wired (PBI 325-327, PBI 347 and later).
 
 ---
 
@@ -1293,7 +1396,12 @@ remaining claim, then records health. Health never infer damage from speed/rende
 ## 13. Scenario reset
 
 `Status: Partial` — pure reset orchestration is implemented in
-`src/sim/fleet-health.js` (PBI 309); live composition wiring is planned.
+`src/sim/fleet-health.js` (PBI 309) and composed live by
+`taxiService.resetScenario(...)` from the Home scenario reset in `src/main.js`
+(PBI 321: closes active rides with `SCENARIO_RESET`, releases claims, clears
+autopilots/actions/service poses, resets gates/ETA/passengers, invents no
+revenue, idempotent at the same tick). Menu/UI reset flows beyond Home remain
+planned.
 
 `reset({ tick, stats: 'RESET'|'PRESERVE', profiles: 'RESET'|'PRESERVE' })`
 rewinds the scenario coherently, monotonic tick preserved:
@@ -1366,8 +1474,10 @@ fixed tick and scene-free inputs, like `createRace(null)`):
   and cost penalties still need calibration before route/dispatch/ETA/tariff
   values are final.
 - Waypoint/marker visual art is not finalized (props pack beacons or billboards).
-- Key bindings `E`/`Z`/`U`/`N`/`K` are proposals and must be checked against the
-  `commands` map in `src/main.js` when implemented.
+- Mode action defaults `E`/`U`/`Z` are persisted/remappable via PBI 345 Settings
+  and consumed by live fleet-taxi takeover/return in `src/main.js` (PBI 321);
+  `N`/`K` remain unbound proposals (PBI 347) and must be checked against the
+  `commands` map before binding.
 - Turn/speed calibration for AI taxi stopping (2.4 m/s², 0.01 m tolerance) and
   pickup/dropoff thresholds should be validated against `src/sim/driver.js` and
   playtests; they are provisional service rules.

@@ -16,8 +16,10 @@ explanations and bounded notification feed in `src/sim/learning.js`; PBI 346
 adds the learning/profile panel, transient notification view, pure projections
 and host service/router/barrier adapters in `src/ui/learning-panel.js`
 composed by `src/main.js` over a real profile store, activation router, barrier,
-live loop and manual-tuning controller for the UI read/write flow. Live
-telemetry/fleet actor wiring and persistence remain planned.
+live loop and manual-tuning controller for the UI read/write flow. PBI 321
+wires live fleet-taxi MANUAL/LEARNING segment lifecycle and 20 Hz telemetry
+sampling through `src/sim/taxi-service.js`; full learning-pipeline consumption,
+live profile application/persistence and HUD mode indicator remain planned.
 
 Related documents: [Architecture](ARCHITECTURE.md) for the composition root and
 120 Hz loop, [Data formats](DATA_FORMATS.md) for pack/manifest conventions,
@@ -67,10 +69,12 @@ keeps at most three `role="status"` rows with throttled writes; foreign or
 old-epoch/segment events are shown as STALE without replacing current results.
 `src/main.js` composes the in-memory store, activation router, barrier host
 (with applied-learning base adoption), live loop and manual-tuning controller
-for the UI flow over the two hero vehicles; live telemetry-writer/fleet-actor
-wiring and persistence remain planned. The live loop consumes materialized
-segment reads and exposes a host `onActivationApplied` hook rather than
-mutating the PBI 296 barrier.
+for the UI flow over the two hero vehicles; PBI 321 adds live fleet-taxi
+MANUAL/LEARNING segment lifecycle and 20 Hz telemetry-writer intake through
+`src/sim/taxi-service.js`; full pipeline consumption, fleet-actor profile wiring
+and persistence remain planned. The live loop consumes materialized segment
+reads and exposes a host `onActivationApplied` hook rather than mutating the
+PBI 296 barrier.
 PBI 298 adds the pure `MANUAL_TUNING` slider foundation in
 `src/sim/manual-tuning.js` (`tests/manual-tuning.test.mjs`): drafts bound to
 `baseVersionId`, no-evidence deltas/versions, cancel/zero-difference/stale-base
@@ -78,7 +82,9 @@ refusals and epoch invalidation through the shared barrier without XP, missions
 or evidence writes. PBI 346 adds the real slider UI and confirmation flow in
 `src/ui/learning-panel.js` (cancel/no-difference/stale refusals and zero
 evidence/XP counters surfaced in `tests/learning-ui.test.mjs` and the browser
-probe); live telemetry/pipeline wiring and persistence remain planned. The
+probe); PBI 321 wires live fleet-taxi MANUAL/LEARNING telemetry segments and
+20 Hz samples, while full pipeline consumers, profile application and
+persistence remain planned. The
 only other mode-like activity in the base is the sprint race state
 (`free → countdown → racing → finish → free`) and the `?test` demo autopilot;
 neither is a learning mode.
@@ -99,8 +105,8 @@ All proposed paths are new; existing files are marked.
 | Module | Responsibility |
 | --- | --- |
 | `src/sim/estimators.js` (implemented foundation, PBI 295) | V1 per-key estimators for all 24 M keys, robust documented formulas, PBI 294 evidence/confidence use, closed refusal statuses/reasons, unpublished frozen candidates and catalog candidate-validation helpers (no blend, profile, queue or live wiring) |
-| `src/sim/learning.js` (implemented foundation, PBI 297) | Pure bounded serial job queue/worker, epoch-ledger recomposition, materialized closed-segment live loop adapter, activation publication coordination, persistent explanations and bounded notification feed; live `src/main.js`/UI/persistence wiring remains planned (the evidence ledger/confidence layer lives in `src/sim/evidence.js`, PBI 294; per-key estimators live in `src/sim/estimators.js`, PBI 295; pure blend/composition and profile-delta validation live in `src/sim/profiles.js`, PBI 296) |
-| `src/sim/telemetry.js` (implemented foundation, PBI 291) | Pure 20 Hz tick sample recorder, artifact filter, class normalization and bounded snapshot/restore; live mode/segment lifecycle hooks and closed-segment world composition remain planned |
+| `src/sim/learning.js` (implemented foundation, PBI 297) | Pure bounded serial job queue/worker, epoch-ledger recomposition, materialized closed-segment live loop adapter, activation publication coordination, persistent explanations and bounded notification feed; UI flow composed in `src/main.js` (PBI 346) and live fleet-taxi MANUAL/LEARNING telemetry capture exists (PBI 321), while full telemetry/pipeline consumption and persistence wiring remain planned (the evidence ledger/confidence layer lives in `src/sim/evidence.js`, PBI 294; per-key estimators live in `src/sim/estimators.js`, PBI 295; pure blend/composition and profile-delta validation live in `src/sim/profiles.js`, PBI 296) |
+| `src/sim/telemetry.js` (implemented foundation, PBI 291) | Pure 20 Hz tick sample recorder, artifact filter, class normalization and bounded snapshot/restore; PBI 321 hooks MANUAL/LEARNING fleet-taxi segment open/close and 20 Hz sampling in `src/sim/taxi-service.js`, while full closed-segment world composition/consumers remain planned |
 | `src/sim/segments.js` (implemented, PBI 291) | Frozen segment headers, `OPEN`/`CLOSED`/`INCOMPLETE` lifecycle, close reasons and segment-ID deduplication |
 | `src/sim/opportunities.js` (implemented foundation, PBI 292) | Pure bounded five-kind opportunity registry with stable IDs, one outcome per episode, truncation exclusion and cumulative denominators; monotone eligibility/reaction windows with closed refusal reasons, conservative observability checks and frozen read model; live producer/learning wiring remains planned |
 | `src/sim/evidence.js` (implemented foundation, PBI 294) | Bounded deterministic per-key evidence ledger from opportunities/windows/prefixes/episodes, sufficiency thresholds for estimators, effective observation count with frame/correlation folding, confidence states, quality, uncertainty and explicit contradictions; never publishes or creates jobs/profiles/versions; live wiring and full estimator/pipeline integration remain planned |
@@ -119,9 +125,11 @@ store or a second profile ledger.
 `Status: Partial` — pure control authority and the six mode transitions are
 implemented in `src/sim/modes.js` (PBI 290, tests `tests/modes.test.mjs`),
 including the single `PLAYER` seat, same-tick segment records, `learningEligible`
-frozen at segment open and host input gates; `src/main.js` steps the passive
-controller on the fixed tick. Telemetry capture, the learning pipeline, worker
-queue, profiles and the visible HUD indicator remain planned.
+frozen at segment open and host input gates; `src/main.js` steps the controller
+on the fixed tick and (PBI 321) wires live fleet-taxi MANUAL/LEARNING takeover
+and segment telemetry capture through `src/sim/taxi-service.js` (20 Hz samples
+with real pose/input/ride phase). The closed-segment learning pipeline consumer,
+worker queue, profile application and visible HUD indicator remain planned.
 
 The three modes describe who supplies the driving command and whether the
 segment may produce learning evidence:
@@ -816,7 +824,9 @@ PBI 346 implements the UI projections, accessible explanation/profile panel and
 notification view in `src/ui/learning-panel.js` (`tests/learning-ui.test.mjs`,
 `tools/probe-learning-ui.mjs`), fed only by real pipeline/publication results.
 The display rules below are verified in Node and in the headless browser probe;
-live telemetry producers/fleet actors and persistence wiring remain planned.
+PBI 321 adds live fleet-taxi MANUAL/LEARNING segment and 20 Hz telemetry
+capture; full telemetry pipeline producers, fleet-actor profile application and
+persistence wiring remain planned.
 
 ### Persistent explanation
 
@@ -968,16 +978,20 @@ Suggested implementation order (`src/sim/parameters.js`,
 sufficiency thresholds, evidence ledger, confidence layer, pure V1 per-key
 estimators/candidate validation, pure blend/profile store/activation/barrier
 primitives, serial worker/live feedback feed, manual-tuning drafts and the
-learning/profile UI; live telemetry/fleet/persistence wiring remains planned):
+learning/profile UI; PBI 321 adds live fleet-taxi MANUAL/LEARNING segment and
+20 Hz telemetry capture, while full pipeline/fleet-profile/persistence wiring
+remains planned):
 
 1. **Catalog + base adapters** (`src/sim/parameters.js`, existing): exposes the
    80-key schema from [Parameters](PARAMETERS.md) with 24 V1 M definitions, 56
    reserved R slots, units, ranges, evidence semantics, safety caps and support
    status derived from a capability registry.
-2. **Telemetry + segment lifecycle** (`proposed: src/sim/telemetry.js`): fixed
-   120 Hz tick samples, opportunity registry, eligibility windows, artifact
-   filter, normalization, compaction and mode/segment events. Wire segment
-   open/close from accepted mode transitions in `src/main.js`.
+2. **Telemetry + segment lifecycle** (`src/sim/telemetry.js`, PBI 291; PBI 321
+   live fleet-taxi hook): fixed 120 Hz tick samples, opportunity/eligibility
+   windows, artifact filter, normalization, compaction and mode/segment events.
+   PBI 321 opens/closes MANUAL/LEARNING fleet-taxi segments from accepted mode
+   transitions and records 20 Hz samples via `src/sim/taxi-service.js`; full
+   closed-segment pipeline consumption remains planned.
 3. **Evidence + estimators** (`src/sim/evidence.js` implemented foundation for
    the evidence ledger, sufficiency thresholds, effective count/confidence and
    contradictions, PBI 294; `src/sim/estimators.js` implemented foundation PBI
@@ -1013,7 +1027,9 @@ learning/profile UI; live telemetry/fleet/persistence wiring remains planned):
    `?test` as `window.sim` only), and keep cross-domain state in
    `src/core/runtime.js`. PBI 346 composes the in-memory profile store,
    activation router, barrier host, live loop and manual controller for the UI
-   flow and F2 panel; live telemetry/fleet actor wiring remains planned. No
+   flow and F2 panel; PBI 321 adds live fleet-taxi MANUAL/LEARNING segment and
+   20 Hz telemetry intake through `taxi-service`; full pipeline/fleet-profile
+   wiring remains planned. No
    module may build itself on import or use banned globals.
 8. **Verification**: unit/scenario tests for deterministic evidence, nominal and
    edge-case estimators, calibration/inverse recovery with known profiles,

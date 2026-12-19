@@ -28,6 +28,9 @@ import { createEventBus, createScheduler } from './sim/events.js';
 import { createControlAuthority } from './sim/modes.js';
 import { createPassengerState } from './sim/passengers.js';
 import { createServiceZones } from './sim/service-zones.js';
+import { createLiveTaxiService, classifyHostModeAction } from './sim/taxi-service.js';
+import { baseYawToMapHeading } from './sim/autonomy/road-context.js';
+import { createDefaultRideDemandPlan } from './sim/ride-demand.js';
 import { createCity } from './world/city.js';
 import { createArcology } from './world/arcology.js';
 import { createTidal } from './world/tidal.js';
@@ -239,14 +242,9 @@ await stage('OPENING THE GARAGE', 0.7);
 const life = createLife(scene, { mode: 'actors' });
 const race = createRace(scene);
 const taxiMarkers = createTaxiMarkers(scene);
-let passengerZones = null;
-const passengerZonePort = {
-  zone(zoneId) { return (passengerZones ??= createServiceZones()).zone(zoneId); },
-  anchor(zoneId) { return (passengerZones ??= createServiceZones()).anchor(zoneId); },
-  zones() { return (passengerZones ??= createServiceZones()).zones(); },
-};
+const serviceZones = createServiceZones();
 const passengers = createPassengerState({
-  serviceZones: passengerZonePort,
+  serviceZones,
   sessionId: 'session:local',
   tick: 0,
 });
@@ -256,7 +254,12 @@ const sound = createSound();
 const effects = createEffects(scene, camera);
 let lighting;
 let driver = createDriver(0);
+let activeDriver = driver;
 let state = driver.state;
+let taxiDrive = null;
+let hostTaxiVehicleId = null;
+let releaseTaxiSeat = false;
+let taxiService = null;
 driver.reset(-3, 68, 0);
 
 const controls = { gas: 0, brake: 0, turn: 0, handbrake: 0 };
@@ -545,9 +548,52 @@ function notice(s, time = 2) {
   toastTime = time;
 }
 
-function resetAt(pos) {
-  driver.reset(pos.x, pos.z, pos.yaw);
+function seedDriverFromActor(targetDriver, actor) {
+  targetDriver.reset(actor.x, actor.z, actor.yaw);
+  const s = targetDriver.state;
+  const speed = Math.max(0, Number.isFinite(actor.speedMps) ? actor.speedMps : 0);
+  s.x = actor.x;
+  s.z = actor.z;
+  s.yaw = actor.yaw;
+  s.speed = speed;
+  s.vx = Math.sin(actor.yaw) * speed;
+  s.vz = -Math.cos(actor.yaw) * speed;
+  s.yawRate = 0;
+  s.steer = 0;
+  s.angle = 0;
+  return s;
+}
+
+function clearTaxiDrive() {
+  if (!taxiDrive) return;
+  const previousDrive = taxiDrive;
+  taxiDrive = null;
+  activeDriver = driver;
   state = driver.state;
+  if (previousDrive.prevCam !== undefined) params.cam = previousDrive.prevCam;
+  snap = true;
+  orbit = lift = 0;
+  Object.assign(previous, state);
+  Object.assign(display, state);
+  car.root.visible = true;
+}
+
+function releaseFleetTaxiForHost() {
+  const id = taxiDrive?.vehicleId ?? hostTaxiVehicleId;
+  if (!id) return;
+  try {
+    fleetActors?.returnToAuto?.(id, { tick: fleetActors.nextTick });
+  } catch {
+    // host release is best effort; scenario reset still clears ride/claim state
+  }
+  releaseTaxiSeat = true;
+  hostTaxiVehicleId = null;
+  clearTaxiDrive();
+}
+
+function resetAt(pos) {
+  activeDriver.reset(pos.x, pos.z, pos.yaw);
+  state = activeDriver.state;
   snap = true;
   orbit = lift = 0;
   combo = comboGrace = 0;
@@ -556,6 +602,37 @@ function resetAt(pos) {
 }
 
 function recover() {
+  const fleetSeatId = fleetActors?.playerVehicleId ?? null;
+  const fleetSeat = fleetSeatId ? fleetActors.get(fleetSeatId) : null;
+  const fleetSeatTaxi = !!(fleetSeat && fleetSeat.driverKind === 'TAXI'
+    && fleetSeat.controlMode !== 'AUTO');
+  if ((taxiDrive || fleetSeatTaxi) && taxiService) {
+    const vehicleId = taxiDrive?.vehicleId ?? fleetSeatId;
+    const pose = taxiDrive
+      ? { x: state.x, z: state.z, yaw: state.yaw, speedMps: Math.abs(state.speed) }
+      : { x: fleetSeat.x, z: fleetSeat.z, yaw: fleetSeat.yaw, speedMps: Math.abs(fleetSeat.speedMps) };
+    const result = taxiService.recoverVehicle(vehicleId, { tick: Math.max(0, simTick - 1), pose });
+    if (result && result.ok) {
+      const safe = result.safePoint;
+      if (taxiDrive) {
+        const target = seedDriverFromActor(taxiDrive.driver, {
+          x: safe.x,
+          z: safe.z,
+          yaw: safe.yaw,
+          speedMps: 0,
+        });
+        state = target;
+        Object.assign(previous, state);
+        Object.assign(display, state);
+      }
+      snap = true;
+      orbit = lift = 0;
+      notice(result.closed ? 'RECOVERED · RIDE CLOSED' : 'RECOVERED');
+    } else {
+      notice('RECOVERY ' + (result?.reason || 'REFUSED'));
+    }
+    return;
+  }
   if (race.mode !== 'free' && race.mode !== 'finish') { resetAt(race.respawn()); return; }
   const nearest = (x) => clamp(Math.round(x / 120) * 120, -600, 600);
   const x = nearest(state.x);
@@ -614,6 +691,43 @@ settings.subscribe((event) => {
 });
 
 function requestModeAction(action) {
+  const fleetSeat = fleetActors?.playerVehicleId ?? null;
+  const seatIsFleetTaxi = !!(fleetSeat
+    && fleetActors?.get(fleetSeat)?.driverKind === 'TAXI');
+  const selected = fleetActors?.selectedVehicleId ?? null;
+  const selectedTaxi = !!(selected
+    && fleetActors?.get(selected)?.driverKind === 'TAXI');
+  const hostMode = classifyHostModeAction(action);
+  if (taxiService && fleetActors && race.mode === 'free' && !studio.active && !cinema) {
+    if (seatIsFleetTaxi) {
+      if (hostMode === 'returnToAuto' || hostMode === 'leaveLearning') {
+        const returnToAuto = hostMode === 'returnToAuto';
+        const result = returnToAuto
+          ? taxiService.returnToAuto(fleetSeat, { tick: fleetActors.nextTick })
+          : taxiService.takeover(fleetSeat, { mode: 'MANUAL', tick: fleetActors.nextTick });
+        if (result.ok && returnToAuto) hostTaxiVehicleId = null;
+        notice(result.ok
+          ? (returnToAuto ? 'RETURN TO AUTO' : 'LEAVE LEARNING')
+          : 'MODE ' + (result.reason || 'REFUSED'));
+        return result;
+      }
+      if (hostMode === 'takeManual' || hostMode === 'requestLearning') {
+        const mode = hostMode === 'requestLearning' ? 'LEARNING' : 'MANUAL';
+        if (mode === 'LEARNING') modes.setLearningEligibility?.(fleetSeat, true);
+        const result = taxiService.takeover(fleetSeat, { mode, tick: fleetActors.nextTick });
+        if (result.ok) hostTaxiVehicleId = fleetSeat;
+        notice(result.ok ? (SETTINGS_ACTION_LABELS[action] || action).toUpperCase() : 'MODE ' + (result.reason || 'REFUSED'));
+        return result;
+      }
+    } else if (selectedTaxi && (hostMode === 'takeManual' || hostMode === 'requestLearning')) {
+      const mode = hostMode === 'takeManual' ? 'MANUAL' : 'LEARNING';
+      if (mode === 'LEARNING') modes.setLearningEligibility?.(selected, true);
+      const result = taxiService.takeover(selected, { mode, tick: fleetActors.nextTick });
+      if (result.ok) hostTaxiVehicleId = selected;
+      notice(result.ok ? (SETTINGS_ACTION_LABELS[action] || action).toUpperCase() : 'MODE ' + (result.reason || 'REFUSED'));
+      return result;
+    }
+  }
   const seat = modes.seat;
   const vehicleId = (seat && seat.vehicleId)
     || modes.activeVehicleId
@@ -679,7 +793,16 @@ function action(a, dir = 1) {
     idle = true;
     origin = clock;
     serpent = 0;
-    passengers.reset({ tick: simTick, reason: 'SCENARIO_RESET' });
+    if (taxiDrive) releaseFleetTaxiForHost();
+    if (taxiService) {
+      try {
+        taxiService.resetScenario({ tick: Math.max(0, simTick - 1), stats: 'RESET', profiles: 'RESET' });
+      } catch {
+        // reset failure leaves the authoritative scenario state untouched
+      }
+    } else {
+      passengers.reset({ tick: simTick, reason: 'SCENARIO_RESET' });
+    }
     resetAt({ x: -3, z: 68, yaw: 0 });
     pause(false);
     return;
@@ -689,6 +812,7 @@ function action(a, dir = 1) {
   if (a === 'atlas') { atlas.toggle(); return; }
   if (a === 'resume') { pause(false); return; }
   if (a === 'race' || a === 'demo') {
+    if (taxiDrive) releaseFleetTaxiForHost();
     started = true;
     idle = false;
     serpent = 0;
@@ -716,8 +840,11 @@ function action(a, dir = 1) {
     if (a === 'weather') settings.setPreference('weather', params.weather);
     if (a === 'vehicle') {
       if (race.mode !== 'free') race.stop();
+      if (taxiDrive) releaseFleetTaxiForHost();
       autopilot = false;
       driver = createDriver(params.vehicle);
+      activeDriver = driver;
+      state = driver.state;
       resetAt(state);
       params.color = params.vehicle ? 1 : 0;
       useCar();
@@ -961,8 +1088,74 @@ function advance(dt) {
   while (dtBank >= step) {
     Object.assign(previous, state);
     scheduler.advance(simTick);
-    modes.step(simTick);
+    const modeStep = modes.step(simTick);
     if (fleetActors) fleetActors.step(simTick);
+    const fleetSeatId = fleetActors ? fleetActors.playerVehicleId : null;
+    const fleetSeatActor = fleetSeatId ? fleetActors.get(fleetSeatId) : null;
+    const fleetTaxiSeat = !!(fleetSeatActor && fleetSeatActor.driverKind === 'TAXI'
+      && fleetSeatActor.controlMode !== 'AUTO');
+    if (releaseTaxiSeat && !fleetTaxiSeat) releaseTaxiSeat = false;
+    if (!fleetTaxiSeat && hostTaxiVehicleId !== null) hostTaxiVehicleId = null;
+    if (fleetTaxiSeat && hostTaxiVehicleId === fleetSeatId && !releaseTaxiSeat) {
+      if (!taxiDrive || taxiDrive.vehicleId !== fleetSeatId) {
+        if (taxiDrive) clearTaxiDrive();
+        const fleetDriver = createDriver(fleetSeatActor.classId === 'compact' ? 1 : 0);
+        seedDriverFromActor(fleetDriver, fleetSeatActor);
+        taxiDrive = { vehicleId: fleetSeatId, driver: fleetDriver, prevCam: params.cam, skipStep: true };
+        activeDriver = fleetDriver;
+        state = fleetDriver.state;
+        if (params.cam === 2 || params.cam === 3 || params.cam === 5) params.cam = 0;
+        snap = true;
+        orbit = lift = 0;
+        Object.assign(previous, state);
+        Object.assign(display, state);
+        notice('TAXI ' + fleetSeatActor.controlMode);
+      }
+    } else if (taxiDrive) {
+      clearTaxiDrive();
+    }
+    if (taxiDrive) {
+      if (taxiDrive.skipStep) {
+        taxiDrive.skipStep = false;
+      } else {
+        let manualOpponents = life.traffic;
+        if (race.mode !== 'free') {
+          hybrid.length = 0;
+          hybrid.push(...life.traffic, ...race.ai);
+          manualOpponents = hybrid;
+        }
+        if (!cinema && race.mode !== 'countdown' && race.mode !== 'finish') {
+          taxiDrive.driver.step(step, controls, wet, manualOpponents);
+        }
+        const taxiState = taxiDrive.driver.state;
+        taxiService?.driveManual?.(taxiDrive.vehicleId, {
+          x: taxiState.x,
+          z: taxiState.z,
+          yaw: taxiState.yaw,
+          headingRad: baseYawToMapHeading(taxiState.yaw),
+          speedMps: Math.abs(taxiState.speed),
+          vx: taxiState.vx,
+          vz: taxiState.vz,
+        });
+      }
+    }
+    if (taxiService) {
+      taxiService.step(simTick, {
+        modeStep,
+        playerPose: {
+          x: state.x,
+          z: state.z,
+          yaw: state.yaw,
+          vx: state.vx,
+          vz: state.vz,
+          speed: state.speed,
+        },
+        playerInputs: {
+          rawInput: { ...controls },
+          command: { ...controls },
+        },
+      });
+    }
     life.syncActorView?.(camera);
     if (race.mode !== 'free') {
       hybrid.length = 0;
@@ -971,10 +1164,12 @@ function advance(dt) {
     } else {
       opponents = life.traffic;
     }
-    if (autopilot && race.mode === 'racing') Object.assign(controls, pursue(params.vehicle, race, state, wet));
-    if (!cinema && race.mode !== 'countdown' && race.mode !== 'finish') driver.step(step, controls, wet, opponents);
+    if (!taxiDrive) {
+      if (autopilot && race.mode === 'racing') Object.assign(controls, pursue(params.vehicle, race, state, wet));
+      if (!cinema && race.mode !== 'countdown' && race.mode !== 'finish') driver.step(step, controls, wet, opponents);
+    }
     race.update(step, state, life.traffic, wet);
-    passengers.sync(simTick);
+    if (!taxiService) passengers.sync(simTick);
     if (learningService) learningService.tick(simTick);
     if (learningNotifications) learningNotifications.sync(simTick);
     simTick += 1;
@@ -1018,6 +1213,7 @@ function sync(dt) {
   }
   car.root.position.set(display.x, 0, display.z);
   car.root.rotation.y = -display.yaw;
+  car.root.visible = !taxiDrive;
   car.update(race.mode === 'finish' ? 0 : dt, display, wet);
   if (!studio.active) updateCamera(dt);
   else {
@@ -1067,6 +1263,7 @@ const api = {
   action,
   pause,
   notice,
+  requestModeAction,
   controls,
   keys,
   get state() { return state; },
@@ -1077,6 +1274,8 @@ const api = {
   get autopilot() { return autopilot; },
   get modes() { return modes; },
   get fleetActors() { return fleetActors; },
+  get taxiService() { return taxiService; },
+  get taxiDrive() { return taxiDrive ? { vehicleId: taxiDrive.vehicleId } : null; },
   get trafficAdapter() { return life.adapter; },
   get passengers() { return passengers; },
   get passengerMarkers() { return taxiMarkers; },
@@ -1100,6 +1299,9 @@ const api = {
       passengerReset: passengerFrame ? passengerFrame.reset : false,
       passengerMarkers: markerStats.visibleMarkers,
       passengerMarkerPool: markerStats.poolSize,
+      taxiRidesActive: taxiService ? taxiService.stats().activeRides : 0,
+      taxiMode: taxiDrive ? (modes.seat?.mode ?? null) : (modes.seat?.mode ?? 'AUTO'),
+      taxiRevenueMinorUnits: taxiService ? taxiService.stats().revenueMinorUnits : null,
     };
   },
 };
@@ -1185,6 +1387,9 @@ fleetActors = createFleetActors({
   authority: modes,
   playerId: 'player:local',
   avoid: [{ x: -3, z: 68, radiusM: 3.5 }],
+  map: serviceZones.map,
+  graph: serviceZones.graph,
+  planner: serviceZones.createPlanner(),
   styleResolver: (versionId, profileId) => {
     if (profileId !== learningProfileId) return null;
     const version = learningStore.getVersion(versionId);
@@ -1192,6 +1397,48 @@ fleetActors = createFleetActors({
   },
 });
 life.setFleetActors(fleetActors);
+const taxiFleetPort = {
+  registry: fleetActors.registry,
+  vehicle: (vehicleId) => fleetActors.get(vehicleId),
+  playerVehicleId: () => fleetActors.playerVehicleId,
+  applyServicePose: (vehicleId, pose) => fleetActors.applyServicePose(vehicleId, pose),
+  releaseServicePose: (vehicleId, tick) => fleetActors.releaseServicePose(vehicleId, { tick }),
+  setServiceState: (vehicleId, state) => fleetActors.setServiceState(vehicleId, state),
+  reconcileManual: (vehicleId, pose) => fleetActors.reconcile(vehicleId, {
+    tick: pose.tick,
+    positionM: [pose.x, 0, pose.z],
+    headingRad: pose.headingRad,
+    speedMps: Math.abs(pose.speedMps),
+  }),
+  takeover: (vehicleId, takeoverOptions) => fleetActors.takeover(vehicleId, takeoverOptions),
+  returnToAuto: (vehicleId, returnOptions) => fleetActors.returnToAuto(vehicleId, returnOptions),
+  resetHealthMirror: (resetOptions) => fleetActors.resetScenario(resetOptions),
+  mirrorHealthFact: (taxiId, fact, factOptions) => fleetActors.applyHealthFact(taxiId, fact, factOptions),
+  lastTransitions: () => fleetActors.lastStepTransitions,
+};
+const liveDemandPlan = createDefaultRideDemandPlan({
+  scenarioId: 'shuto-live',
+  domainId: 'service-zones:shuto-grid-120',
+  seed: 0,
+  namespace: 'shuto',
+  windowCount: 8,
+  requestsPerWindow: 1,
+  firstSpawnTick: 120,
+  windowSpanTicks: 600,
+});
+taxiService = createLiveTaxiService({
+  serviceZones,
+  registry: fleetActors.registry,
+  fleet: taxiFleetPort,
+  passengers,
+  demandPlan: liveDemandPlan,
+  namespace: 'shuto',
+  sessionId: 'session:local',
+  worldEpoch: 0,
+  playerId: 'player:local',
+  profileId: learningProfileId,
+  engineVersion: learningEngineVersion,
+});
 const learningFleetStates = new Map([
   ['vehicle:hero:0', { tick: 0, controlMode: 'AUTO', appliedProfileVersion: learningBaseVersionId }],
   ['vehicle:hero:1', { tick: 0, controlMode: 'AUTO', appliedProfileVersion: learningBaseVersionId }],
@@ -1360,7 +1607,7 @@ const missionsTutorial = createTutorial({});
 const missionsDaily = createDailyMissions({ playerId: missionsPlayerId });
 const missionsDailyBinding = missionsDaily.activate({ sessionId: 'session:local', worldEpoch: 0 });
 if (missionsDailyBinding.ok) {
-  const zonesDomain = (passengerZones ??= createServiceZones());
+  const zonesDomain = serviceZones;
   const dailyCapabilities = {
     controls: ['AUTO', 'MANUAL', 'LEARNING'],
     vehicleClasses: ['sedan', 'compact'],
@@ -1386,7 +1633,7 @@ if (missionsDailyBinding.ok) {
   }
 }
 const challengesWorld = () => {
-  const zonesDomain = (passengerZones ??= createServiceZones());
+  const zonesDomain = serviceZones;
   const zones = zonesDomain.zones();
   const pickups = zonesDomain.pickupZones();
   const dropoffs = zonesDomain.dropoffZones();
@@ -1438,7 +1685,7 @@ const missionsDirector = createChallengeDirector({
   seed: 20261217,
   routePort: {
     probeRoute(request) {
-      const zonesDomain = (passengerZones ??= createServiceZones());
+      const zonesDomain = serviceZones;
       const from = request && request.pickupZone ? request.pickupZone.zoneId : null;
       const to = request && request.dropoffZone ? request.dropoffZone.zoneId : null;
       if (!from || !to) return null;

@@ -168,9 +168,11 @@ artifacts/                 ignored smoke-test output (smoke.png)
    authoritative `fleetActors` (24 taxis + 40 civilians) is composed after the
    learning store and attached with `life.setFleetActors(fleetActors)` before
    the first `sync(0)`/paint; ambient fallback lanes are never initialized in
-   this mode. The passenger read model keeps `setLifecycle()` for the PBI 321
-   live ride composition and lazy-creates the deterministic service zones only
-   when a ride needs anchor lookup.
+   this mode. `createLiveTaxiService` (PBI 321) is then constructed over the
+   shared service zones, registry, fleet port and passenger read model (which
+   attaches `setLifecycle(lifecycle)`), with an explicit 8-window x 1-request x
+   600-tick live demand calibration; the fixed loop steps `fleetActors`, host
+   manual taxi + `taxiService`, then actor view sync and the hero driver.
 8. `weather(0)`, `sync(0)`, `createSunStudy(...)`, initial full probe
    `takeProbe(true)`, first paint, loading overlay fade.
 9. During the first painted frame the `sim` API is assigned and copied onto
@@ -205,15 +207,17 @@ reads the same overlay state.
   urgent invalidations and a 6-tick decision cache), `modes` (pure control
   authority: six `AUTO`/`MANUAL`/`LEARNING` transitions, single `PLAYER` seat,
   same-tick segment records, remappable abstract actions, host input gates,
-  optional `CONTROL_MODE_CHANGED` bus events; composed passively in
+  optional `CONTROL_MODE_CHANGED` bus events; composed in
   `src/main.js`, whose host keys resolve remapped mode actions through
-  persisted settings), `segments` (PBI 291: frozen segment headers, `OPEN`/`CLOSED`/
+  persisted settings and (PBI 321) drive live fleet-taxi takeover/return),
+  `segments` (PBI 291: frozen segment headers, `OPEN`/`CLOSED`/
   `INCOMPLETE` lifecycle, closed close reasons, identity-change classification
   and bounded segment-ID deduplication), `telemetry` (PBI 291: bounded 20 Hz
   columnar tick sample recorder with explicit overflow policies and
   snapshot/restore, artifact filter with explicit usable prefixes/degrees and
-  vehicle-class normalization with `CAPABILITY_LIMITED` lower bounds; not yet
-  wired to the live frame loop), `opportunities` (PBI 292: pure bounded
+  vehicle-class normalization with `CAPABILITY_LIMITED` lower bounds; PBI 321
+  hooks live fleet-taxi MANUAL/LEARNING segment open/close and 20 Hz sampling
+  through `src/sim/taxi-service.js`), `opportunities` (PBI 292: pure bounded
   five-kind opportunity registry with deterministic stable IDs, one outcome per
   episode, truncation exclusion and cumulative denominators, plus monotone
   eligibility/reaction windows, closed observability/camera-cone checks,
@@ -365,25 +369,28 @@ reads the same overlay state.
   tests, `src/main.js` composition remains planned), `service-zones` (PBI 313:
   deterministic grid-aligned taxi service zones with exclusions, lane anchors,
   pairwise/circulation routes, caller-owned `createPlanner()` and explicit
-  closed no-access reports as frozen pure data; not yet wired into the frame
-  loop), `ride-demand` (PBI 314: deterministic ride request schedule
-  and default 8 x 8 live plan, semantic request IDs, pre-allocation validation
-  over service zones and the route planner, bounded 64-entry FIFO queue with
-  `REJECT_NEWEST` overflow, closed rejection reasons, stats/snapshot/reset;
-  never selects taxis or creates rides and not yet wired live), and
-  `dispatcher` (PBI 315: real planner cost to pickup with both assignment legs
+  closed no-access reports as frozen pure data; shared live service zones used
+  by `src/sim/taxi-service.js`), `ride-demand` (PBI 314: deterministic ride
+  request schedule and default 8 x 8 plan, semantic request IDs, pre-allocation
+  validation over service zones and the route planner, bounded 64-entry FIFO
+  queue with `REJECT_NEWEST` overflow, closed rejection reasons,
+  stats/snapshot/reset; never selects taxis or creates rides; composed live by
+  `src/sim/taxi-service.js` with an explicit 8 x 1 x 600-tick calibration plan),
+  and `dispatcher` (PBI 315: real planner cost to pickup with both assignment legs
   replanned, availability/player-driven/civilian filtering through the fleet
   registry and fleet-health ports, stable `vehicleId` tie-break, FIFO head
   blocking and permanent `TRIP_UNREACHABLE` rejection, idempotent claims and
   releases with the closed release-reason/next-status table, bounded
   release/rejection journals, per-step assignment/route-search budgets, player
-  claim policy and reset/dispose; pure module not yet wired live), and
+  claim policy and reset/dispose; composed live by `src/sim/taxi-service.js` on
+  the 12-tick cadence with `keepPlayerClaims: true`), and
   `ride-fsm` (PBI 316: pure closed ride lifecycle over the dispatcher
   claim/release port: TO_PICKUP -> PICKUP -> TO_DROPOFF -> DROPOFF -> COMPLETED
   plus FAILED/CANCELLED with closed reasons, stable ride/transition IDs, eventId
   replay/conflict idempotency, monotonic ticks, exact terminal claim release,
   verified active-only snapshot/restore, bounded limits, reset/dispose and
-  fleet-health lifecycle port compatibility; not yet wired live), and
+  fleet-health lifecycle port compatibility; composed live by
+  `src/sim/taxi-service.js`), and
   `economy-clock` (PBI 322: pure deterministic simulated economic clock and
   reporting calendar at fixed 120 Hz - 1,200 s / 144,000-tick day and 30-day /
   4,320,000-tick month, closed day/month rollover events, host pause/focus/
@@ -394,15 +401,17 @@ reads the same overlay state.
   versioned SDA tariff schedules with exact BigInt per-term closed rounding,
   real-lane planned-route distance helper, frozen quote snapshot at accept that
   survives detours/waiting/new tariff versions, civilian rejection before
-  quoting, versioned service fee and verified bounded snapshot/restore; not yet
-  wired live), `economy-ledger` (PBI 323: pure commercial settlement ledger over
+  quoting, versioned service fee and verified bounded snapshot/restore;
+  composed live for taxi rides by `src/sim/taxi-service.js`), `economy-ledger`
+  (PBI 323: pure commercial settlement ledger over
   frozen quotes and terminal ride facts with idempotency key
   `ride-settled:<rideId>`, COMPLETED fare collected once, FAILED/passenger-less
   CANCELLED zero net revenue plus explicit signed full-refund adjustments,
   passenger CANCELLED versioned service fee, civilian rejection,
   `SCENARIO_RESET` skip, duplicate no-write, signed `applyAdjustment`, bounded
   FIFO settlements/adjustments/idempotency registries, incremental totals with
-  `historyScans: 0` and verified snapshot/restore; not yet wired live),
+  `historyScans: 0` and verified snapshot/restore; composed live for taxi ride
+  settlement by `src/sim/taxi-service.js`),
   `reviews` (PBI 324: pure deterministic simulated 0–5 customer review store
   with versioned `reviews-v1` coefficients and `HALF_UP` integer rating,
   deterministic FNV-1a preference seed from `(rideId, customerId)`, exact
@@ -450,7 +459,8 @@ reads the same overlay state.
   movement/gap/stale tick, closed reason/check order, one-shot
   ARRIVED/PICKUP_COMPLETE/ARRIVED_DROPOFF/DROPOFF_COMPLETE events with stable
   IDs, exact claim release at dropoff, retained duplicate replay, reset/dispose
-  and bounded limits; not yet wired live), `eta-progress` (PBI 318: pure
+  and bounded limits; composed live by `src/sim/taxi-service.js`),
+  `eta-progress` (PBI 318: pure
   ETA interval and forward-only certified route progress over the ride FSM, lane
   graph/planner and service-zone anchors: planned lane-time distribution from
   stored `costSeconds`, junction gaps as distance without planned time, closed
@@ -458,21 +468,29 @@ reads the same overlay state.
   instantaneous speed, 4 m reprojection window/direction guards, monotonic
   progress with earlier/ambiguous-segment refusal, closed reasons, planner
   signature/stage-load freshness, `ARRIVED`/terminal handling, bounded
-  active/last estimates and `referenceDuration` read model; not yet wired live),
+  active/last estimates and `referenceDuration` read model; composed live by
+  `src/sim/taxi-service.js`),
   `passengers` (PBI 319: pure passenger phase/occupancy/visibility read model
   from the ride FSM/service-zone ports with stable P/S/D marker descriptors,
   missing-zone/anchor omissions, foreign-taxi refusal, duplicate-passenger
   guard, terminal final text/single reset frame and a pooled marker controller
   with a 5-command frame budget; consumed by `world/taxi-markers.js` and
-  minimally wired in `src/main.js`, while live ride events composition remains
-  PBI 321), and `taxi-autopilot` (PBI 320: pure autonomous taxi route follower
+  `src/main.js` and driven live by `src/sim/taxi-service.js`), and
+  `taxi-autopilot` (PBI 320: pure autonomous taxi route follower
   over the real planner/lane geometry with 2.4 m/s? anchor approach, 0.01 m
   stop tolerance, real gate dwell, dropoff route resume, live-rules signals/
   STOP/priority/yield, blocked planner reroute/recovery reporting without
   teleport, ambient resume on terminal, deterministic 120 Hz stepping and a
-  bounded frozen read model; live main/fleet composition remains PBI 321 and
-  `src/sim/autopilot.js` stays the separate race/demo helper; not yet wired
-  live).
+  bounded frozen read model; composed live by `src/sim/taxi-service.js` for
+  AUTO rides on the authoritative fleet actor pose, and `src/sim/autopilot.js`
+  stays the separate race/demo helper), and `taxi-service` (PBI 321: live
+  service composition `createLiveTaxiService` over explicit fleet port,
+  registry, service zones, demand/dispatcher/FSM/gates/ETA/health/autopilot/
+  passengers/tariff/ledger/telemetry: 120 Hz step, 12-tick dispatch, physical
+  gates for AUTO/MANUAL/LEARNING, terminal settlement, mode segment telemetry,
+  selected-taxi takeover/return continuity, recovery with passenger
+  `RECOVERED_WITH_PASSENGER` once with zero revenue, idempotent scenario reset
+  with `SCENARIO_RESET` and no invented revenue; exposed on `sim.taxiService`).
 - **world** — `city` (retail fabric, 4096² procedural atlas, plots), `streets`
   (kerbs, sidewalks, signals, vending, viaduct, 2048² street atlas), `arcology`
   (Senbon/Suiren towers, arcades, skybridges), `tidal` (cliffs, canal, cascades,
@@ -501,8 +519,7 @@ reads the same overlay state.
   transient `role="status"` notification view, pure projections, activation
   router and barrier-adoption host; open-only 10 Hz refresh, zero global
   listeners; composed in `src/main.js` over the in-memory store/loop/manual
-  controller for the UI flow, while live telemetry/fleet actors and persistence
-  remain planned), `missions-panel` (PBI 350: accessible missions/tutorial/
+  controller for the UI flow; live fleet-taxi MANUAL/LEARNING telemetry capture and fleet-actor service poses exist since PBI 321, while full telemetry/fleet-profile consumption and persistence remain planned), `missions-panel` (PBI 350: accessible missions/tutorial/
   daily/progress/challenges dialog), `economy-hud` (PBI 348: live simulated
   day/month `role="status"` strip with <=10 Hz changed-line writes, zero
   listeners, structural zero history/ledger scans), `kpi-panel` (PBI 348:

@@ -950,6 +950,7 @@ export function createFleetActors(options = {}) {
       lastLeader: null,
       routeSamples: 1,
       spawnedAtTick: tick,
+      externalDriver: false,
       routeReplannedLast: false,
       lateralPhase: seed % FLEET_ACTORS_LIMITS.decisionPeriodTicks,
       lastLateralTick: null,
@@ -1804,6 +1805,7 @@ export function createFleetActors(options = {}) {
   }
 
   function applyReturnPlan(actor, tick, fallbackPlan = null) {
+    actor.externalDriver = false;
     let plan = analyzeReturn(actor, tick);
     if (!plan.ok && fallbackPlan && fallbackPlan.ok) plan = fallbackPlan;
     if (!plan.ok) {
@@ -1926,6 +1928,7 @@ export function createFleetActors(options = {}) {
           ? (targetMode === 'MANUAL' ? MODE_ACTION.TAKE_MANUAL : MODE_ACTION.REQUEST_LEARNING)
           : (targetMode === 'MANUAL' ? MODE_ACTION.LEAVE_LEARNING : MODE_ACTION.REQUEST_LEARNING);
         actor.controlMode = targetMode;
+        actor.externalDriver = false;
         actor.suspendedAtTick = tick;
         actor.resumedAtTick = null;
         actor.currentDecision = null;
@@ -2131,6 +2134,7 @@ export function createFleetActors(options = {}) {
       suspendedAtTick: actor.suspendedAtTick,
       resumedAtTick: actor.resumedAtTick,
       lastReconcileTick: actor.lastReconcileTick,
+      externalDriver: actor.externalDriver === true,
       routeReplannedLast: actor.routeReplannedLast === true,
       trajectoryCompiled: actor.trajectory !== null,
       seed: actor.seed,
@@ -2556,6 +2560,7 @@ export function createFleetActors(options = {}) {
     actor.headingRad = headingRad;
     actor.yaw = mapHeadingToBaseYaw(headingRad);
     actor.speedMps = cleanZero(speedMps);
+    actor.externalDriver = false;
     actor.lastReconcileTick = tick;
     if (tick === actor.tick + 1) actor.pendingReconcileTick = tick;
     const projection = graph.locateLane(
@@ -2625,6 +2630,159 @@ export function createFleetActors(options = {}) {
     }
     actor.service = copyPlain(serviceState);
     return allow({ vehicleId, service: actor.service });
+  }
+
+  /**
+   * Additive PBI 321 service-driver pose publication. The live taxi service
+   * owns the authoritative pose of an AUTO taxi while a ride autopilot or
+   * service dwell controller is driving; fleetActors skips its own ambient
+   * plant for that actor on following ticks until releaseServicePose().
+   */
+  function applyServicePose(vehicleId, input = {}) {
+    const refused = assertLiveOutcome();
+    if (refused) return refused;
+    if (!isPlainObject(input)) return refuse(FLEET_ACTORS_REASONS.INVALID_ARGUMENT);
+    if (!isBoundedId(vehicleId)) return refuse(FLEET_ACTORS_REASONS.INVALID_ARGUMENT, { field: 'vehicleId' });
+    const actor = actorById(vehicleId);
+    if (!actor) return refuse(FLEET_ACTORS_REASONS.UNKNOWN_VEHICLE, { vehicleId });
+    if (actor.driverKind !== 'TAXI') {
+      return refuse(FLEET_ACTORS_REASONS.INVALID_ARGUMENT, { vehicleId, field: 'driverKind' });
+    }
+    if (actor.controlMode !== 'AUTO') {
+      return refuse(FLEET_ACTORS_REASONS.INVALID_ARGUMENT, { vehicleId, field: 'controlMode' });
+    }
+    const tick = readTick(input.tick);
+    if (tick === null) return refuse(FLEET_ACTORS_REASONS.INVALID_TICK, { field: 'tick' });
+    if (tick < actor.tick) return refuse(FLEET_ACTORS_REASONS.STALE_TICK, { tick, actorTick: actor.tick });
+    const x = input.x;
+    const z = input.z;
+    if (typeof x !== 'number' || !Number.isFinite(x) || Math.abs(x) > 1_000_000
+      || typeof z !== 'number' || !Number.isFinite(z) || Math.abs(z) > 1_000_000) {
+      return refuse(FLEET_ACTORS_REASONS.INVALID_POSE, { field: 'position' });
+    }
+    const headingInput = input.headingRad !== undefined ? input.headingRad : input.yaw;
+    if (typeof headingInput !== 'number' || !Number.isFinite(headingInput) || Math.abs(headingInput) > 1_000_000) {
+      return refuse(FLEET_ACTORS_REASONS.INVALID_POSE, { field: 'headingRad' });
+    }
+    const speedMps = input.speedMps === undefined ? actor.speedMps : input.speedMps;
+    if (typeof speedMps !== 'number' || !Number.isFinite(speedMps) || speedMps < 0 || speedMps > 100) {
+      return refuse(FLEET_ACTORS_REASONS.INVALID_POSE, { field: 'speedMps' });
+    }
+    const headingRad = input.headingRad !== undefined
+      ? normalizeHeading(input.headingRad)
+      : normalizeHeading(baseYawToMapHeading(input.yaw));
+    const yaw = input.yaw !== undefined ? wrapAngle(input.yaw) : mapHeadingToBaseYaw(headingRad);
+    actor.x = cleanZero(x);
+    actor.y = 0;
+    actor.z = cleanZero(z);
+    actor.headingRad = headingRad;
+    actor.yaw = yaw;
+    actor.speedMps = cleanZero(speedMps);
+    actor.tick = tick;
+    actor.externalDriver = true;
+    actor.connector = null;
+    actor.routeReplannedLast = false;
+    if (typeof input.laneId === 'string' && graph.lane(input.laneId)) {
+      actor.laneStatus = 'ON_LANE';
+      actor.laneId = input.laneId;
+      actor.longitudeM = typeof input.longitudeM === 'number' && Number.isFinite(input.longitudeM)
+        ? input.longitudeM
+        : (actor.longitudeM ?? 0);
+      actor.lateralOffsetM = typeof input.lateralOffsetM === 'number' && Number.isFinite(input.lateralOffsetM)
+        ? input.lateralOffsetM
+        : 0;
+    } else {
+      const projection = graph.locateLane(
+        { x: actor.x, y: 0, z: actor.z, heading: headingRad },
+        {
+          access: actor.access,
+          maxDistanceM: FLEET_ACTORS_LIMITS.routeCorridorM,
+          headingToleranceRad: Math.PI / 3,
+        },
+      );
+      if (projection === null) {
+        actor.laneStatus = 'OFF_GRAPH';
+        actor.laneId = null;
+        actor.longitudeM = null;
+        actor.lateralOffsetM = null;
+      } else {
+        actor.laneStatus = 'ON_LANE';
+        actor.laneId = projection.laneId;
+        actor.longitudeM = projection.longitudeM;
+        actor.lateralOffsetM = projection.lateralOffset;
+      }
+    }
+    actor.routeStatus = actor.route ? 'READY' : actor.routeStatus;
+    cachedVehiclesFrameDirty = true;
+    return allow({
+      vehicleId,
+      tick,
+      x: actor.x,
+      z: actor.z,
+      yaw: actor.yaw,
+      headingRad: actor.headingRad,
+      speedMps: actor.speedMps,
+      laneId: actor.laneId,
+      laneStatus: actor.laneStatus,
+      longitudeM: actor.longitudeM,
+      lateralOffsetM: actor.lateralOffsetM,
+    });
+  }
+
+  function releaseServicePose(vehicleId, releaseOptions = {}) {
+    const refused = assertLiveOutcome();
+    if (refused) return refused;
+    if (!isPlainObject(releaseOptions)) return refuse(FLEET_ACTORS_REASONS.INVALID_ARGUMENT);
+    if (!isBoundedId(vehicleId)) return refuse(FLEET_ACTORS_REASONS.INVALID_ARGUMENT, { field: 'vehicleId' });
+    const actor = actorById(vehicleId);
+    if (!actor) return refuse(FLEET_ACTORS_REASONS.UNKNOWN_VEHICLE, { vehicleId });
+    const tick = readTick(releaseOptions.tick);
+    if (tick === null) return refuse(FLEET_ACTORS_REASONS.INVALID_TICK, { field: 'tick' });
+    if (tick < actor.tick) return refuse(FLEET_ACTORS_REASONS.STALE_TICK, { tick, actorTick: actor.tick });
+    actor.externalDriver = false;
+    actor.connector = null;
+    if (actor.controlMode === 'AUTO') {
+      if (actor.laneId && graph.lane(actor.laneId)) {
+        const plan = analyzeReturn(actor, tick);
+        if (plan.ok) {
+          actor.laneStatus = 'ON_LANE';
+          actor.route = plan.route;
+          actor.routeIndex = plan.routeIndex;
+          actor.trajectory = plan.trajectory;
+          actor.routeReplannedLast = plan.routeReplanned === true;
+          actor.currentDecision = null;
+          actor.decisionProfileVersion = null;
+          actor.decisionNotBeforeTick = tick + 1;
+          actor.resumeCoastTick = tick + 1;
+          actor.routeStatus = actor.route ? 'READY' : actor.routeStatus;
+          actor.speedMps = clamp(actor.speedMps, 0, FLEET_ACTORS_LIMITS.maxSpeedMps);
+        } else {
+          actor.blocked = true;
+          actor.blockedReason = plan.reason ?? FLEET_ACTORS_REASONS.POSE_NOT_PROJECTABLE;
+          actor.currentDecision = null;
+          actor.decisionProfileVersion = null;
+          actor.speedMps = 0;
+        }
+      } else {
+        actor.blocked = true;
+        actor.blockedReason = FLEET_ACTORS_REASONS.POSE_NOT_PROJECTABLE;
+        actor.currentDecision = null;
+        actor.decisionProfileVersion = null;
+        actor.speedMps = 0;
+      }
+      actor.longitudinalController.reset();
+    }
+    cachedVehiclesFrameDirty = true;
+    return allow({
+      vehicleId,
+      tick,
+      externalDriver: false,
+      laneId: actor.laneId,
+      laneStatus: actor.laneStatus,
+      longitudeM: actor.longitudeM,
+      lateralOffsetM: actor.lateralOffsetM,
+      blocked: actor.blocked === true,
+    });
   }
 
   function applyHealthFact(taxiId, fact, factOptions = {}) {
@@ -2784,6 +2942,10 @@ export function createFleetActors(options = {}) {
         actor.tick = tick;
         continue;
       }
+      if (actor.externalDriver) {
+        actor.tick = tick;
+        continue;
+      }
       if (actor.blocked) {
         if (actor.lastLeader === null) actor.lastLeader = leaderDescriptor(actor);
         actor.speedMps = Math.max(0, actor.speedMps - 4 * FIXED_DT);
@@ -2935,6 +3097,8 @@ export function createFleetActors(options = {}) {
     reconcile,
     setBlockedFact,
     setServiceState,
+    applyServicePose,
+    releaseServicePose,
     applyHealthFact,
     healthReport: () => health.report(),
     healthEntry: (taxiId) => health.entry(taxiId),
