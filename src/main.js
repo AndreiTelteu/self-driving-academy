@@ -16,8 +16,19 @@ import './core/crash.js';
 import { THREE as T } from './core/three.js';
 import { loadPacks } from './core/packs.js';
 import { runtime } from './core/runtime.js';
-import { createSettingsService, SETTINGS_ACTION_LABELS, SETTINGS_PLAYER_ID } from './core/settings.js';
+import { createSettingsService, SETTINGS_ACTION_LABELS, SETTINGS_PLAYER_ID, validateSettingsSnapshot } from './core/settings.js';
 import { createIndexedDbAdapter, createPersistenceRepository } from './core/persistence.js';
+import {
+  AUTOSAVE_INTERVAL_TICKS,
+  CHECKPOINT_DEFAULT_VERSIONS,
+  CHECKPOINT_SESSION_KINDS,
+  CHECKPOINT_VERSION,
+  buildCheckpointRecord,
+  createCheckpointService,
+  createProtectedFactRegistry,
+  createTickAutosave,
+  validateCheckpointRecord,
+} from './core/checkpoints.js';
 import { createSurface } from './render/surface.js';
 import { createOptics } from './render/optics.js';
 import { createSunStudy } from './render/sun.js';
@@ -50,15 +61,15 @@ import { createAtlas } from './ui/atlas.js';
 import { createPhotoStudio } from './ui/photo.js';
 import { createPanelHost, PANEL_CLOSE_REASONS } from './ui/panels.js';
 import { createSettingsPanel } from './ui/settings-panel.js';
-import { createProfileStore, validateProfileDelta } from './sim/profiles.js';
+import { createProfileStore, validateProfileDelta, verifyProfileVersionChecksum } from './sim/profiles.js';
 import { createLiveLearningLoop } from './sim/learning.js';
 import { createManualTuningController } from './sim/manual-tuning.js';
 import { createFleetActors, createLiveFleetConfiguration } from './sim/fleet-actors.js';
 import { createCampaign } from './sim/campaign.js';
-import { createTutorial } from './sim/tutorial.js';
+import { createTutorial, validateTutorialSnapshot } from './sim/tutorial.js';
 import { createDailyMissions, localDateFromEpochMs } from './sim/daily.js';
 import { createPlayerProgress } from './sim/progress.js';
-import { createChallengeDirector } from './sim/challenge-director.js';
+import { createChallengeDirector, validateChallengeDirectorSnapshot } from './sim/challenge-director.js';
 import {
   createLearningNotificationView,
   createLearningPanel,
@@ -253,12 +264,6 @@ const life = createLife(scene, { mode: 'actors' });
 const race = createRace(scene);
 const taxiMarkers = createTaxiMarkers(scene);
 const serviceZones = createServiceZones();
-const passengers = createPassengerState({
-  serviceZones,
-  sessionId: 'session:local',
-  tick: 0,
-});
-passengers.sync(0);
 const passengerMarkerOptions = { visible: true, subject: null };
 const sound = createSound();
 const effects = createEffects(scene, camera);
@@ -277,21 +282,54 @@ const keys = new Set();
 const previous = { ...state };
 const display = { ...state };
 const fixed = 1 / 120;
-const events = createEventBus({ sessionId: 'session:local', worldEpoch: 0, learningEpoch: 0, tick: 0 });
-const scheduler = createScheduler({ bus: events, startTick: 0 });
+const learningEngineVersion = 'shuto-engine-v1';
+const learningProfileId = 'profile-academy-local';
+const persistenceRepository = createPersistenceRepository({ adapter: createIndexedDbAdapter() });
+const studio = createPhotoStudio(camera, optics, keys, () => action('photo'));
+const settings = createSettingsService({
+  playerId: SETTINGS_PLAYER_ID,
+  repository: persistenceRepository,
+});
+const settingsInitPromise = settings.init().catch(() => null);
+await Promise.race([
+  settingsInitPromise,
+  new Promise((resolveBootWait) => { setTimeout(resolveBootWait, 2000); }),
+]);
+const checkpointMapVersion = (serviceZones.graph && typeof serviceZones.graph.graphVersion === 'string')
+  ? serviceZones.graph.graphVersion
+  : (serviceZones.map && typeof serviceZones.map.graphVersion === 'string'
+    ? serviceZones.map.graphVersion
+    : CHECKPOINT_DEFAULT_VERSIONS.map);
+const checkpointVersions = Object.freeze({
+  engine: learningEngineVersion,
+  physics: CHECKPOINT_DEFAULT_VERSIONS.physics,
+  map: checkpointMapVersion,
+});
+const bootCheckpoint = await preloadCheckpointMetadata();
+const bootCheckpointTick = bootCheckpoint ? bootCheckpoint.tick : 0;
+const bootCheckpointLearningEpoch = bootCheckpoint
+  && bootCheckpoint.profileId === learningProfileId ? bootCheckpoint.learningEpoch : 0;
+const passengers = createPassengerState({
+  serviceZones,
+  sessionId: 'session:local',
+  tick: bootCheckpointTick,
+});
+passengers.sync(bootCheckpointTick);
+const events = createEventBus({
+  sessionId: 'session:local',
+  worldEpoch: 0,
+  learningEpoch: bootCheckpointLearningEpoch,
+  tick: bootCheckpointTick,
+});
+const scheduler = createScheduler({ bus: events, startTick: bootCheckpointTick });
 const modes = createControlAuthority({
   bus: events,
-  startTick: 0,
+  startTick: bootCheckpointTick,
+  learningEpoch: bootCheckpointLearningEpoch,
   vehicles: [
     { vehicleId: 'vehicle:hero:0', classId: 'akari-r', playerId: 'player:local' },
     { vehicleId: 'vehicle:hero:1', classId: 'kai-gt', playerId: 'player:local' },
   ],
-});
-
-const studio = createPhotoStudio(camera, optics, keys, () => action('photo'));
-const settings = createSettingsService({
-  playerId: SETTINGS_PLAYER_ID,
-  repository: createPersistenceRepository({ adapter: createIndexedDbAdapter() }),
 });
 let settingsPanel = null;
 let learningPanel = null;
@@ -322,6 +360,11 @@ let taxiHudService = null;
 let economyLastRide = null;
 let economyLastReview = null;
 let fleetActors = null;
+let checkpointRuntime = null;
+let checkpointAutosave = null;
+let checkpointRegistry = null;
+let checkpointBootPending = true;
+let checkpointBootResult = { done: false, restored: false, status: 'PENDING', error: null, restore: null };
 let autopilot = false;
 let cinema = false;
 let tourStart = 0;
@@ -379,7 +422,7 @@ function aerial() {
 let car;
 let frames = 0;
 let clock = 0;
-let simTick = 0;
+let simTick = bootCheckpointTick;
 let wet = 0.93;
 let rain = 0.21;
 let dtBank = 0;
@@ -707,6 +750,11 @@ settings.subscribe((event) => {
   mirrorModeBindings(cp.bindings);
   applyPreferencesToParams(cp.preferences);
 });
+settingsInitPromise.then(() => {
+  const cp = settings.controlPreferences;
+  mirrorModeBindings(cp.bindings);
+  applyPreferencesToParams(cp.preferences);
+}).catch(() => {});
 
 function requestModeAction(action) {
   const fleetSeat = fleetActors?.playerVehicleId ?? null;
@@ -1289,6 +1337,7 @@ function advance(dt) {
       // refresh gate); activates pending upgrade schedules at month rollover.
       companyEvolution.advanceTo(simTick);
     }
+    if (checkpointAutosave) checkpointAutosave.onTick(simTick, { atBoundary: true });
     if (economyHud) economyHud.update(simTick);
     if (consequenceHud) consequenceHud.update(simTick);
     if (panelHost?.active) panelHost.update(simTick);
@@ -1481,8 +1530,6 @@ api.panels = panelHost;
 settingsPanel = createSettingsPanel({ host: panelHost, settings });
 api.settings = settings;
 api.settingsPanel = settingsPanel;
-const learningEngineVersion = 'shuto-engine-v1';
-const learningProfileId = 'profile-academy-local';
 const learningStore = createProfileStore({
   engineVersion: learningEngineVersion,
   validateDelta: validateProfileDelta,
@@ -1495,6 +1542,7 @@ const learningBase = learningStore.createBase({
 if (!learningBase.ok) throw new Error('Profile base creation failed: ' + (learningBase.code || 'UNKNOWN'));
 const learningBaseVersionId = learningBase.versionId;
 fleetActors = createFleetActors({
+  startTick: bootCheckpointTick,
   configuration: createLiveFleetConfiguration({
     sessionId: 'session:local',
     worldEpoch: 0,
@@ -1550,6 +1598,7 @@ const liveDemandPlan = createDefaultRideDemandPlan({
   windowSpanTicks: 600,
 });
 taxiService = createLiveTaxiService({
+  startTick: bootCheckpointTick,
   serviceZones,
   registry: fleetActors.registry,
   fleet: taxiFleetPort,
@@ -1592,7 +1641,7 @@ const learningActivation = createProfileActivationRouter({
   registry: learningFleetRegistry,
   initialProfileId: learningProfileId,
   initialVersionId: learningBaseVersionId,
-  initialTick: 0,
+  initialTick: bootCheckpointTick,
 });
 const learningActivationBinding = {
   runForProfile(profileId, tick, run) {
@@ -1602,9 +1651,9 @@ const learningActivationBinding = {
 let learningSegmentSequence = 1;
 let learningSegment = {
   segmentId: 'segment:host:1',
-  tick: 0,
+  tick: bootCheckpointTick,
   profileId: learningProfileId,
-  learningEpoch: 0,
+  learningEpoch: bootCheckpointLearningEpoch,
   baseVersionId: learningBaseVersionId,
   state: 'OPEN',
 };
@@ -1671,7 +1720,7 @@ const learningBarrier = createProfileBarrierHost({
   profileId: learningProfileId,
   baseVersionId: learningBaseVersionId,
   activeVersionId: learningBaseVersionId,
-  learningEpoch: 0,
+  learningEpoch: bootCheckpointLearningEpoch,
 });
 learningLoop = createLiveLearningLoop({
   store: learningStore,
@@ -1679,12 +1728,12 @@ learningLoop = createLiveLearningLoop({
   context: {
     playerId: 'player:local',
     profileId: learningProfileId,
-    learningEpoch: 0,
+    learningEpoch: bootCheckpointLearningEpoch,
     baseVersionId: learningBaseVersionId,
     sessionId: 'session:local',
     worldEpoch: 0,
   },
-  tick: 0,
+  tick: bootCheckpointTick,
   activeVersionId: learningBaseVersionId,
 });
 const learningManualTuning = createManualTuningController({
@@ -1729,17 +1778,16 @@ const missionsCampaign = createCampaign({ progress: missionsProgress });
 const missionsTutorial = createTutorial({});
 const missionsDaily = createDailyMissions({ playerId: missionsPlayerId });
 const missionsDailyBinding = missionsDaily.activate({ sessionId: 'session:local', worldEpoch: 0 });
+const missionsDailyCapabilities = {
+  controls: ['AUTO', 'MANUAL', 'LEARNING'],
+  vehicleClasses: ['sedan', 'compact'],
+  learningKeys: ['following_time_headway', 'speed_delta_urban'],
+  campaignCompleted: [],
+  zones: serviceZones.zones().map((zone) => zone.zoneId),
+};
 if (missionsDailyBinding.ok) {
-  const zonesDomain = serviceZones;
-  const dailyCapabilities = {
-    controls: ['AUTO', 'MANUAL', 'LEARNING'],
-    vehicleClasses: ['sedan', 'compact'],
-    learningKeys: ['following_time_headway', 'speed_delta_urban'],
-    campaignCompleted: [],
-    zones: zonesDomain.zones().map((zone) => zone.zoneId),
-  };
   const localDay = currentLocalDayDescriptor(Date.now());
-  const calendarResult = missionsDaily.advanceCalendar(localDay, dailyCapabilities);
+  const calendarResult = missionsDaily.advanceCalendar(localDay, missionsDailyCapabilities);
   if (!calendarResult.ok) {
     const fallbackNow = Date.now();
     const utcDate = new Date(fallbackNow).toISOString().slice(0, 10);
@@ -1752,7 +1800,7 @@ if (missionsDailyBinding.ok) {
       dayLengthMs: 86_400_000,
       utcOffsetMinutes: 0,
       observedAtMs: Math.max(utcStartMs, Math.min(utcStartMs + 86_399_999, fallbackNow)),
-    }, dailyCapabilities);
+    }, missionsDailyCapabilities);
   }
 }
 const challengesWorld = () => {
@@ -1966,7 +2014,695 @@ api.companyPanel = companyPanel;
 api.companyUi = companyService;
 economyHud.update(0);
 consequenceHud.update(0);
-settings.init().catch(() => {});
+
+/* ---- coherent checkpoints, capture/restore and tick autosave (PBI 340) ---- */
+const checkpointSessionId = 'session:local';
+const checkpointPlayerId = 'player:local';
+const checkpointSessionKind = CHECKPOINT_SESSION_KINDS.ACADEMY;
+
+function checkpointIsPlainObject(value) {
+  return value !== null && typeof value === 'object' && !Array.isArray(value);
+}
+
+function checkpointFreshValidator(factory, label) {
+  return (snapshot) => {
+    try {
+      const temp = factory();
+      const outcome = typeof temp.restore === 'function' ? temp.restore(snapshot) : null;
+      if (outcome && outcome.ok === false) {
+        return {
+          ok: false,
+          code: 'CHECKPOINT_INVALID',
+          reason: outcome.reason || outcome.code || label,
+        };
+      }
+      if (outcome === false) return { ok: false, code: 'CHECKPOINT_INVALID', reason: label };
+      return { ok: true };
+    } catch (error) {
+      const reason = error && (error.reason || error.code || error.message);
+      return {
+        ok: false,
+        code: 'CHECKPOINT_INVALID',
+        reason: typeof reason === 'string' && reason.length > 0 ? reason : label,
+      };
+    }
+  };
+}
+
+function checkpointLiveRestore(target, label) {
+  return (snapshot) => {
+    try {
+      const outcome = typeof target.restore === 'function' ? target.restore(snapshot) : false;
+      if (outcome && outcome.ok === false) {
+        return {
+          ok: false,
+          code: outcome.code || outcome.reason || 'RESTORE_FAILED',
+          reason: outcome.reason || outcome.code || label,
+        };
+      }
+      if (outcome === false) return { ok: false, code: 'RESTORE_FAILED', reason: label };
+      return { ok: true };
+    } catch (error) {
+      const reason = error && (error.reason || error.code || error.message);
+      return {
+        ok: false,
+        code: (error && (error.reason || error.code)) || 'RESTORE_FAILED',
+        reason: typeof reason === 'string' && reason.length > 0 ? reason : label,
+      };
+    }
+  };
+}
+
+function checkpointShapeValidator(label, predicate) {
+  return (snapshot) => (predicate(snapshot)
+    ? { ok: true }
+    : { ok: false, code: 'CHECKPOINT_INVALID', reason: label });
+}
+
+function checkpointContextNow() {
+  const loopCtx = learningLoop && typeof learningLoop.getContext === 'function'
+    ? learningLoop.getContext()
+    : null;
+  const barrierState = learningBarrier && typeof learningBarrier.getState === 'function'
+    ? learningBarrier.getState()
+    : null;
+  const active = learningActivation && typeof learningActivation.activeProfile === 'function'
+    ? learningActivation.activeProfile()
+    : null;
+  return {
+    sessionId: checkpointSessionId,
+    sessionKind: checkpointSessionKind,
+    playerId: checkpointPlayerId,
+    profileId: (loopCtx && loopCtx.profileId) || learningProfileId,
+    activeVersionId: (barrierState && barrierState.activeVersionId)
+      || (active && active.versionId)
+      || learningBaseVersionId,
+    worldEpoch: (loopCtx && loopCtx.worldEpoch) ?? 0,
+    learningEpoch: (loopCtx && loopCtx.learningEpoch)
+      ?? (barrierState && barrierState.learningEpoch)
+      ?? 0,
+    economyEpoch: economyClock ? economyClock.epochIndex : 0,
+    versions: checkpointVersions,
+  };
+}
+
+function captureCheckpointSegments() {
+  const open = [];
+  const add = (segment, fallbackTick = simTick) => {
+    if (!segment || typeof segment.segmentId !== 'string' || segment.segmentId.length === 0) return;
+    if (open.some((entry) => entry.segmentId === segment.segmentId)) return;
+    const openTick = Number.isSafeInteger(segment.openTick)
+      ? segment.openTick
+      : (Number.isSafeInteger(fallbackTick) ? fallbackTick : 0);
+    open.push({
+      segmentId: segment.segmentId,
+      state: 'OPEN',
+      mode: typeof segment.mode === 'string' ? segment.mode : null,
+      vehicleId: typeof segment.vehicleId === 'string' ? segment.vehicleId : null,
+      openTick,
+      learningEpoch: Number.isSafeInteger(segment.learningEpoch)
+        ? segment.learningEpoch
+        : bootCheckpointLearningEpoch,
+      profileId: typeof segment.profileId === 'string' ? segment.profileId : learningProfileId,
+    });
+  };
+  try {
+    for (const segment of modes.openSegments?.() ?? []) add(segment);
+  } catch {
+    // Mode authority read failure leaves the rest of the slot honest.
+  }
+  try {
+    const tel = taxiService ? taxiService.telemetry : null;
+    const openTel = tel && typeof tel.getOpenSegment === 'function' ? tel.getOpenSegment() : null;
+    if (openTel) {
+      add({
+        ...openTel,
+        vehicleId: openTel.vehicleId ?? openTel.taxiId ?? null,
+        openTick: openTel.openTick ?? openTel.startTick,
+      });
+    }
+  } catch {
+    // Telemetry metadata read failure leaves the rest of the slot honest.
+  }
+  return { version: '340-checkpoint-segments-v1', openSegments: open };
+}
+
+function captureCheckpointJobs() {
+  let jobs = [];
+  try {
+    const list = learningLoop && typeof learningLoop.listJobs === 'function'
+      ? learningLoop.listJobs()
+      : [];
+    jobs = list
+      .filter((job) => job && (job.state === 'QUEUED' || job.state === 'RUNNING'))
+      .map((job) => ({
+        jobId: job.jobKey,
+        jobKey: job.jobKey,
+        profileId: job.profileId,
+        learningEpoch: job.learningEpoch,
+        segmentId: typeof job.segmentId === 'string' ? job.segmentId : null,
+        order: Number.isSafeInteger(job.order) ? job.order : 0,
+        state: job.state,
+        playerId: typeof job.playerId === 'string' ? job.playerId : null,
+        baseVersionId: typeof job.baseVersionId === 'string' ? job.baseVersionId : null,
+        relaunchable: false,
+      }));
+  } catch {
+    jobs = [];
+  }
+  return { version: '340-checkpoint-jobs-v1', jobs };
+}
+
+const checkpointDomainAdapters = [
+  {
+    slot: 'settings',
+    capture: () => settings.snapshot(),
+    validate: (snapshot) => validateSettingsSnapshot(snapshot, { playerId: SETTINGS_PLAYER_ID }),
+    restore: async (snapshot) => {
+      const checked = validateSettingsSnapshot(snapshot, { playerId: SETTINGS_PLAYER_ID });
+      if (!checked.ok) {
+        return { ok: false, code: checked.code || 'CHECKPOINT_INVALID', reason: checked.reason || 'INVALID_SETTINGS' };
+      }
+      if (settings.version > checked.version) {
+        return { ok: true, skipped: true, reason: 'NEWER_SETTINGS_KEPT' };
+      }
+      const outcome = await settings.restoreSnapshot(snapshot);
+      if (!outcome.ok && outcome.code === 'STALE_VERSION') {
+        return { ok: true, skipped: true, reason: 'NEWER_SETTINGS_KEPT' };
+      }
+      return { ok: outcome.ok === true, code: outcome.code, reason: outcome.reason };
+    },
+  },
+  {
+    slot: 'profiles',
+    capture: () => {
+      const ctx = checkpointContextNow();
+      const loopCtx = learningLoop && typeof learningLoop.getContext === 'function'
+        ? learningLoop.getContext()
+        : null;
+      const versions = typeof learningStore.listVersions === 'function'
+        ? learningStore.listVersions(ctx.profileId)
+        : [];
+      return {
+        version: '296-profiles-v1',
+        profileId: ctx.profileId,
+        engineVersion: learningEngineVersion,
+        activeVersionId: ctx.activeVersionId,
+        baseVersionId: (loopCtx && loopCtx.baseVersionId) || learningBaseVersionId,
+        learningEpoch: ctx.learningEpoch,
+        versions,
+      };
+    },
+    validate: (snapshot) => {
+      if (!checkpointIsPlainObject(snapshot) || !Array.isArray(snapshot.versions)
+        || snapshot.versions.length === 0) {
+        return { ok: false, code: 'CHECKPOINT_INVALID', reason: 'INVALID_PROFILE_SNAPSHOT' };
+      }
+      for (const version of snapshot.versions) {
+        const check = verifyProfileVersionChecksum(version);
+        if (!check.ok) {
+          return { ok: false, code: 'CHECKPOINT_INVALID', reason: check.reason || 'PROFILE_CHECKSUM_MISMATCH' };
+        }
+      }
+      return { ok: true };
+    },
+    restore: () => ({ ok: true, referenceOnly: true }),
+  },
+  {
+    slot: 'segments',
+    tick: () => modes.nextTick,
+    capture: () => captureCheckpointSegments(),
+    validate: checkpointShapeValidator(
+      'INVALID_SEGMENTS_SNAPSHOT',
+      (snapshot) => checkpointIsPlainObject(snapshot)
+        && Array.isArray(snapshot.openSegments)
+        && snapshot.openSegments.every((entry) => checkpointIsPlainObject(entry)
+          && typeof entry.segmentId === 'string'),
+    ),
+    restore: (snapshot, context) => ({
+      ok: true,
+      recoveredSegmentIds: context.recoveredSegmentIds.slice(),
+      openSegments: Array.isArray(snapshot.openSegments) ? snapshot.openSegments.length : 0,
+    }),
+  },
+  {
+    slot: 'telemetry',
+    capture: () => {
+      const tel = taxiService ? taxiService.telemetry : null;
+      if (!tel) return { version: '340-checkpoint-telemetry-v1', live: null };
+      const stats = typeof tel.stats === 'function' ? tel.stats() : null;
+      const openSegment = typeof tel.getOpenSegment === 'function' ? tel.getOpenSegment() : null;
+      const summaries = typeof tel.segmentSummaries === 'function' ? tel.segmentSummaries() : [];
+      return {
+        version: '340-checkpoint-telemetry-v1',
+        live: {
+          rowCount: stats ? stats.rowCount : 0,
+          retainedSegments: stats ? stats.retainedSegments : 0,
+          openSegment: openSegment ? {
+            segmentId: openSegment.segmentId,
+            mode: openSegment.mode,
+            vehicleId: openSegment.vehicleId ?? openSegment.taxiId ?? null,
+            openTick: openSegment.openTick ?? openSegment.startTick ?? 0,
+          } : null,
+          segments: summaries.slice(-8),
+        },
+      };
+    },
+    validate: checkpointShapeValidator(
+      'INVALID_TELEMETRY_SNAPSHOT',
+      (snapshot) => checkpointIsPlainObject(snapshot)
+        && snapshot.version === '340-checkpoint-telemetry-v1',
+    ),
+    restore: () => ({ ok: true, metadataOnly: true }),
+  },
+  {
+    slot: 'modes',
+    tick: () => modes.nextTick,
+    capture: () => modes.snapshot(),
+    validate: checkpointShapeValidator(
+      'INVALID_MODES_SNAPSHOT',
+      (snapshot) => checkpointIsPlainObject(snapshot)
+        && Array.isArray(snapshot.openSegments)
+        && Array.isArray(snapshot.vehicles),
+    ),
+    restore: () => ({ ok: true, launchMode: 'AUTO' }),
+  },
+  {
+    slot: 'fleetActors',
+    tick: () => fleetActors.nextTick,
+    capture: () => ({
+      version: '310-fleet-actors-v1',
+      tick: fleetActors.nextTick,
+      playerVehicleId: fleetActors.playerVehicleId,
+      selectedVehicleId: fleetActors.selectedVehicleId,
+      actors: fleetActors.list().map((actor) => ({
+        vehicleId: actor.vehicleId,
+        driverKind: actor.driverKind,
+        classId: actor.classId,
+        controlMode: actor.controlMode,
+        health: actor.health,
+        x: actor.x,
+        z: actor.z,
+        yaw: actor.yaw,
+        speedMps: actor.speedMps,
+        laneId: actor.laneId,
+        appliedProfileVersion: actor.appliedProfileVersion,
+        selected: actor.selected,
+        playerSeat: actor.playerSeat,
+      })),
+    }),
+    validate: checkpointShapeValidator(
+      'INVALID_FLEET_ACTORS_SNAPSHOT',
+      (snapshot) => checkpointIsPlainObject(snapshot)
+        && snapshot.version === '310-fleet-actors-v1'
+        && Array.isArray(snapshot.actors),
+    ),
+    restore: () => ({ ok: true, partial: 'READ_MODEL_ONLY' }),
+  },
+  {
+    slot: 'taxiService',
+    tick: () => taxiService.nextTick,
+    capture: () => {
+      const model = taxiService.readModel();
+      const stats = taxiService.stats();
+      return {
+        version: '321-live-taxi-service-v1',
+        tick: taxiService.tick,
+        nextTick: taxiService.nextTick,
+        readModel: {
+          tick: model.tick,
+          vehicles: model.vehicles.map((vehicle) => ({
+            vehicleId: vehicle.vehicleId,
+            mode: vehicle.mode,
+            health: vehicle.health,
+            blocked: vehicle.blocked,
+            x: vehicle.x,
+            z: vehicle.z,
+            ride: vehicle.ride ? {
+              rideId: vehicle.ride.rideId,
+              state: vehicle.ride.state,
+              stage: vehicle.ride.stage,
+            } : null,
+          })),
+          activeRides: model.activeRides,
+          passenger: model.passenger,
+          revenueMinorUnits: model.revenueMinorUnits,
+        },
+        lifecycle: taxiService.lifecycle && typeof taxiService.lifecycle.snapshot === 'function'
+          ? taxiService.lifecycle.snapshot()
+          : null,
+        stats: {
+          activeRides: stats.activeRides,
+          pendingDemand: stats.pendingDemand,
+          claims: stats.claims,
+          retainedTerminalRides: stats.retainedTerminalRides,
+          telemetrySegment: stats.telemetrySegment,
+          revenueMinorUnits: stats.revenueMinorUnits,
+          settledRides: stats.settledRides,
+        },
+      };
+    },
+    validate: checkpointShapeValidator(
+      'INVALID_TAXI_SERVICE_SNAPSHOT',
+      (snapshot) => checkpointIsPlainObject(snapshot)
+        && snapshot.version === '321-live-taxi-service-v1'
+        && checkpointIsPlainObject(snapshot.readModel),
+    ),
+    restore: () => ({ ok: true, partial: 'READ_MODEL_ONLY' }),
+  },
+  {
+    slot: 'economyClock',
+    tick: () => economyClock.tick,
+    capture: () => economyClock.snapshot(),
+    validate: checkpointFreshValidator(() => createEconomyClock({ startTick: 0 }), 'INVALID_ECONOMY_CLOCK'),
+    restore: checkpointLiveRestore(economyClock, 'ECONOMY_CLOCK_RESTORE_FAILED'),
+  },
+  {
+    slot: 'economyTariff',
+    capture: () => economyTariff.snapshot(),
+    validate: checkpointFreshValidator(() => createTariffProgram({ tick: 0 }), 'INVALID_TARIFF'),
+    restore: checkpointLiveRestore(economyTariff, 'TARIFF_RESTORE_FAILED'),
+  },
+  {
+    slot: 'economyLedger',
+    capture: () => economyLedger.snapshot(),
+    validate: checkpointFreshValidator(
+      () => createSettlementLedger({ tariff: createTariffProgram({ tick: 0 }), tick: 0 }),
+      'INVALID_LEDGER',
+    ),
+    restore: checkpointLiveRestore(economyLedger, 'LEDGER_RESTORE_FAILED'),
+  },
+  {
+    slot: 'economyReviews',
+    capture: () => economyReviews.snapshot(),
+    validate: checkpointFreshValidator(() => createReviewStore({ tick: 0 }), 'INVALID_REVIEWS'),
+    restore: checkpointLiveRestore(economyReviews, 'REVIEWS_RESTORE_FAILED'),
+  },
+  {
+    slot: 'kpi',
+    tick: () => kpiStore.tick(),
+    capture: () => kpiStore.snapshot(),
+    validate: checkpointFreshValidator(() => createKpiStore({ tick: 0 }), 'INVALID_KPI'),
+    restore: checkpointLiveRestore(kpiStore, 'KPI_RESTORE_FAILED'),
+  },
+  {
+    slot: 'progress',
+    capture: () => missionsProgress.snapshot(),
+    validate: checkpointFreshValidator(
+      () => createPlayerProgress({ playerId: missionsPlayerId }),
+      'INVALID_PROGRESS',
+    ),
+    restore: checkpointLiveRestore(missionsProgress, 'PROGRESS_RESTORE_FAILED'),
+  },
+  {
+    slot: 'daily',
+    capture: () => missionsDaily.snapshot(),
+    validate: checkpointFreshValidator(() => createDailyMissions({ playerId: missionsPlayerId }), 'INVALID_DAILY'),
+    restore: (snapshot) => {
+      try {
+        const outcome = missionsDaily.restore(snapshot);
+        if (outcome && outcome.ok === true) return { ok: true };
+        if (outcome && (outcome.reason === 'STATE_REGRESSION' || outcome.reason === 'REWARD_REGRESSION')) {
+          return { ok: true, skipped: true, reason: 'DAILY_RECONCILED' };
+        }
+        return { ok: false, code: outcome?.reason || 'RESTORE_FAILED', reason: outcome?.reason || 'DAILY_RESTORE_FAILED' };
+      } catch (error) {
+        return { ok: false, code: error?.reason || error?.code || 'RESTORE_FAILED', reason: error?.message || 'DAILY_RESTORE_FAILED' };
+      }
+    },
+  },
+  {
+    slot: 'challenges',
+    capture: () => missionsDirector.snapshot(),
+    validate: (snapshot) => validateChallengeDirectorSnapshot(snapshot, {
+      playerId: missionsPlayerId,
+      seed: 20261217,
+    }),
+    restore: checkpointLiveRestore(missionsDirector, 'CHALLENGES_RESTORE_FAILED'),
+  },
+  {
+    slot: 'campaign',
+    capture: () => missionsCampaign.snapshot(),
+    validate: checkpointFreshValidator(() => createCampaign({}), 'INVALID_CAMPAIGN'),
+    restore: checkpointLiveRestore(missionsCampaign, 'CAMPAIGN_RESTORE_FAILED'),
+  },
+  {
+    slot: 'tutorial',
+    capture: () => missionsTutorial.snapshot(),
+    validate: (snapshot) => validateTutorialSnapshot(snapshot),
+    restore: checkpointLiveRestore(missionsTutorial, 'TUTORIAL_RESTORE_FAILED'),
+  },
+  {
+    slot: 'jobs',
+    capture: () => captureCheckpointJobs(),
+    validate: checkpointShapeValidator(
+      'INVALID_JOBS_SNAPSHOT',
+      (snapshot) => checkpointIsPlainObject(snapshot)
+        && snapshot.version === '340-checkpoint-jobs-v1'
+        && Array.isArray(snapshot.jobs),
+    ),
+  },
+  {
+    slot: 'world',
+    capture: () => ({
+      version: '340-checkpoint-world-v1',
+      sessionId: checkpointSessionId,
+      sessionKind: checkpointSessionKind,
+      tick: simTick,
+      hero: {
+        x: state.x,
+        z: state.z,
+        yaw: state.yaw,
+        speed: state.speed,
+      },
+      controls: {
+        gas: controls.gas,
+        brake: controls.brake,
+        turn: controls.turn,
+        handbrake: controls.handbrake,
+      },
+      raceMode: race.mode,
+      vehicle: params.vehicle,
+    }),
+    validate: checkpointShapeValidator(
+      'INVALID_WORLD_SNAPSHOT',
+      (snapshot) => checkpointIsPlainObject(snapshot)
+        && snapshot.version === '340-checkpoint-world-v1'
+        && snapshot.sessionId === checkpointSessionId
+        && checkpointIsPlainObject(snapshot.hero)
+        && Number.isFinite(snapshot.hero.x)
+        && Number.isFinite(snapshot.hero.z)
+        && Number.isFinite(snapshot.hero.yaw),
+    ),
+    restore: (snapshot) => {
+      const hero = snapshot && snapshot.hero;
+      if (hero && Number.isFinite(hero.x) && Number.isFinite(hero.z) && Number.isFinite(hero.yaw)
+        && Math.abs(hero.x) <= 600 && Math.abs(hero.z) <= 600) {
+        resetAt({ x: hero.x, z: hero.z, yaw: hero.yaw });
+      }
+      controls.gas = 0;
+      controls.brake = 0;
+      controls.turn = 0;
+      controls.handbrake = 0;
+      keys.clear();
+      params.paused = true;
+      return { ok: true, launched: 'PAUSED_AUTO' };
+    },
+  },
+];
+
+checkpointRegistry = createProtectedFactRegistry();
+checkpointRuntime = createCheckpointService({
+  repository: persistenceRepository,
+  getContext: checkpointContextNow,
+  versions: checkpointVersions,
+  domainAdapters: checkpointDomainAdapters,
+  protectedFactsRegistry: checkpointRegistry,
+});
+checkpointAutosave = createTickAutosave({
+  service: checkpointRuntime,
+  intervalTicks: 1800,
+  wallClock: () => (typeof performance !== 'undefined' ? performance.now() : 0),
+});
+
+async function preloadCheckpointMetadata() {
+  try {
+    if (persistenceRepository.state !== 'READY') return null;
+    const rows = await persistenceRepository.getAll('checkpoints', {
+      index: 'bySession',
+      key: 'session:local',
+      limit: 512,
+    });
+    if (!Array.isArray(rows) || rows.length === 0) return null;
+    const sorted = [...rows].sort((left, right) => {
+      const leftGen = left && Number.isSafeInteger(left.generation) ? left.generation : 0;
+      const rightGen = right && Number.isSafeInteger(right.generation) ? right.generation : 0;
+      if (rightGen !== leftGen) return rightGen - leftGen;
+      const leftId = left && typeof left.checkpointId === 'string' ? left.checkpointId : '';
+      const rightId = right && typeof right.checkpointId === 'string' ? right.checkpointId : '';
+      return leftId < rightId ? 1 : leftId > rightId ? -1 : 0;
+    });
+    for (const row of sorted) {
+      const checked = validateCheckpointRecord(row, {
+        expectedSessionId: 'session:local',
+        expectedSessionKind: CHECKPOINT_SESSION_KINDS.ACADEMY,
+        expectedPlayerId: 'player:local',
+        expectedVersions: checkpointVersions,
+      });
+      if (checked.ok === true) {
+        return {
+          record: checked.record,
+          generation: checked.generation,
+          tick: checked.tick,
+          learningEpoch: checked.record.learningEpoch,
+          activeVersionId: checked.record.activeVersionId,
+          profileId: checked.record.profileId,
+          sessionId: checked.record.sessionId,
+        };
+      }
+    }
+  } catch {
+    return null;
+  }
+  return null;
+}
+
+function applyRestoredCheckpointLaunch(restore) {
+  params.paused = true;
+  keys.clear();
+  controls.gas = 0;
+  controls.brake = 0;
+  controls.turn = 0;
+  controls.handbrake = 0;
+  try {
+    if (missionsDailyBinding.ok) {
+      missionsDaily.advanceCalendar(currentLocalDayDescriptor(Date.now()), missionsDailyCapabilities);
+    }
+  } catch {
+    // Daily reconciliation is best effort; restored snapshot stays authoritative.
+  }
+  mute();
+  hud?.panel();
+  dirty = true;
+}
+
+const checkpointBootPromise = (async () => {
+  try {
+    await settingsInitPromise;
+    if (persistenceRepository.state !== 'READY' || persistenceRepository.role !== 'WRITER') {
+      checkpointBootResult = {
+        done: true,
+        restored: false,
+        status: 'STORAGE_UNAVAILABLE',
+        error: persistenceRepository.reason || persistenceRepository.state,
+        restore: null,
+      };
+      return checkpointBootResult;
+    }
+    const restored = await checkpointRuntime.restoreLatest({
+      sessionId: checkpointSessionId,
+      sessionKind: checkpointSessionKind,
+      playerId: checkpointPlayerId,
+      currentTick: simTick,
+    });
+    if (restored.ok === true && restored.status === 'RESTORED') {
+      applyRestoredCheckpointLaunch(restored);
+      checkpointBootResult = {
+        done: true,
+        restored: true,
+        status: restored.status,
+        error: null,
+        restore: restored,
+      };
+    } else {
+      checkpointBootResult = {
+        done: true,
+        restored: false,
+        status: restored.status || 'EMPTY',
+        error: restored.code || null,
+        restore: null,
+        skipped: restored.skipped || [],
+      };
+    }
+  } catch (error) {
+    checkpointBootResult = {
+      done: true,
+      restored: false,
+      status: 'ERROR',
+      error: error && error.message ? String(error.message).slice(0, 256) : 'CHECKPOINT_BOOT_FAILED',
+      restore: null,
+    };
+  } finally {
+    checkpointBootPending = false;
+    dirty = true;
+  }
+  return checkpointBootResult;
+})();
+Promise.race([
+  checkpointBootPromise,
+  new Promise((resolveBootGate) => { setTimeout(resolveBootGate, 2500); }),
+]).finally(() => {
+  checkpointBootPending = false;
+  dirty = true;
+});
+
+const checkpointDebug = {
+  version: CHECKPOINT_VERSION,
+  service: checkpointRuntime,
+  autosave: checkpointAutosave,
+  registry: checkpointRegistry,
+  boot: () => checkpointBootResult,
+  context: () => checkpointContextNow(),
+  status: () => {
+    const autosaveStatus = checkpointAutosave.status();
+    return {
+      version: CHECKPOINT_VERSION,
+      intervalTicks: 1800,
+      boot: {
+        done: checkpointBootResult.done,
+        restored: checkpointBootResult.restored,
+        status: checkpointBootResult.status,
+        error: checkpointBootResult.error,
+        restore: checkpointBootResult.restore,
+        skipped: checkpointBootResult.skipped || [],
+      },
+      storage: {
+        state: persistenceRepository.state,
+        role: persistenceRepository.role,
+        reason: persistenceRepository.reason,
+      },
+      autosave: autosaveStatus,
+      service: checkpointRuntime.status(),
+      context: checkpointContextNow(),
+      recovery: checkpointBootResult.restore ? {
+        recoveredSegmentIds: checkpointBootResult.restore.recoveredSegmentIds,
+        recoveredSegments: checkpointBootResult.restore.recoveredSegments,
+        jobs: checkpointBootResult.restore.jobs,
+        launch: checkpointBootResult.restore.launch,
+        rewardsReapplied: checkpointBootResult.restore.rewardsReapplied,
+        offlineTicksCredited: checkpointBootResult.restore.offlineTicksCredited,
+      } : null,
+    };
+  },
+  flush: () => checkpointAutosave.whenIdle(),
+  close: (tick) => checkpointAutosave.close(tick === undefined ? {} : { tick }),
+  loadLatest: (options) => checkpointRuntime.loadLatest({
+    sessionId: checkpointSessionId,
+    sessionKind: checkpointSessionKind,
+    playerId: checkpointPlayerId,
+    ...(checkpointIsPlainObject(options) ? options : {}),
+  }),
+  restoreLatest: (options) => checkpointRuntime.restoreLatest({
+    sessionId: checkpointSessionId,
+    sessionKind: checkpointSessionKind,
+    playerId: checkpointPlayerId,
+    ...(checkpointIsPlainObject(options) ? options : {}),
+  }),
+};
+if (url.has('test')) {
+  api.checkpoints = checkpointDebug;
+  api.persistence = persistenceRepository;
+}
 await stage('CALCULATING REFLECTIONS', 0.81);
 weather(0);
 sync(0);
@@ -1985,7 +2721,7 @@ function frame(now) {
   if (params.paused && !firstPaint && !dirty) { requestAnimationFrame(frame); return; }
   dirty = false;
   const dt = params.paused || studio.active ? 0 : Math.min(0.065, elapsed);
-  if (!firstPaint && !params.paused && !studio.active) advance(dt);
+  if (!firstPaint && !params.paused && !studio.active && !checkpointBootPending) advance(dt);
   sync(dt);
   renderer.info.reset();
   takeProbe(false);

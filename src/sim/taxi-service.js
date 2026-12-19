@@ -42,6 +42,10 @@
  * are explicit seconds/ticks. The service never creates a second simulation
  * loop, actor store, passenger read model or economy ledger.
  *
+ *     prefix no longer triggers. Optional `options.startTick` (default 0) aligns
+ *     fresh subcomponents and `nextTick` to a restored checkpoint boundary
+ *     without changing default tick-0 behavior.
+ *
  * Exports: `createLiveTaxiService()`, `deriveDefaultPriorityPolicy()`,
  * `classifyHostModeAction()`, `TAXI_SERVICE_VERSION`,
  * `TAXI_SERVICE_SCHEMA_VERSION`, `TAXI_SERVICE_UNITS`, `TAXI_SERVICE_TICK_HZ`,
@@ -397,6 +401,9 @@ export function createLiveTaxiService(options = {}) {
   const controlPreferencesVersion = options.controlPreferencesVersion ?? 'control-prefs-v1';
 
   const priorityPolicy = options.priorityPolicy ?? deriveDefaultPriorityPolicy(map);
+  const startTick = options.startTick === undefined
+    ? 0
+    : requireTick(options.startTick, 'options.startTick');
   const contextCompleteness = options.contextCompleteness ?? COMPLETE_COMPLETENESS;
   const stopLines = Array.isArray(options.stopLines) ? options.stopLines : [];
   const signalPrograms = Array.isArray(options.signalPrograms) ? options.signalPrograms : [];
@@ -425,7 +432,7 @@ export function createLiveTaxiService(options = {}) {
   const demand = createRideDemand(demandPlan, {
     serviceZones,
     queueLimit: options.queueLimit ?? DEFAULTS.queueLimit,
-    tick: 0,
+    tick: startTick,
   });
   const dispatcher = createDispatcher({
     registry,
@@ -457,16 +464,16 @@ export function createLiveTaxiService(options = {}) {
     assignmentsPerStep: options.assignmentsPerStep ?? DEFAULTS.assignmentsPerStep,
     routeSearchesPerStep: options.routeSearchesPerStep ?? DEFAULTS.routeSearchesPerStep,
     namespace,
-    tick: 0,
+    tick: startTick,
   });
-  const lifecycle = createRideFsm({ dispatcher, namespace, tick: 0 });
-  const gates = createPickupDropoffGates({ lifecycle, serviceZones, tick: 0 });
+  const lifecycle = createRideFsm({ dispatcher, namespace, tick: startTick });
+  const gates = createPickupDropoffGates({ lifecycle, serviceZones, tick: startTick });
   const eta = createEtaProgress({
     lifecycle,
     graph,
     planner: makePlanner(),
     serviceZones,
-    tick: 0,
+    tick: startTick,
   });
   const health = createFleetHealth({
     registry,
@@ -479,23 +486,23 @@ export function createLiveTaxiService(options = {}) {
 
   const ownsPassengers = options.passengers === undefined || options.passengers === null;
   const passengers = ownsPassengers
-    ? createPassengerState({ lifecycle, serviceZones, tick: 0, sessionId })
+    ? createPassengerState({ lifecycle, serviceZones, tick: startTick, sessionId })
     : options.passengers;
   if (!ownsPassengers && passengers && typeof passengers.setLifecycle === 'function') {
     passengers.setLifecycle(lifecycle);
   }
 
   const ownsTariff = options.tariff === undefined || options.tariff === null;
-  const tariff = ownsTariff ? createTariffProgram({ tick: 0 }) : options.tariff;
+  const tariff = ownsTariff ? createTariffProgram({ tick: startTick }) : options.tariff;
   const ownsLedger = options.ledger === undefined || options.ledger === null;
-  const ledger = ownsLedger ? createSettlementLedger({ tariff, tick: 0 }) : options.ledger;
+  const ledger = ownsLedger ? createSettlementLedger({ tariff, tick: startTick }) : options.ledger;
 
   const ownsTelemetry = options.telemetry === undefined || options.telemetry === null;
   const telemetry = ownsTelemetry
     ? createTickRecorder({
       maxSamples: options.telemetryMaxSamples ?? 4096,
       maxSegments: 8,
-      anchorTick: 0,
+      anchorTick: startTick,
       sampleCadenceTicks: DEFAULTS.telemetrySampleCadenceTicks,
     })
     : options.telemetry;
@@ -503,7 +510,7 @@ export function createLiveTaxiService(options = {}) {
   /* ------------------------------- state ---------------------------------- */
 
   let disposed = false;
-  let lastTick = null;
+  let lastTick = startTick > 0 ? startTick - 1 : null;
   let lastStepSummary = null;
   let eventSequence = 0;
   const eventJournal = [];
@@ -2250,6 +2257,7 @@ export function createLiveTaxiService(options = {}) {
     get units() { return TAXI_SERVICE_UNITS; },
     get tick() { return lastTick; },
     get nextTick() { return nextTickValue(); },
+    get startTick() { return startTick; },
     get disposed() { return disposed; },
     get namespace() { return namespace; },
     get sessionId() { return sessionId; },
