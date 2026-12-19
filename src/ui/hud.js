@@ -288,10 +288,13 @@ export function createHud(app, options = {}){
     ['race','START RACE','R'],['demo','WATCH SHOWRUN','Y'],['tour','CITY FLIGHT','J'],...(touch?[]:[['photo','PHOTO STUDIO','I']]),...(r.mode==='free'?[]:[['free','LEAVE EVENT','X']]),
     ['vehicle','CAR',o.vehicle[p.vehicle]],['color','PAINT',o.color[p.color]],['cam','CAMERA',o.cam[p.cam]],
     ['light','SKY',o.light[p.light]],['weather','WEATHER',o.weather[p.weather]],['quality','GRAPHICS',o.quality[p.quality]],
-    ['muted','AUDIO',p.muted?'Off':'On'],['hud','HUD',p.hud?'On':'Off'],['settings','SETTINGS','O'],['learning','LEARNING / PROFILE','F2'],['missions','MISSIONS / PROGRESS','F4'],['fleet','FLEET / RIDES','N'],['reset','BACK ON ROAD','B'],['fullscreen','FULL SCREEN','F']];
+    ['muted','AUDIO',p.muted?'Off':'On'],['hud','HUD',p.hud?'On':'Off'],['settings','SETTINGS','O'],['learning','LEARNING / PROFILE','F2'],['missions','MISSIONS / PROGRESS','F4'],['fleet','FLEET / RIDES','N'],
+    ['save-game','SAVE GAME TO FILE',''],['load-game','LOAD GAME FROM FILE',''],['profile-export','EXPORT PROFILE',''],['profile-import','IMPORT PROFILE',''],
+    ['reset','BACK ON ROAD','B'],['fullscreen','FULL SCREEN','F']];
    sel=min(sel,rows.length-1);
    for(const [i,row] of rows.entries()){
     let [cmd,name,val]=row,b=document.createElement('button'),v=document.createElement('b');
+    b.setAttribute('type','button');
     b.textContent=name;v.textContent=val;b.appendChild(v);b.className=i===sel?'sel':'';
     b.onpointerenter=()=>{sel=i;highlight(false)};b.onclick=()=>{sel=i;app.action(cmd)};
     odiv.appendChild(b);
@@ -314,7 +317,7 @@ export function createHud(app, options = {}){
   else if(k==='ArrowUp'||k==='KeyW')sel=(sel+rows.length-1)%rows.length;
   else if(['ArrowLeft','ArrowRight','Enter','Space','KeyA','KeyD'].includes(k)){
    const cmd=rows[sel][0];
-   if(['Enter','Space'].includes(k)||o[cmd]||['route','muted','hud'].includes(cmd))app.action(cmd,k==='ArrowLeft'||k==='KeyA'?-1:1);
+   if(['Enter','Space'].includes(k)||o[cmd]||['route','muted','hud','save-game','load-game','profile-export','profile-import'].includes(cmd))app.action(cmd,k==='ArrowLeft'||k==='KeyA'?-1:1);
   }
   highlight();
  }

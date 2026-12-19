@@ -208,8 +208,8 @@ document/checksums in `migratedFrom`, no fabricated evidence), exact
 `rollbackProfileV2ToV1` for catalog-2 and retained catalog-1 documents, and
 atomic one-`meta`-row commit over an injected transaction port
 (`MIGRATION_FAILED` pre-commit zero writes/source untouched/retryable). V2
-runtime readers/writers, policy consumers and UI remain planned; neither
-module is wired into `src/main.js` or UI yet. PBI 356 adds the pure extended
+runtime readers/writers and policy consumers remain planned; the V2 catalog module is not
+wired into `src/main.js` or UI, while PBI 344 wires the profile-transfer contract through the accessible persistence UI. PBI 356 adds the pure extended
 V2 context index and shared policy `src/sim/autonomy/v2-contexts.js` plus
 closed key/vocabulary module `src/sim/autonomy/v2-policy-keys.js`: explicit
 tick-tagged SI facts over the real semantic map/lane graph/service zones for
@@ -229,6 +229,32 @@ service zones; the fixed frame loop and normal driving/V1 behavior are
 unchanged, and live actor/frame-loop consumption, R estimators/evidence/
 learning, persistence and extended challenges remain planned; verified by
 `tests/v2-contexts.test.mjs` and `tools/probe-v2-contexts.mjs`.
+PBI 344 wires it into the accessible persistence UI
+(`src/ui/persistence-panel.js`) and `src/main.js` over real durable
+`createProfilePersistence` rows and a real PBI 296 barrier host using the live
+fleet activation/segment/physical/jobs ports; limits: the in-memory learning-
+panel barrier remains separate until reload, foreign profile ids require a
+host-pinned barrier, and raw telemetry stays pure-builder opt-in only (never
+exposed by the repository/UI path).
+PBI 344 also adds `src/ui/persistence-panel.js`: accessible Save game to file /
+Load game from file / Export profile / Import profile dialogs on `panels.js`
+(projections + savefile/profile UI services + `createPersistencePanels`).
+`src/main.js` mounts the four native Pit Lane pause-menu rows (no duplicate
+trigger-bar buttons or hotkeys), composes the real PBI 342 savefile service and
+PBI 343 profile-transfer service, and exposes `sim.persistenceUi` (plus
+`sim.profileTransfer` under `/?test`). The UI shows durable autosave truth
+(`SAVED` only with confirmed commit and zero unsaved ticks), savefile export
+progress (`CAPTURE`/`ASSEMBLE`/`CHECKSUM`/`READY`, fraction, cooperative
+Cancel, `claimsBrowserWrite: false` wording), preview summary with exact
+`previewId` + separate replacement confirmation, real closed-code failures and
+atomic import outcomes, profile aggregate/reference-only export previews and
+import without auto-activation, and separate explicit barrier-backed
+activation PENDING/COMMITTED/refusal reporting. Dialogs trap focus, close on
+Escape through the pause-focus port, restore focus, install zero global
+listeners, do zero reads/renders while closed and refresh open views at ≤10 Hz
+(`tests/persistence-ui.test.mjs`, `tools/probe-persistence-ui.mjs`). Limits:
+existing PBI 342 panel/HUD refresh and full physical world rehydration after
+savefile import still require reload; retention cleanup UI remains planned.
 PBI 351 adds the pure
 ACADEMY/CHAOS session foundation `src/core/sessions.js`: orthogonal
 `SessionKind` capability parity, isolation gates, null-absent session slots/
@@ -300,8 +326,9 @@ src/world/                 city, streets, arcology, tidal, biome, population,
                            wyrm, props, train
 src/fx/                    AudioWorklet synthesis, rain/spray/skid effects
 src/ui/                    canvas HUD, north-up atlas, photo studio, panel foundation, settings,
-                           learning/profile, missions/progress, economy/KPI/City and
-                           fleet/rides dialogs, taxi HUD/marker projection, styles
+                           learning/profile, missions/progress, economy/KPI/City,
+                           fleet/rides and save/load/profile-transfer dialogs,
+                           taxi HUD/marker projection, styles
 tools/                     static server, manifest, code map, verify, smoke
 Docs/                      base architecture + target design docs (see Docs/README.md)
 artifacts/                 ignored smoke-test output (smoke.png)
@@ -722,7 +749,7 @@ reads the same overlay state.
   transient `role="status"` notification view, pure projections, activation
   router and barrier-adoption host; open-only 10 Hz refresh, zero global
   listeners; composed in `src/main.js` over the in-memory store/loop/manual
-  controller for the UI flow; live fleet-taxi MANUAL/LEARNING telemetry capture and fleet-actor service poses exist since PBI 321, while full telemetry/fleet-profile consumption and persistence remain planned), `missions-panel` (PBI 350: accessible missions/tutorial/
+  controller for the UI flow; live fleet-taxi MANUAL/LEARNING telemetry capture and fleet-actor service poses exist since PBI 321, while full telemetry/fleet-profile consumption and persistence remain planned), `persistence-panel` (PBI 344: accessible Save game to file / Load game from file / Export profile / Import profile dialogs on `panels.js` with pure projections, savefile/profile UI services, durable save truth, four-step export progress/cancel with `claimsBrowserWrite: false`, exact-preview replacement confirmation, real closed-code alerts, profile import without auto-activation, explicit barrier activation and closed zero reads/zero global listeners; mounted from native Pit Lane pause rows in `src/main.js`; probe `tools/probe-persistence-ui.mjs`), `missions-panel` (PBI 350: accessible missions/tutorial/
   daily/progress/challenges dialog), `economy-hud` (PBI 348: live simulated
   day/month `role="status"` strip with <=10 Hz changed-line writes, zero
   listeners, structural zero history/ledger scans), `kpi-panel` (PBI 348:
@@ -780,8 +807,12 @@ reads the same overlay state.
   (`CATALOG_DEFAULTS`/`RESERVED_UNSET`, exact `migratedFrom` V1 rollback,
   `MIGRATION_NOT_REPRESENTABLE` edits) and atomic one-`meta`-row
   `commitProfileDocumentV1ToV2Migration` over an injected transaction port
-  (`MIGRATION_FAILED` zero writes/source untouched/retryable); pure module, not
-  wired live),
+  (`MIGRATION_FAILED` zero writes/source untouched/retryable); wired through
+  the PBI 344 persistence UI over durable profile rows plus a real barrier host
+  over the live fleet activation/segment/physical/jobs ports; limits: live
+  learning-panel barrier separate until reload, foreign profile id requires
+  host-pinned barrier, raw telemetry pure-builder opt-in only, V2 runtime
+  planned),
   `sessions` (PBI 351: pure ACADEMY/CHAOS session foundation
   with identical `AUTO`/`MANUAL`/`LEARNING` capabilities in both kinds,
   isolation gates rejecting Academy XP/daily/campaign/economy writes from
@@ -1099,6 +1130,27 @@ fullscreen shader. `forceGL` (URL `?gl`) skips WebGPU.
   manual-tuning controller in the fixed 120 Hz loop for the UI read/write flow
   over the two hero vehicles; live telemetry/fleet actors and persistence remain
   planned.
+- `src/ui/persistence-panel.js` mounts four dialogs (`save-game`, `load-game`,
+  `profile-export`, `profile-import`) with no trigger-bar buttons; the Pit Lane
+  pause menu exposes four native `type=button` rows (“Save game to file”,
+  “Load game from file”, “Export profile”, “Import profile”) that call
+  `src/main.js` actions without new hotkeys. The savefile service composes the
+  real PBI 342 export/preview/import host adapters; the profile service composes
+  the real PBI 343 transfer service over durable `createProfilePersistence`
+  rows seeded/mirrored non-destructively from real live profile versions and a
+  real PBI 296 barrier host over the live fleet activation/segment/physical/jobs
+  ports. The UI shows durable autosave truth (no SAVED before commit/zero
+  unsaved ticks), real export steps/fractions/cancel and “file ready for
+  download” wording without disk claims, preview summaries bound to the exact
+  `previewId` with explicit replacement confirmation and real closed-code
+  failures, profile aggregate/reference-only telemetry export, import preview/
+  confirm with `activated: false`/`activation: null` and no progress/settings/
+  economy writes, and separate explicit activation PENDING/COMMITTED/refusal
+  reporting with persisted pointer/epoch and no teleport. Limits: existing
+  panel/HUD refresh and full physical world rehydration after savefile import
+  remain PBI 342 partial limits until reload; the live learning-panel
+  in-memory barrier remains separate from the durability barrier until reload
+  and foreign profile ids require a host-pinned barrier.
 - **Checkpoint composition (PBI 340):** `src/main.js` shares one IndexedDB
   repository between `src/core/settings.js` and `src/core/checkpoints.js`.
   Settings/repository initialization runs behind a bounded boot gate before

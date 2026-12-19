@@ -456,6 +456,114 @@ button {
   border-color: #8a5a4f;
 }
 
+/* ---- persistence dialogs: save/load and profile transfer (src/ui/persistence-panel.js) ---- */
+
+.persistence-section,
+.persistence-preview,
+.persistence-result,
+.persistence-error,
+.persistence-card {
+  display: grid;
+  gap: 6px;
+  padding: 10px;
+  margin-bottom: 8px;
+  background: #0c1827;
+  border: 1px solid #2b4358;
+  border-radius: 8px;
+}
+
+.persistence-section-title,
+.persistence-subtitle {
+  margin: 0;
+  font: 800 12px 'Segoe UI', Arial, sans-serif;
+  letter-spacing: .1em;
+  text-transform: uppercase;
+  color: #8ff1e2;
+}
+
+.persistence-subtitle {
+  font-size: 11px;
+  color: #ffd28c;
+}
+
+.persistence-line,
+.persistence-label,
+.persistence-warning,
+.persistence-progress {
+  margin: 0;
+  color: #dceaf6;
+  font-size: 12px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.persistence-warning {
+  color: #ffd28c;
+  font-weight: 700;
+}
+
+.persistence-label {
+  font-weight: 700;
+  color: #b9cbd9;
+}
+
+.persistence-controls,
+.persistence-confirm {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  padding: 8px;
+  background: #101d2c;
+  border: 1px solid #3f5b73;
+  border-radius: 6px;
+}
+
+.persistence-confirm[hidden] {
+  display: none !important;
+}
+
+.persistence-textarea {
+  width: 100%;
+  min-height: 88px;
+  padding: 7px 10px;
+  color: #f1f7ff;
+  background: #101d2c;
+  border: 1px solid #3f5b73;
+  border-radius: 6px;
+  font: 600 12px Consolas, 'Segoe UI', monospace;
+  resize: vertical;
+}
+
+.persistence-file {
+  color: #dceaf6;
+  font-size: 12px;
+}
+
+.persistence-result {
+  border-color: #3d7d70;
+}
+
+.persistence-error {
+  border-color: #b5584a;
+  color: #ffd8d0;
+}
+
+.persistence-card[data-confirm-armed="true"] {
+  border-color: #ffd28c;
+}
+
+.persistence-list {
+  display: grid;
+  gap: 8px;
+}
+
+.persistence-textarea:focus-visible,
+.persistence-file:focus-visible {
+  outline: 2px solid #65f5e6;
+  outline-offset: 2px;
+}
+
 /* ---- learning/profile panel + transient notifications (src/ui/learning-panel.js) ---- */
 
 .learning-notifications {
