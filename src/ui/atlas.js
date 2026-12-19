@@ -6,8 +6,13 @@
  *   game X/Z metres project directly into the atlas.
  * Invariants: landmark pads sit on the nearest approach lanes, never in water;
  *   links[] is rebuilt on every draw() so pointer hit-testing stays in sync.
- * Contract: createAtlas(app,travel) -> {open, toggle(), key(k), draw()} plus DOM
- *   listeners; app supplies params, race, state, action() and pause().
+ * Contract: createAtlas(app,travel) -> {open, toggle(), key(k), draw(), stats()}
+ *   plus DOM listeners; app supplies params, race, state, action(), pause(),
+ *   optional taxiHud.read() marker projection, selectFleetVehicle(id) and
+ *   hasActiveRide(). Fleet T/C markers and real-anchor passenger P/S/D markers
+ *   are drawn from the read-only taxiHud projection; clicking a fleet marker
+ *   selects only the camera target. Fast travel (landmarks, gate, Home and map
+ *   clicks) is refused with ACTIVE_RIDE_LOCK while a real ride is active.
  */
 export function createAtlas(app,travel){
  'use strict';
@@ -15,7 +20,7 @@ export function createAtlas(app,travel){
  document.body.append(canvas);
  canvas.hidden=true;
  canvas.style.cssText='position:fixed;inset:0;z-index:7;width:100%;height:100%;background:#050d18ee;backdrop-filter:blur(10px);cursor:crosshair;touch-action:none';
- canvas.setAttribute('aria-label','City map. Select a street or landmark to travel. Q changes race, R starts it, Home returns to the front gate, Tab closes.');
+ canvas.setAttribute('aria-label','City map. Select a street or landmark to travel. Fleet T and civilian C markers select only the camera target; P/S/D markers show the active ride pickup, passenger and dropoff anchors. Fast travel is locked while a ride is active. Q changes race, R starts it, Home returns to the front gate, Tab closes.');
  const tau=Math.PI*2,clamp=(x,a,b)=>Math.min(b,Math.max(a,x));
  const cyan='#65f5e6',amber='#ffb34e',white='#f1f7ff',soft='#b2c8d8',ink='#08131e';
  const p=app.params,r=app.race;
@@ -27,7 +32,10 @@ export function createAtlas(app,travel){
    ['wheel','Bayside Wheel',-60,420,[-2.5,531,0]],
    ['gate','Kōryū',-3,68,null]
  ];
- let cx=0,cy=0,size=1,links=[],hover='',width=0,height=0;
+ let cx=0,cy=0,size=1,links=[],hover='',width=0,height=0,markerModel=null,lastRefusal=null;
+ function isRideLocked(){try{return app.hasActiveRide?.()===true}catch{return false}}
+ function refreshMarkers(){markerModel=app.taxiHud&&typeof app.taxiHud.read==='function'?app.taxiHud.read():null}
+ function selectFleet(vehicleId){lastRefusal=null;const result=typeof app.selectFleetVehicle==='function'?app.selectFleetVehicle(vehicleId):{ok:false,reason:'SELECTION_UNAVAILABLE'};refreshMarkers();if(!canvas.hidden)draw();return result}
  const px=x=>cx+x*size/1310,py=z=>cy+z*size/1310;
  const rect=(x,y,w,h,fill,radius=0,stroke,line=1)=>{
    g.beginPath();g.roundRect(x,y,w,h,Math.min(radius,w*.5,h*.5));
@@ -290,9 +298,10 @@ export function createAtlas(app,travel){
      button('next','NEXT','Q',x,y1,tw,bh);
      button('race','RACE','R',x+tw+gap,y1,tw,bh,'accent')
    }
+   const rideLocked=!active&&isRideLocked(),locked=active||rideLocked;
    segment(x,Y(dense?181:308),x+w,Y(dense?181:308),'#334a60');
-   text(x,Y(dense?201:339),active?'FAST TRAVEL LOCKED':'FAST TRAVEL',amber,sc*12);
-   text(x,Y(dense?223:367),active?'Close the map to resume racing.':'Select a street or landmark.',soft,sc*14,'left',500,false,w);
+   text(x,Y(dense?201:339),locked?'FAST TRAVEL LOCKED':'FAST TRAVEL',amber,sc*12);
+   text(x,Y(dense?223:367),active?'Close the map to resume racing.':rideLocked?'Active ride in progress — fast travel locked.':'Select a street or landmark.',soft,sc*14,'left',500,false,w);
    if(!active)button('home','KŌRYŪ  /  FRONT GATE','HOME',x,Y(dense?240:393),w,bh,'gate');
    button('close','CLOSE MAP','TAB',x,y+h-bh,w,bh)
  }
@@ -301,9 +310,10 @@ export function createAtlas(app,travel){
    const bh=clamp(room*.181,29,44);
    const header=top-(short?30:47);
    if(room>=280)brand(left,top-89,1);
+   const rideLocked=!active&&isRideLocked();
    text(left,header,'CITY MAP',white,clamp(size*.058,16,26),'left',900,true);
-   text(left+size,header,active?'RACE PAUSED':size<250?'市街図':'FAST TRAVEL   /   市街図',amber,clamp(size*.029,9,13),'right');
-   if(!short)text(left,top-17,active?'Close the map to resume racing.':'Tap a street or landmark to travel.',soft,12,'left',500);
+   text(left+size,header,active?'RACE PAUSED':rideLocked?'FAST TRAVEL LOCKED':size<250?'市街図':'FAST TRAVEL   /   市街図',amber,clamp(size*.029,9,13),'right');
+   if(!short)text(left,top-17,active?'Close the map to resume racing.':rideLocked?'Active ride in progress — fast travel locked.':'Tap a street or landmark to travel.',soft,12,'left',500);
    const y=top+size,space=room*.64,bottom=Math.min(y+space*.93-bh,y+space*.29+bh+18);
    text(left,y+space*.15,event.name.toUpperCase(),white,clamp(size*.041,11,20),'left',900,true,size*.54);
    text(left+size,y+space*.15,details(event),cyan,clamp(size*.029,8,14),'right',800,false,size*.43);
@@ -316,8 +326,32 @@ export function createAtlas(app,travel){
    }
    button('close','CLOSE','',active?left:left+w+8,active?y+space*.29:bottom,active?size:w,bh)
  }
+ function drawMarkers(active){
+   if(!markerModel||markerModel.ok!==true||!markerModel.markers)return;
+   const markers=markerModel.markers.markers;
+   for(const mk of markers){
+     const u=px(mk.x),v=py(mk.z);
+     if(mk.kind==='VEHICLE'){
+       const rad=mk.playerSeat?6.2:mk.selected?5.8:mk.role==='T'?4.6:3.6;
+       const fill=mk.role==='T'?amber:'#7f9cb2';
+       if(mk.playerSeat)circle(u,v,rad+1,amber,ink,2);
+       else circle(u,v,rad,fill,mk.selected?white:(mk.activeRideTaxi?'#7dffb2':'#0b1928'),mk.selected?2:1.4);
+       if(mk.activeRideTaxi&&!mk.selected&&!mk.playerSeat)circle(u,v,rad+2.5,null,'#7dffb2',1.4);
+       if(size>430&&!active){font(clamp(size*.015,8.5,12),900,false);g.fillStyle=ink;g.textAlign='center';g.textBaseline='middle';g.fillText(mk.role,u,v+.4)}
+       const hit=rad+3;
+       link(u-hit,v-hit,hit*2,hit*2,`fleet-select:${mk.vehicleId}`);
+     }else if(mk.kind==='PASSENGER'){
+       const rad=5;
+       const col=mk.shortLabel==='P'?'#58f5e9':mk.shortLabel==='S'?'#ffb34e':mk.shortLabel==='D'?'#7dffb2':white;
+       circle(u,v,rad+2,ink,col,1.8);
+       font(clamp(size*.016,9,12),900,false);g.fillStyle=col;g.textAlign='center';g.textBaseline='middle';g.fillText(mk.shortLabel||'?',u,v+.4);
+       if(mk.taxiId)link(u-rad-2,v-rad-2,(rad+2)*2,(rad+2)*2,`fleet-select:${mk.taxiId}`);
+     }
+   }
+ }
  function draw(){
    if(canvas.hidden)return;
+   if(!markerModel)refreshMarkers();
    links=[];width=innerWidth;height=innerHeight;
    const dpr=Math.min(2,devicePixelRatio||1);
    if(canvas.width!==Math.round(width*dpr)||canvas.height!==Math.round(height*dpr)){
@@ -342,22 +376,24 @@ export function createAtlas(app,travel){
      cx=width*.5;cy=height*.5-Math.min(height-size,350)*.14;
      stack(cx-size*.5,cy-size*.5,event,active)
    }
-   districtMap();course(event);labels(active)
+   districtMap();course(event);labels(active);drawMarkers(active)
  }
  function close(){canvas.hidden=true;hover='';app.pause(false)}
  function execute(action){
    if(action==='close'){close();return}
+   if(typeof action==='string'&&action.startsWith('fleet-select:')){selectFleet(action.slice('fleet-select:'.length));return}
    if(r.mode!=='free')return;
    if(action==='next'){app.action('route');draw();return}
    if(action==='race'){close();app.action('race');return}
    const item=places.find(([id])=>id===action);
    if(!item&&action!=='home')return;
+   if(isRideLocked()){lastRefusal={action,reason:'ACTIVE_RIDE_LOCK'};app.notice?.('FAST TRAVEL LOCKED');return}
    close();
    if(action==='home'||action==='gate'){app.action('home');return}
    const [x,z,yaw]=item[4];
    travel({x,z,yaw})
  }
- const target=(x,y)=>links.find(a=>x>=a.x&&x<=a.x+a.w&&y>=a.y&&y<=a.y+a.h);
+ const target=(x,y)=>{for(let i=links.length-1;i>=0;i--){const a=links[i];if(x>=a.x&&x<=a.x+a.w&&y>=a.y&&y<=a.y+a.h)return a}return undefined};
  canvas.addEventListener('pointermove',e=>{
    const over=target(e.clientX,e.clientY)?.action||'';
    if(over!==hover){hover=over;canvas.style.cursor=hover?'pointer':'crosshair';draw()}
@@ -367,6 +403,7 @@ export function createAtlas(app,travel){
    const x=e.clientX,y=e.clientY,hit=target(x,y);
    if(hit){execute(hit.action);return}
    if(r.mode!=='free'||Math.max(Math.abs(x-cx),Math.abs(y-cy))>size*.5){close();return}
+   if(isRideLocked()){lastRefusal={action:'map-travel',reason:'ACTIVE_RIDE_LOCK'};app.notice?.('FAST TRAVEL LOCKED');return}
    const X=(x-cx)*1310/size,Z=(y-cy)*1310/size;
    const limit=a=>clamp(a,-600,600),nearest=a=>limit(Math.round(a/120)*120);
    const xx=nearest(X),zz=nearest(Z),north=Math.abs(xx-X)<Math.abs(zz-Z),sign=(north?Z:-X)>-540?1:-1;
@@ -374,16 +411,40 @@ export function createAtlas(app,travel){
    travel(north?{x:xx-2.5*sign,z:limit(Z),yaw:sign>0?0:Math.PI}:{x:limit(X),z:zz-2.5*sign,yaw:Math.PI/2*sign})
  });
  addEventListener('resize',draw);
+ function stats(){
+   const lockReason=r.mode!=='free'?'RACE_ACTIVE':(isRideLocked()?'ACTIVE_RIDE':null);
+   const layer=markerModel&&markerModel.ok===true&&markerModel.markers?markerModel.markers:null;
+   const markerLinks=links.filter(l=>typeof l.action==='string'&&l.action.startsWith('fleet-select:')).map(l=>Object.freeze({
+     action:l.action,
+     vehicleId:l.action.slice('fleet-select:'.length),
+     x:Math.round(l.x),y:Math.round(l.y),w:Math.round(l.w),h:Math.round(l.h),
+   }));
+   return Object.freeze({
+     version:'347-atlas-markers-v1',
+     open:!canvas.hidden,
+     locked:lockReason!==null,
+     lockReason,
+     lastRefusal:lastRefusal?{...lastRefusal}:null,
+     markerCount:layer?layer.markerCount:0,
+     vehicleMarkerCount:layer?layer.vehicleMarkerCount:0,
+     passengerMarkerCount:layer?layer.passengerMarkerCount:0,
+     omissions:layer?layer.omissions.length:0,
+     markerLinks,
+   });
+ }
  return {
    get open(){return !canvas.hidden},
    toggle(){
      if(!canvas.hidden){close();return}
+     lastRefusal=null;
      app.pause(true);document.getElementById('pause').hidden=true;
+     refreshMarkers();
      canvas.hidden=false;canvas.style.cursor='crosshair';draw()
    },
    key(k){
      if(['Escape','Tab','KeyP'].includes(k))close();
      else if(r.mode==='free')execute(({KeyQ:'next',KeyR:'race',Home:'home'})[k])
-   }
+   },
+   stats
  };
 };

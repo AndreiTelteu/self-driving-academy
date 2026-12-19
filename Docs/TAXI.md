@@ -63,8 +63,9 @@ in [ECONOMY.md](ECONOMY.md).
   taxi autopilot execution, passenger/marker/HUD read models, tariff/ledger
   terminal settlement, MANUAL/LEARNING telemetry segments, selected-taxi host
   takeover/manual driving/return to AUTO, recovery with passenger and scenario
-  reset. Fleet/ride UI panels, full live economy/KPI/review wiring and class
-  catalog mechanics remain planned (PBI 325–327, PBI 347);
+  reset. Full live economy/KPI/review wiring and class catalog mechanics remain
+  planned (PBI 325–327), while the fleet/ride UI layer is implemented in PBI
+  347 (see below);
 - service-zone generation and lane/route anchors are implemented as pure data
   in `src/sim/service-zones.js` (PBI 313); passenger phases/occupancy/markers
   are implemented in `src/sim/passengers.js` and the pooled Three.js layer
@@ -77,7 +78,16 @@ in [ECONOMY.md](ECONOMY.md).
 - tariff/settlement are implemented as pure foundations in
   `src/sim/economy-tariff.js` and `src/sim/economy-ledger.js` (PBI 323,
   `tests/tariffs.test.mjs`; see [ECONOMY.md](ECONOMY.md) §4.4); simulated
-  reviews, KPI buckets, company finance/evolution and panels remain planned.
+  reviews, KPI buckets and company finance/evolution/panels remain planned.
+- PBI 347 adds the implemented UI layer: `src/ui/fleet-panel.js` (single
+  accessible Fleet/Rides dialog over authoritative actor/taxi/passenger read
+  models with filters, stable sorting, camera-only selection and host-port
+  takeover/return refusals), `src/ui/taxi-hud.js` (read-only mode/control,
+  active ride, ETA interval or explicit unavailable reason, passenger and
+  taxi-service projection plus stable fleet/passenger marker layer), the HUD
+  strip/minimap markers in `src/ui/hud.js`, and atlas markers + active-ride
+  fast-travel lock in `src/ui/atlas.js` (`tests/fleet-ui.test.mjs`,
+  `tools/probe-fleet-ui.mjs`).
 
 ---
 
@@ -127,8 +137,8 @@ Proposed files (except `src/sim/fleet-registry.js`, implemented in PBI 308,
 | `src/sim/fleet-health.js` (implemented, PBI 309) | availability facts and scenario reset |
 | `src/sim/service-zones.js` (implemented, PBI 313) | deterministic grid service zones, lane anchors, reachable routes and closed no-access reports |
 | `src/world/taxi-markers.js` (implemented, PBI 319) | pooled world-space marker sprites `P`/`S`/`D` and passenger indicator (built once, render-only) |
-| `proposed: src/ui/taxi-hud.js` | HUD ride strip, ETA interval, progress, phase, reason |
-| `proposed: src/ui/fleet-panel.js` | fleet/rides panel (read-only, 10 Hz, accessible) |
+| `src/ui/taxi-hud.js` (implemented, PBI 347) | read-only HUD ride/mode/ETA/passenger/service projection and fleet/passenger marker layer |
+| `src/ui/fleet-panel.js` (implemented, PBI 347) | fleet/rides panel (read-only, 10 Hz, accessible; host-port selection/takeover/release) |
 | `proposed: src/core/save.js` | versioned persistence beyond sprint bests (see ECONOMY.md) |
 
 Integration order in `src/main.js`:
@@ -139,7 +149,9 @@ host manual taxi physics when the PLAYER seat is a fleet taxi → `taxiService.s
 (manual reconciliation, health facts, demand admission, 12-tick dispatch, ride
 begin/observation/autopilot or gate dwell, ETA, terminal settlement, passenger
 sync, 20 Hz MANUAL/LEARNING telemetry) → actor view sync → hero `driver.step`
-when not driving a fleet taxi → `race.update` → learning loop. The live
+when not driving a fleet taxi → `race.update` → learning loop. PBI 347 mounts
+the fleet/rides panel and read-only HUD/marker service on the same composition
+(trigger bar, host hotkey `N`, HUD/map reads only; no second loop). The live
 `src/main.js` service passes an explicit 8-window × 1-request × 600-tick
 calibration demand plan (first spawn tick 120) to keep the live frame budget;
 the `ride-demand` default plan remains 8 × 8 = 64 requests.
@@ -1089,11 +1101,17 @@ shared read model follows the canonical active ride (with optional explicit
 
 ## 10. Player takeover, manual trip, live composition and autopilot
 
-`Status: Partial` — PBI 321 implements the live composition, selected-taxi
-takeover/manual driving/return, recovery and scenario reset in
-`src/sim/taxi-service.js` and `src/main.js`; fleet/rides panels and full HUD
-mode/ride UI remain PBI 347. (Base `pursue` autopilot stays race-demo-only;
-takeover uses the base 120 Hz driver physics as a provisional class mapping.)
+`Status: Implemented (PBI 347)` — PBI 321 implements the live composition,
+selected-taxi takeover/manual driving/return, recovery and scenario reset in
+`src/sim/taxi-service.js` and `src/main.js`; PBI 347 adds the fleet/rides
+panel (`src/ui/fleet-panel.js`), read-only mode/ride/ETA HUD
+(`src/ui/taxi-hud.js` + `src/ui/hud.js`) and minimap/atlas markers with
+active-ride fast-travel lock (`src/ui/atlas.js`). Remaining limitations:
+civilian-row takeover is refused by the taxi-service port with `NOT_TAXI`
+(selectable as camera target only), the panel uses the host modal pause, and
+learned-profile consumption/persistence remain planned. (Base `pursue`
+autopilot stays race-demo-only; takeover uses the base 120 Hz driver physics
+as a provisional class mapping.)
 
 ### 10.1 Live rides composition
 
@@ -1166,9 +1184,14 @@ impossible.
   take over selected fleet taxi in `MANUAL`, `U` request `LEARNING`, `Z` return
   to `AUTO`; `LEAVE_LEARNING` starts unbound) are host-wired in `src/main.js`
   since PBI 321 for selected/current fleet taxis in free drive without modal
-  panels/studio/cinema. `N` fleet panel and `K` KPIs/company panel remain
-  proposed unbound keys (PBI 347). Current `M` is mute and `L`/`G` are already
-  bound.
+  panels/studio/cinema. PBI 347 host-wires `N` to open the fleet/rides panel,
+  with explicit precedence: a mode action remapped onto `N` wins
+  (`resolveFleetHostKey`), otherwise `N` opens the panel; the native
+  `Fleet/Rides` trigger button and the pause-menu `FLEET / RIDES` row remain
+  available. `K` remains the host-owned KPI dialog since PBI 348 and is never
+  claimed by the fleet panel; `F2` learning, `F4` missions, `O` settings, `B`
+  reset and existing `commands` stay unchanged. Current `M` is mute and `L`/`G`
+  are already bound.
 - On takeover of an AI actor: read authoritative pose/velocity; freeze actor with
   authority `MANUAL` (or `LEARNING`) at the same tick **without writing pose**;
   move player authority to the same position with matched state — no teleport,
@@ -1191,9 +1214,9 @@ impossible.
   seat, six mode transitions and same-tick segment open/close headers are
   implemented in `src/sim/modes.js` (PBI 290); PBI 321 wires live taxi takeover/
   return in `src/main.js` and feeds MANUAL/LEARNING mode segment open/close plus
-  20 Hz telemetry samples through `src/sim/taxi-service.js`. HUD mode labels and
-  the ride/ETA strip remain planned (PBI 347); full learning-pipeline consumers
-  and persistence remain planned. MANUAL is service telemetry with
+  20 Hz telemetry samples through `src/sim/taxi-service.js`. PBI 347 adds the
+  authoritative HUD mode/ride/ETA strip from the read-only `src/ui/taxi-hud.js`
+  projection; full learning-pipeline consumers and persistence remain planned. MANUAL is service telemetry with
   `learningEligible: false`; it never enters learning intake and never publishes
   parameters. LEARNING is eligible only from an explicit host eligibility fact;
   a closed eligible segment publishes only the parameter keys the host actually
@@ -1309,54 +1332,76 @@ simulation loop, actor store, passenger read model or economy ledger.
   already past a same-lane pickup anchor are filtered out by the service
   position selection (`ANCHOR_BEHIND` limitation of the single-lane autopilot
   route rather than a loop reroute); the shared passenger read model follows
-  the canonical active ride or explicit focus taxi; no fleet/rides panel, full
-  HUD mode/ride strip, durable persistence, reviews/KPI/company composition or
-  full learning-pipeline consumer is wired (PBI 325-327, PBI 347 and later).
+  the canonical active ride or explicit focus taxi. PBI 347 composes the
+  fleet/rides panel, read-only mode/ride/ETA HUD strip and minimap/atlas
+  markers over these same read models (`src/ui/fleet-panel.js`,
+  `src/ui/taxi-hud.js`, `src/ui/hud.js`, `src/ui/atlas.js`); civilian takeover
+  returns the real `NOT_TAXI` refusal, while durable persistence, reviews/KPI/
+  company composition and a full learning-pipeline consumer remain planned.
 
 ---
 
 ## 11. HUD, minimap, atlas and panels
 
-`Status: Partial` (base HUD, minimap and atlas exist; ride UI does not) —
-`proposed: src/ui/taxi-hud.js`, `proposed: src/ui/fleet-panel.js`
+`Status: Implemented (PBI 347)` — base HUD/minimap/atlas and PBI 319 passenger
+world markers exist; PBI 347 adds `src/ui/taxi-hud.js` (`createTaxiHudService`,
+`projectTaxiHud`, `normalizeEtaForHud`, `projectFleetMarkerLayer`),
+`src/ui/fleet-panel.js` and their HUD/minimap/atlas consumption in
+`src/main.js` (`api.taxiHud`, `api.fleetUi`, `api.fleetPanel`).
 
-### 11.1 Ride HUD (planned)
+### 11.1 Ride HUD (implemented)
 
 - Shows active ride phase and objective (`Pickup` / `Dropoff`), pickup/dropoff
   zone label, ETA with interval (`etaMin–etaMax`), certified progress
   (`progressFraction`), and an explicit unavailable reason when ETA is null.
 - `ETA ARRIVED` is shown as `At passenger` / `At destination`; never `0 s` for a
   missing or blocked route.
-- Shows passenger state `P`/`P+S`/`D` consistently with markers; no active ride
-  leaves the free-drive HUD unchanged (implemented base HUD layout remains).
-  PBI 319 provides the agent read-model fields (`phase`, `occupancy`,
-  `markerSummary`) and paints a compact passenger strip from `app.passengers`
-  when a ride is active; the full ride/ETA strip remains planned for PBI 347.
-- Adaptive cadence ≤10 Hz (every 12 ticks) for text, while progress/ETA values
-  update from authoritative snapshots; drift/race/finish overlays keep
-  precedence in race modes.
-- Implemented base HUD contract stays: `createHud(app)` canvas 2D, `panel()`
-  builds the pause menu from `options` rows in `main.js`, `hud.key(k)` handles
-  keyboard navigation.
+- Shows authoritative control mode (`AUTO`/`MANUAL`/`LEARNING`), PLAYER seat
+  kind/id, passenger state `P`/`P+S`/`D` consistently with markers, occupancy
+  phase text and taxi service status (active rides, claims, pending demand,
+  health consistency, or explicit unavailable reasons). No active ride renders
+  `NO ACTIVE RIDE` and `ETA: no active ride`; the base canvas layout and PBI 319
+  passenger strip stay compatible.
+- HUD reads use `taxiHud.readForHud()` from `src/ui/hud.js` only while the HUD
+  is visible, throttled to one fresh domain read per 12 fixed ticks (10 Hz at
+  120 Hz); between reads the frozen projection is reused. Drift/race/finish
+  overlays keep precedence in race modes; no second loop or listener is added.
+- Implemented base HUD contract stays: `createHud(app, options)` canvas 2D,
+  `panel()` builds the pause menu rows (including `FLEET / RIDES` on `N`),
+  `hud.key(k)` handles keyboard navigation.
 
-### 11.2 Minimap and atlas (partial/planned)
+### 11.2 Minimap and atlas (implemented)
 
 - `Status: Implemented in base`: circular minimap in `src/ui/hud.js` draws
   nearby traffic (`ui.vehicles`) and race rivals, route gates; route line,
   player arrow, districts. North-up atlas (`src/ui/atlas.js`) draws districts,
   routes, landmarks, fast travel, with `Tab` toggle; fast travel is only allowed
   in free drive.
-- `Status: Planned`: show active ride pickup/dropoff markers and claimed taxi on
-  minimap and atlas; show fleet actors with filters/markers; clicking a fleet
-  row/marker changes only camera selection (no authority change). Fast travel
-  while a ride is active must not teleport a ride passenger/taxi silently: either
-  lock fast travel during an active ride (`FAST TRAVEL LOCKED`) or treat it as an
-  explicit cancel/abandon with the proper FSM reason (decision: lock by default).
+- `Status: Implemented (PBI 347)`: minimap and atlas draw the read-only marker
+  layer from `src/ui/taxi-hud.js`: authoritative fleet `T` (taxi) / `C`
+  (civilian) markers with selected/PLAYER-seat/active-ride highlights and real
+  zone-anchor passenger `P`/`S`/`D` markers; missing anchors stay explicit
+  omissions and never invented coordinates. The minimap reuses the cached HUD
+  projection (falling back to legacy `ui.vehicles` dots only if the projection
+  is absent); atlas markers refresh when the map opens and after selection,
+  costing zero while closed.
+- Atlas marker clicks select only the camera target through
+  `sim.selectFleetVehicle` (no authority/ride/mode write). Fast travel while a
+  ride is active does not teleport the taxi/passenger/claim: landmark/gate/Home
+  travel and map clicks are refused with `ACTIVE_RIDE_LOCK` and the map shows
+  `FAST TRAVEL LOCKED`; race locking is preserved. `atlas.stats()` exposes
+  marker/lock/refusal counters (`lockReason: 'ACTIVE_RIDE'`).
 
-### 11.3 Fleet/rides panel (planned)
+### 11.3 Fleet/rides panel (implemented)
 
-- Read-only projection of the authoritative frame/list, updated at ≤10 Hz only
-  while open; no second store, no ledger, no simulation mutation.
+- `src/ui/fleet-panel.js` mounts one accessible `role="dialog"` on the PBI 336
+  host via a native `Fleet/Rides` trigger (`#fleet-trigger`) and host-owned `N`
+  hotkey (a mode action remapped onto `N` wins; `K` stays KPIs).
+- Read-only projection of authoritative `fleetActors.list()`,
+  `taxiService.readModel()`/`claimForTaxi()`/`stats()` and `passengers.frame()`,
+  updated at ≤10 Hz only while open through the host refresh gate; closed
+  refresh returns `SKIPPED_CLOSED` with zero reads/renders/global listeners and
+  no second store, ledger or simulation mutation.
 - Lists **all** taxis and civilians with stable `vehicleId`, `driverKind`,
   control mode (`AUTO`/`MANUAL`/`LEARNING`), ride stage, pickup, destination,
   ETA estimate, speed, applied profile, health/block reason. Sorting by
@@ -1364,14 +1409,17 @@ simulation loop, actor store, passenger read model or economy ledger.
 - Filters: All / Available / In ride / Blocked, applied before sorting. Row of
   the selected camera target and row of the `PLAYER` seat remain visible in
   every filter, marked "kept by filter", never duplicated.
-- `PLAYER` seat is unique at any tick (max 1). Clicking a row/marker selects the
-  camera target only; explicit takeover/release are separate actions.
-- Accessibility: native buttons/options with selected/pressed state and full
-  accessible description; dialog focus enters the filter/panel, Tab/Shift+Tab
+- `PLAYER` seat is unique at any tick (max 1). Clicking a row or Enter/Space on
+  its native button calls the selection port only; explicit takeover/release
+  buttons send host intents to `taxiService.takeover`/`returnToAuto` with
+  `nextTick`, show real result/refusal codes, and close the panel only on
+  acceptance so the command applies at the next tick. Civilian rows refuse
+  takeover with `NOT_TAXI`.
+- Accessibility: native `type="button"` controls with `aria-pressed` filter/row
+  state and full accessible labels; dialog focus enters the panel, Tab/Shift+Tab
   trapped, Escape closes and restores focus; no `window`/`document` listeners
   besides the host key binding in `main.js`; panel open pauses simulation per
-  host pause policy and closes after accepted action so simulation resumes and
-  the command applies at the next tick.
+  host pause policy (`tests/fleet-ui.test.mjs`, `tools/probe-fleet-ui.mjs`).
 - Limits: 110 vehicles/rows/markers per frame (registry cap 70, headroom for
   extensions), 10 Hz refresh, 0 global listeners, 1 `PLAYER` seat.
 
@@ -1475,9 +1523,11 @@ fixed tick and scene-free inputs, like `createRace(null)`):
   values are final.
 - Waypoint/marker visual art is not finalized (props pack beacons or billboards).
 - Mode action defaults `E`/`U`/`Z` are persisted/remappable via PBI 345 Settings
-  and consumed by live fleet-taxi takeover/return in `src/main.js` (PBI 321);
-  `N`/`K` remain unbound proposals (PBI 347) and must be checked against the
-  `commands` map before binding.
+  and consumed by live fleet-taxi takeover/return in `src/main.js` (PBI 321).
+  Resolved PBI 347 bindings: `N` is the host-owned fleet/rides panel hotkey only
+  while no mode action is currently bound to `N` (a remap to `N` wins, per
+  `resolveFleetHostKey`), and `K` remains the host-owned KPI dialog from PBI
+  348; `F2`/`F4`/`O`/`B` stay unchanged.
 - Turn/speed calibration for AI taxi stopping (2.4 m/s², 0.01 m tolerance) and
   pickup/dropoff thresholds should be validated against `src/sim/driver.js` and
   playtests; they are provisional service rules.

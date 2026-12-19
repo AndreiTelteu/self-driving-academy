@@ -509,6 +509,11 @@ City dashboard, consequence feedback read model and consequence HUD (PBI 348).
 Live economy HUD (PBI 348): one accessible `role="status"` strip projecting the real KPI/economy read models at <=10 Hz with zero listeners.
 - Exports: `formatMinorUnitsSda()`, `formatRatingRatio()`, `projectEconomyHud()`, `createEconomyHudService()`, `createEconomyHud()`, `ECONOMY_HUD_VERSION`, `ECONOMY_HUD_ID`, `ECONOMY_HUD_TICK_HZ`, `ECONOMY_HUD_REFRESH_HZ`, `ECONOMY_HUD_REFRESH_TICKS`, `ECONOMY_HUD_CODES`, `ECONOMY_HUD_LINE_KEYS`
 
+### `src/ui/fleet-panel.js`
+SHUTO / EDENFALL — accessible fleet and rides panel (PBI 347).
+- Exports: `normalizeFleetFilter()`, `projectFleetPanel()`, `resolveFleetHostKey()`, `createFleetUiService()`, `createFleetPanel()`, `FLEET_PANEL_VERSION`, `FLEET_PANEL_ID`, `FLEET_PANEL_HOTKEY`, `FLEET_PANEL_HOTKEY_LABEL`, `FLEET_UI_TICK_HZ`, `FLEET_UI_REFRESH_HZ`, `FLEET_UI_REFRESH_TICKS`, `FLEET_PANEL_MAX_ROWS`, `FLEET_FILTERS`, `FLEET_FILTER_LIST`, `FLEET_FILTER_LABELS`, `FLEET_UI_CODES`, `FLEET_PANEL_REASONS`, `FLEET_PANEL_LABELS`, `FLEET_HOST_KEY_POLICY`
+- Imports: `./panels.js`, `./taxi-hud.js`
+
 ### `src/ui/hud.js`
 - Exports: `createHud()`
 
@@ -540,8 +545,12 @@ Accessible settings dialog (PBI 345).
 - Exports: `createSettingsPanel()`, `SETTINGS_PANEL_ID`
 - Imports: `../core/settings.js`
 
+### `src/ui/taxi-hud.js`
+SHUTO / EDENFALL — read-only taxi/ride/mode HUD and map-marker projection.
+- Exports: `normalizeEtaForHud()`, `projectFleetMarkerLayer()`, `projectTaxiHud()`, `createTaxiHudService()`, `TAXI_HUD_VERSION`, `TAXI_HUD_TICK_HZ`, `TAXI_HUD_REFRESH_HZ`, `TAXI_HUD_REFRESH_TICKS`, `TAXI_HUD_MAX_MARKERS`, `TAXI_HUD_MAX_OMISSIONS`, `TAXI_HUD_MODES`, `TAXI_HUD_ETA_STATES`, `TAXI_HUD_REASONS`, `TAXI_HUD_MARKER_ROLES`
+
 ## Composition root
 
 ### `src/main.js`
 SHUTO / EDENFALL — application composition root.
-- Imports: `./core/crash.js`, `./core/three.js`, `./core/packs.js`, `./core/runtime.js`, `./core/settings.js`, `./core/persistence.js`, `./render/surface.js`, `./render/optics.js`, `./render/sun.js`, `./sim/driver.js`, `./sim/race.js`, `./sim/autopilot.js`, `./sim/events.js`, `./sim/modes.js`, `./sim/passengers.js`, `./sim/service-zones.js`, `./sim/taxi-service.js`, `./sim/autonomy/road-context.js`, `./sim/ride-demand.js`, `./world/city.js`, `./world/arcology.js`, `./world/tidal.js`, `./world/biome.js`, `./world/streets.js`, `./world/train.js`, `./world/props.js`, `./world/population.js`, `./world/wyrm.js`, `./world/traffic.js`, `./world/taxi-markers.js`, `./world/car.js`, `./fx/sound.js`, `./fx/effects.js`, `./ui/hud.js`, `./ui/atlas.js`, `./ui/photo.js`, `./ui/panels.js`, `./ui/settings-panel.js`, `./sim/profiles.js`, `./sim/learning.js`, `./sim/manual-tuning.js`, `./sim/fleet-actors.js`, `./sim/campaign.js`, `./sim/tutorial.js`, `./sim/daily.js`, `./sim/progress.js`, `./sim/challenge-director.js`, `./ui/learning-panel.js`, `./ui/missions-panel.js`, `./sim/economy-clock.js`, `./sim/economy-tariff.js`, `./sim/economy-ledger.js`, `./sim/reviews.js`, `./sim/kpi.js`, `./ui/economy-hud.js`, `./ui/kpi-panel.js`, `./ui/city-panel.js`
+- Imports: `./core/crash.js`, `./core/three.js`, `./core/packs.js`, `./core/runtime.js`, `./core/settings.js`, `./core/persistence.js`, `./render/surface.js`, `./render/optics.js`, `./render/sun.js`, `./sim/driver.js`, `./sim/race.js`, `./sim/autopilot.js`, `./sim/events.js`, `./sim/modes.js`, `./sim/passengers.js`, `./sim/service-zones.js`, `./sim/taxi-service.js`, `./sim/autonomy/road-context.js`, `./sim/ride-demand.js`, `./world/city.js`, `./world/arcology.js`, `./world/tidal.js`, `./world/biome.js`, `./world/streets.js`, `./world/train.js`, `./world/props.js`, `./world/population.js`, `./world/wyrm.js`, `./world/traffic.js`, `./world/taxi-markers.js`, `./world/car.js`, `./fx/sound.js`, `./fx/effects.js`, `./ui/hud.js`, `./ui/atlas.js`, `./ui/photo.js`, `./ui/panels.js`, `./ui/settings-panel.js`, `./sim/profiles.js`, `./sim/learning.js`, `./sim/manual-tuning.js`, `./sim/fleet-actors.js`, `./sim/campaign.js`, `./sim/tutorial.js`, `./sim/daily.js`, `./sim/progress.js`, `./sim/challenge-director.js`, `./ui/learning-panel.js`, `./ui/missions-panel.js`, `./sim/economy-clock.js`, `./sim/economy-tariff.js`, `./sim/economy-ledger.js`, `./sim/reviews.js`, `./sim/kpi.js`, `./ui/economy-hud.js`, `./ui/kpi-panel.js`, `./ui/city-panel.js`, `./ui/fleet-panel.js`, `./ui/taxi-hud.js`

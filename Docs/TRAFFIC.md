@@ -162,7 +162,15 @@ At each fallback `update` step, for each car with lead car:
   are not in `life.traffic`, and are not counted in fleet counts.
 - The HUD minimap draws `ui.vehicles` (the same array as `life.traffic`) as
   small dots within `|dx| < 173` and `|dz| < 173`; race rivals are drawn
-  separately.
+  separately. Since PBI 347 the live minimap and atlas also draw the read-only
+  marker projection from `src/ui/taxi-hud.js` (`sim.taxiHud`): fleet `T`/`C`
+  markers come only from authoritative actor snapshots and `P`/`S`/`D`
+  passenger markers only from the real passenger frame zone anchors (the
+  cached HUD projection refreshes at most at 10 Hz; `ui.vehicles` dots remain
+  only as fallback when that projection is unavailable). Atlas marker clicks
+  select only the camera target (`fleetActors.selectVehicle`) and active rides
+  lock atlas fast travel with `ACTIVE_RIDE_LOCK`; no actor, ride or traffic
+  state is written by the HUD/map.
 - `?test` exposes `window.sim` with `sim.data().traffic`, `sim.data().trafficSource`,
   `sim.data().trafficDrawn`, `sim.data().trafficPresentation`,
   `sim.ui.vehicles`, `sim.life.stats()`, `sim.trafficAdapter.stats()` and other
@@ -186,8 +194,12 @@ Status: Partial
 - Race rivals use race-director-specific lane choice/cornering/junction
   avoidance in `src/sim/race.js`; they are not autonomy actors and do not share
   the fleet adapter or fleet counts.
-- There is no taxi service, pickup/dropoff, civil fleet or MANUAL/LEARNING mode
-  UI yet; PBI 310/312 compose the live fleet and its instanced rendering.
+- PBI 321 composes the live taxi service (demand, dispatch, ride FSM,
+  pickup/dropoff, ETA, passengers/markers and selected-taxi takeover) in
+  `src/sim/taxi-service.js` and PBI 347 adds the accessible fleet/rides panel,
+  mode/ride/ETA HUD and atlas/minimap markers; full live-rules composition for
+  every actor, company/economy live wiring and authored class/design calibration
+  remain follow-up work.
 - PBI 312 migrates the instanced pool to a render/physical presentation layer
   consuming canonical actor snapshots: actor identity/pose/route stays in
   `fleet-actors`, rendering never owns simulation state, and no second
@@ -207,7 +219,9 @@ rules adapter `src/sim/autonomy/live-rules.js` consumed through the fleet
 existing 15 × 112 instanced pool, LODs, culling and FX consume authoritative
 actor snapshots; `life.traffic` is a derived near-camera compatibility view,
 and the legacy closed-circuit ambient traffic is only an explicit opt-in
-fallback that never runs alongside authoritative actors.
+fallback that never runs alongside authoritative actors. PBI 347's fleet/rides
+panel and HUD/atlas markers are read-only projections over the same actor and
+passenger read models and own no traffic simulation state.
 
 ### 2.1 Actor categories and single ownership
 

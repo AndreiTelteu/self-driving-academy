@@ -79,6 +79,13 @@ import { createKpiStore } from './sim/kpi.js';
 import { createEconomyHud, createEconomyHudService } from './ui/economy-hud.js';
 import { createKpiPanel, createKpiUiService } from './ui/kpi-panel.js';
 import { createCityPanel, createCityUiService, createConsequenceHud } from './ui/city-panel.js';
+import {
+  createFleetPanel,
+  createFleetUiService,
+  FLEET_PANEL_HOTKEY,
+  resolveFleetHostKey,
+} from './ui/fleet-panel.js';
+import { createTaxiHudService } from './ui/taxi-hud.js';
 
 const $ = (id) => document.getElementById(id);
 const url = new URLSearchParams(location.search);
@@ -301,6 +308,9 @@ let kpiService = null;
 let cityPanel = null;
 let cityService = null;
 let consequenceHud = null;
+let fleetUi = null;
+let fleetPanel = null;
+let taxiHudService = null;
 let economyLastRide = null;
 let economyLastReview = null;
 let fleetActors = null;
@@ -741,6 +751,63 @@ function requestModeAction(action) {
   return result;
 }
 
+function hostFleetSelect(vehicleId) {
+  if (!fleetActors) return { ok: false, reason: 'FLEET_UNAVAILABLE' };
+  let result;
+  try {
+    result = fleetActors.selectVehicle(vehicleId);
+  } catch (error) {
+    result = { ok: false, reason: (error && error.reason) || 'SELECTION_THREW' };
+  }
+  if (result && result.ok) notice('TARGET ' + (result.selectedVehicleId ?? vehicleId));
+  else notice('SELECT ' + (result?.reason || 'REFUSED'));
+  return result;
+}
+
+function hostFleetTakeover(vehicleId, mode) {
+  if (!taxiService || !fleetActors) return { ok: false, reason: 'TAXI_SERVICE_UNAVAILABLE' };
+  if (race.mode !== 'free' || studio.active || cinema) return { ok: false, reason: 'HOST_BUSY' };
+  const actor = fleetActors.get(vehicleId);
+  if (!actor) return { ok: false, reason: 'UNKNOWN_VEHICLE' };
+  if (actor.driverKind !== 'TAXI') return { ok: false, reason: 'NOT_TAXI' };
+  if (mode !== 'MANUAL' && mode !== 'LEARNING') return { ok: false, reason: 'INVALID_MODE' };
+  if (mode === 'LEARNING') modes.setLearningEligibility?.(vehicleId, true);
+  let result;
+  try {
+    result = taxiService.takeover(vehicleId, { mode, tick: fleetActors.nextTick });
+  } catch (error) {
+    result = { ok: false, reason: (error && error.reason) || 'TAKEOVER_REFUSED' };
+  }
+  if (result && result.ok) {
+    hostTaxiVehicleId = vehicleId;
+    notice('TAXI ' + mode);
+  } else {
+    notice('MODE ' + (result?.reason || 'REFUSED'));
+  }
+  return result;
+}
+
+function hostFleetReturnToAuto(vehicleId) {
+  if (!taxiService || !fleetActors) return { ok: false, reason: 'TAXI_SERVICE_UNAVAILABLE' };
+  if (race.mode !== 'free' || studio.active || cinema) return { ok: false, reason: 'HOST_BUSY' };
+  const actor = fleetActors.get(vehicleId);
+  if (!actor) return { ok: false, reason: 'UNKNOWN_VEHICLE' };
+  if (actor.driverKind !== 'TAXI') return { ok: false, reason: 'NOT_TAXI' };
+  let result;
+  try {
+    result = taxiService.returnToAuto(vehicleId, { tick: fleetActors.nextTick });
+  } catch (error) {
+    result = { ok: false, reason: (error && error.reason) || 'RETURN_REFUSED' };
+  }
+  if (result && result.ok) {
+    if (hostTaxiVehicleId === vehicleId) hostTaxiVehicleId = null;
+    notice('RETURN TO AUTO');
+  } else {
+    notice('MODE ' + (result?.reason || 'REFUSED'));
+  }
+  return result;
+}
+
 function pause(toggle = !params.paused) {
   if (panelHost?.active) {
     // A modal panel owns the pause state; closing it restores the prior mode.
@@ -773,6 +840,10 @@ function action(a, dir = 1) {
   }
   if (a === 'kpi') {
     panelHost?.toggle('kpi', { tick: simTick });
+    return;
+  }
+  if (a === 'fleet') {
+    panelHost?.toggle('fleet', { tick: simTick });
     return;
   }
   if (a === 'photo') {
@@ -905,6 +976,24 @@ function onKey(e) {
     if (document.hidden || studio.active || atlas.open || cinema || params.paused || panelHost?.active) return;
     e.preventDefault();
     action('kpi');
+    return;
+  }
+  if (k === FLEET_PANEL_HOTKEY) {
+    // Host-owned fleet/rides hotkey. A remapped mode action bound to N wins;
+    // otherwise N opens the fleet panel. Ignored in editable/modal/paused states.
+    if (e.repeat || e.isComposing || e.keyCode === 229) return;
+    if (isEditableTarget(e.target)) return;
+    if (document.hidden || studio.active || atlas.open || cinema || params.paused || panelHost?.active) return;
+    const route = resolveFleetHostKey(k, { resolveModeAction: (code) => settings.resolveAction(code) });
+    if (route.owner === 'mode' && route.modeAction) {
+      e.preventDefault();
+      requestModeAction(route.modeAction);
+      return;
+    }
+    if (route.owner === 'fleet') {
+      e.preventDefault();
+      action('fleet');
+    }
     return;
   }
   keys.add(k);
@@ -1275,7 +1364,18 @@ const api = {
   get modes() { return modes; },
   get fleetActors() { return fleetActors; },
   get taxiService() { return taxiService; },
+  get taxiHud() { return taxiHudService; },
+  get fleetUi() { return fleetUi; },
+  get fleetPanel() { return fleetPanel; },
   get taxiDrive() { return taxiDrive ? { vehicleId: taxiDrive.vehicleId } : null; },
+  selectFleetVehicle(vehicleId) { return hostFleetSelect(vehicleId); },
+  hasActiveRide() {
+    try {
+      return Boolean(taxiService && taxiService.activeRides().length > 0);
+    } catch {
+      return false;
+    }
+  },
   get trafficAdapter() { return life.adapter; },
   get passengers() { return passengers; },
   get passengerMarkers() { return taxiMarkers; },
@@ -1306,7 +1406,14 @@ const api = {
   },
 };
 runtime.sim = api;
-hud = createHud(api);
+taxiHudService = createTaxiHudService({
+  getFleetActors: () => fleetActors,
+  getTaxiService: () => taxiService,
+  getPassengers: () => passengers,
+  getModes: () => modes,
+  getTick: () => simTick,
+});
+hud = createHud(api, { taxiHud: taxiHudService });
 const atlas = createAtlas(api, (pos) => {
   if (cinema) toggleTour(false);
   idle = false;
@@ -1761,6 +1868,18 @@ cityService = createCityUiService({
   getLastReview: () => economyLastReview,
 });
 cityPanel = createCityPanel({ host: panelHost, service: cityService, triggerParent: triggerBar });
+fleetUi = createFleetUiService({
+  fleetActors,
+  taxiService,
+  passengers,
+  ports: {
+    selectVehicle: (vehicleId) => hostFleetSelect(vehicleId),
+    takeover: (vehicleId, mode) => hostFleetTakeover(vehicleId, mode),
+    returnToAuto: (vehicleId) => hostFleetReturnToAuto(vehicleId),
+  },
+  getTick: () => simTick,
+});
+fleetPanel = createFleetPanel({ host: panelHost, service: fleetUi, triggerParent: triggerBar });
 consequenceHud = createConsequenceHud({
   document,
   parent: document.body,

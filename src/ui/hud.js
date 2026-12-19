@@ -24,9 +24,10 @@ function district(x,z){
  if(abs(x)>abs(z))return x>0?['MINATO','港']:['SAKURAGI','桜木'];
  return z<0?['AOBA','青葉']:['BAYSIDE','臨海'];
 }
-export function createHud(app){
+export function createHud(app, options = {}){
+ const taxiHud = options && options.taxiHud ? options.taxiHud : app.taxiHud || null;
  const cv=$('hud'),g=cv.getContext('2d'),{params:p,options:o,race:r}=app;
- let W,H,scale,touch,portrait,sel=0,rows=[],last='free';
+ let W,H,scale,touch,portrait,sel=0,rows=[],last='free',lastTaxiHud=null;
  function resize(){
   touch=matchMedia('(pointer:coarse)').matches;portrait=innerWidth<innerHeight;
   const dpr=Math.min(2,devicePixelRatio||1);
@@ -141,7 +142,25 @@ export function createHud(app){
    }
    const target=P[r.next];circle(target.x,target.z,7,cyan,dark,2);
   }
-  for(const car of ui.vehicles)if(abs(car.x-s.x)<173&&abs(car.z-s.z)<173)circle(car.x,car.z,2.8,'#344758');
+  const markerLayer=lastTaxiHud&&lastTaxiHud.ok===true&&lastTaxiHud.markers?lastTaxiHud.markers.markers:null;
+  if(markerLayer&&markerLayer.length){
+   for(const mk of markerLayer){
+    if(mk.kind!=='VEHICLE')continue;
+    if(abs(mk.x-s.x)>=190||abs(mk.z-s.z)>=190)continue;
+    if(mk.playerSeat)circle(mk.x,mk.z,4.6,amber,dark,1.2);
+    else if(mk.role==='T')circle(mk.x,mk.z,3.2,amber,mk.selected?white:null,mk.selected?1.2:0);
+    else circle(mk.x,mk.z,2.5,mk.selected?white:'#647b90',mk.activeRideTaxi?'#ffd28c':null,mk.activeRideTaxi?0.9:0);
+    if(mk.selected&&!mk.playerSeat)circle(mk.x,mk.z,5.2,null,white,1.1);
+   }
+   for(const mk of markerLayer){
+    if(mk.kind!=='PASSENGER')continue;
+    if(abs(mk.x-s.x)>=190||abs(mk.z-s.z)>=190)continue;
+    const col=mk.shortLabel==='P'?'#58f5e9':mk.shortLabel==='S'?'#ffb34e':mk.shortLabel==='D'?'#7dffb2':'#fff';
+    circle(mk.x,mk.z,4.4,col,dark,1.15);
+   }
+  }else{
+   for(const car of ui.vehicles)if(abs(car.x-s.x)<173&&abs(car.z-s.z)<173)circle(car.x,car.z,2.8,'#344758');
+  }
   if(active)for(const a of r.ai)if(a.active)circle(a.x,a.z,5.7,'#ff5368',white,1.4);
   g.restore();
   g.save();g.translate(0,cy);g.rotate(s.yaw-ui.camYaw);
@@ -160,6 +179,7 @@ export function createHud(app){
  function draw(){
   g.clearRect(0,0,W,H);
   if(!p.hud||app.cinema||app.studio)return;
+  lastTaxiHud=taxiHud?taxiHud.readForHud():null;
   const s=app.state,ui=app.ui,active=r.mode!=='free',route=r.routes[active?r.index:p.route];
   const safe=touch?125:0;
   shade(53,0,437,217,.86);shade(W-34,0,362,154,.73);
@@ -210,6 +230,25 @@ export function createHud(app){
     shade(W/2,32,232,38,.62);
     text(label,W/2,32,12,800,white,'center',false,1.15);
   }
+  if(lastTaxiHud){
+    const stripW=min(max(300,W-48),560);
+    if(lastTaxiHud.ok===true){
+      const modeLine=lastTaxiHud.modeText+'  ·  '+lastTaxiHud.seatText+'  ·  '+lastTaxiHud.serviceText;
+      const rideLine=lastTaxiHud.ride?lastTaxiHud.rideText+'  ·  '+lastTaxiHud.passengerText:lastTaxiHud.rideText+'  ·  '+lastTaxiHud.passengerText;
+      shade(W/2,79,stripW,58,.6);
+      text(modeLine,W/2,66,11,800,white,'center',false,.45);
+      text(rideLine,W/2,83,10.5,800,lastTaxiHud.mode==='AUTO'?'#c6d3df':amber,'center',false,.25);
+      if(lastTaxiHud.ride&&lastTaxiHud.ride.eta){
+        const etaLine=lastTaxiHud.etaText+(lastTaxiHud.ride.stage?'  ·  '+(lastTaxiHud.ride.stage==='PICKUP'?'PICKUP':'DROPOFF'):'');
+        text(etaLine,W/2,97,10.5,800,lastTaxiHud.ride.eta.state==='UNAVAILABLE'?'#ffb34e':'#58f5e9','center',false,.35);
+      }else{
+        text(lastTaxiHud.etaText,W/2,97,10.5,800,'#c6d3df','center',false,.35);
+      }
+    }else{
+      shade(W/2,79,stripW,42,.6);
+      text('HUD '+lastTaxiHud.code+' ['+lastTaxiHud.reason+']',W/2,79,11,800,amber,'center',false,.4);
+    }
+  }
   if(p.fps){
     const a=app.data(),x=W-m,y=my+101;
     shade(x-80,y+11,164,45,.85);
@@ -249,7 +288,7 @@ export function createHud(app){
     ['race','START RACE','R'],['demo','WATCH SHOWRUN','Y'],['tour','CITY FLIGHT','J'],...(touch?[]:[['photo','PHOTO STUDIO','I']]),...(r.mode==='free'?[]:[['free','LEAVE EVENT','X']]),
     ['vehicle','CAR',o.vehicle[p.vehicle]],['color','PAINT',o.color[p.color]],['cam','CAMERA',o.cam[p.cam]],
     ['light','SKY',o.light[p.light]],['weather','WEATHER',o.weather[p.weather]],['quality','GRAPHICS',o.quality[p.quality]],
-    ['muted','AUDIO',p.muted?'Off':'On'],['hud','HUD',p.hud?'On':'Off'],['settings','SETTINGS','O'],['learning','LEARNING / PROFILE','F2'],['missions','MISSIONS / PROGRESS','F4'],['reset','BACK ON ROAD','B'],['fullscreen','FULL SCREEN','F']];
+    ['muted','AUDIO',p.muted?'Off':'On'],['hud','HUD',p.hud?'On':'Off'],['settings','SETTINGS','O'],['learning','LEARNING / PROFILE','F2'],['missions','MISSIONS / PROGRESS','F4'],['fleet','FLEET / RIDES','N'],['reset','BACK ON ROAD','B'],['fullscreen','FULL SCREEN','F']];
    sel=min(sel,rows.length-1);
    for(const [i,row] of rows.entries()){
     let [cmd,name,val]=row,b=document.createElement('button'),v=document.createElement('b');
@@ -270,6 +309,7 @@ export function createHud(app){
   if(k==='KeyO')return app.action('settings');
   if(k==='F2')return app.action('learning');
   if(k==='F4')return app.action('missions');
+  if(k==='KeyN')return app.action('fleet');
   if(k==='ArrowDown'||k==='KeyS'||k==='Tab')sel=(sel+1)%rows.length;
   else if(k==='ArrowUp'||k==='KeyW')sel=(sel+rows.length-1)%rows.length;
   else if(['ArrowLeft','ArrowRight','Enter','Space','KeyA','KeyD'].includes(k)){
