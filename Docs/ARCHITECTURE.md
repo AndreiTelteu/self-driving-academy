@@ -241,6 +241,21 @@ settings/hero state, while mismatched-tick or open-segment imports schedule the
 real boot restore reload. Existing UI panel/HUD service references and full
 live physical rehydration remain Partial until reload; verified by
 `tests/sdasave.test.mjs` and `tools/probe-savefile.mjs`.
+PBI 352 adds the pure separate session operations in
+`src/core/session-operations.js`: validated safe-point recovery
+(`NO_SAFE_POINT`, one controlled vehicle, zero ticks to mobility, Academy
+`RECOVERED_WITH_PASSENGER` once/zero net revenue, idempotent second `R`,
+`XP_WITHDRAWN`/`PROGRESS_MUTATED`), fresh-city keep-style reset (staged world,
+durable `SCENARIO_RESET` checkpoint committed before world activation through
+the real PBI 340 service/repository, once-only `SCENARIO_RESET` activity
+closure, `WORLD_RESET` job invalidation and late-result validation, three
+epoch increments, paused/`AUTO` launch, preserved profile/XP/daily/rewards/
+missions/prior economy series, replay discontinuity, failed prepare/commit
+rollback and idempotent repeat) and barrier-only style restore (`PENDING`/
+`TICK_NOT_REACHED`, `COMMITTED`, `ALREADY_ACTIVE` no second barrier, failure
+writes nothing, old-generation late results refused, world untouched); verified
+by `tests/recovery-reset.test.mjs`, live `src/main.js`/UI wiring remains
+planned.
 [README.md](README.md) indexes all documents.
 
 ## Repository layout
@@ -256,8 +271,8 @@ src/core/                  three boundary, pack loader, runtime, persistence,
                            export/import/activation transfer, ACADEMY/CHAOS
                            sessions/isolation/profile copy/world switch,
                            `.sdasave` savefile canonical/export/preview/import,
-                           Eden geometry, crash
-                           geometry, crash
+                           separate recovery/world-reset/style-restore
+                           operations, Eden geometry, crash
 src/render/                surface, HDR optics (+ optional WebGPU), sun study
 src/sim/                   driver physics, race director, demo autopilot, modes,
                            autonomous pure contracts incl. traffic-presentation
@@ -772,6 +787,16 @@ reads the same overlay state.
   tick/open segments; live UI panel service refs and full physical rehydration
   remain partial; verified by `tests/sdasave.test.mjs` and
   `tools/probe-savefile.mjs`).
+  `session-operations` (PBI 352: pure separate recovery, fresh-city
+  keep-style reset and style-restore operation composition over injected real
+  safe-point/world/ride/segment/challenge/job/economy/PBI 340 checkpoint/PBI 296
+  barrier ports; `NO_SAFE_POINT`, idempotent second `R`,
+  `RECOVERED_WITH_PASSENGER` once/zero net revenue, `XP_WITHDRAWN`/
+  `PROGRESS_MUTATED`, durable `SCENARIO_RESET` checkpoint before world commit,
+  `WORLD_RESET` job invalidation, epoch increments, paused/`AUTO`, preserved
+  profile/XP/daily/rewards/missions, `TICK_NOT_REACHED`/`ALREADY_ACTIVE`
+  barrier-only style restore, structural side-effect counters; tested by
+  `tests/recovery-reset.test.mjs`, not wired live).
 
 ## Coordinate and unit conventions
 

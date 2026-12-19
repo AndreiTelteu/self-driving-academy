@@ -62,8 +62,24 @@ refusal and separated reports, checksummed decor snapshots bound to
 zero progression transfer, explicit style-copy transfer back through the
 `learningEpoch` barrier and a single-active-world checkpoint-backed session
 switcher with `SAVE_FAILED` rollback, job/epoch invalidation and orphan
-audits. Live world-event and durable persistence wiring for these systems
-remain **Planned**. Proposed modules are marked `proposed: src/...`.
+audits. PBI 352 adds the pure separate operation composition in
+`src/core/session-operations.js` (`tests/recovery-reset.test.mjs`):
+validated safe-point recovery (`NO_SAFE_POINT`, one controlled vehicle, zero
+ticks to mobility, Academy passenger ride closed once as terminal
+`FAILED`/`RECOVERED_WITH_PASSENGER` with zero net revenue and one
+service/review application, idempotent second `R`, `XP_WITHDRAWN`/
+`PROGRESS_MUTATED` guards), fresh-city keep-style reset (prepare/stage,
+durable `SCENARIO_RESET` checkpoint before world commit, once-only activity
+closure with `SCENARIO_RESET`, `WORLD_RESET` job invalidation, world/learning/
+economy epoch increments, paused/`AUTO` launch, preserved profile/XP/daily/
+rewards/mission progress and prior economy series, replay discontinuity,
+failed prepare/commit rollback and idempotent repeat) and barrier-only style
+restore (`PENDING`/`TICK_NOT_REACHED`, `COMMITTED`, `ALREADY_ACTIVE` no second
+barrier, failure writes nothing, world/decor/progress untouched, old-generation
+late results refused), all over injected real PBI 296/291/316/321/322/323/
+324/329/333/335/337/340/345/351 ports with structural side-effect counters.
+Live world-event and durable persistence wiring for these systems remain
+**Planned**. Proposed modules are marked `proposed: src/...`.
 
 Authoritative ticks are 120 Hz. All tick windows and cooldowns below are
 expressed at 120 Hz; real-time values are marked seconds/milliseconds.
@@ -1265,6 +1281,103 @@ duplicate/refusal codes); live world wiring remains planned.
 - The reset dialog is short and explicit. Failed preparation/commit keeps the
   previous checkpoint.
 
+**Implemented contract (PBI 352).** `src/core/session-operations.js` exports
+`createRecoveryOperation`, `createWorldResetOperation`,
+`createStyleRestoreOperation`, `createSessionOperations` and frozen contracts
+(`SESSION_OPERATIONS_VERSION = '352-session-operations-v1'`,
+`SESSION_OPERATION_CODES`, `WORLD_RESET_LAUNCH`, `WORLD_RESET_REASON = 'SCENARIO_RESET'`,
+`WORLD_JOB_INVALIDATION_REASON = 'WORLD_RESET'`,
+`RECOVERY_WITH_PASSENGER_REASON = 'RECOVERED_WITH_PASSENGER'`). All results
+are deep-frozen closed-code records carrying structural `sideEffects` counters
+and the module creates no second ledger, store, clock, queue, loop or renderer
+(no wall clock, timers, DOM, renderer or `Math.random`). Verified by
+`tests/recovery-reset.test.mjs` using real domain contracts/ports.
+
+- **Recovery.** `createRecoveryOperation({ sessionId, sessionKind, world,
+  safePointPort, rides, protectedFacts? }).recoverVehicle(vehicleId, { tick,
+  atBoundary?, requested? })` is synchronous at one tick boundary. Unknown
+  placement fields (`x`, `z`, `safePoint`, …) are refused `INVALID_INPUT` (no
+  arbitrary teleport); only the port's validated candidate with explicit zero
+  colliders is placed (`NO_SAFE_POINT` for no candidate, occupied colliders
+  or unvalidated colliders). Only the controlled vehicle is moved via
+  `world.placeVehicle` (`mobilityRestored: true`, `movementTicks: 0`) and no
+  world repair/reset/challenge/segment/checkpoint/job API is called. A
+  passenger-less ride remains active/claimed when feasible. In Academy a
+  passenger-carrying ride calls `rides.closeWithPassenger` once with reason
+  `RECOVERED_WITH_PASSENGER`, validates terminal `FAILED` state, zero net
+  revenue delta (and unchanged ledger revenue port), and one
+  service/review application; duplicate closure is refused
+  `SERVICE_RULES_DUPLICATED`. A second `R` at the same tick returns
+  `IDEMPOTENT` with zero side effects and closes/moves nothing. In Chaos the
+  ride is left to the challenge declaration (`delegatedToChallenge: true`).
+  Optional `protectedFacts.snapshot()` (with `xpBalance` plus
+  profile/progress/reward/history facts, and optional `restore`) guards every
+  port stage: a lower XP balance refuses `XP_WITHDRAWN`; any other protected
+  mutation refuses `PROGRESS_MUTATED`, restoring when possible and never
+  placing the vehicle after a violation.
+- **Fresh city, keep style.** `createWorldResetOperation({ sessionId,
+  sessionKind, playerId, profileId, activeVersionId, initialEpochs?, resetPort,
+  checkpointPort, protectedFacts?, versions? }).resetWorld({ tick, atBoundary?,
+  crashAt? })` is async. It computes `worldEpoch+1`/`learningEpoch+1`/
+  `economyEpoch+1`, frozen `WORLD_RESET_LAUNCH` (`paused: true`, `mode: 'AUTO'`,
+  `inputReleased: true`, `manualVehicles: 0`), a marked replay-discontinuity
+  record and the next checkpoint context; calls `resetPort.prepare(request)`
+  with zero live mutation expected; captures the staged reset record through
+  `checkpointPort.capture` (validating record session/profile/tick/epochs) and
+  commits it durably through `checkpointPort.commit` with `progressRows: []`
+  **before** calling `stage.activate`. `stage.activate` applies the staged
+  world/activities and must report `closed.segments`/`closed.rides`/
+  `closed.challenges` once with `SCENARIO_RESET` (rides zero revenue delta),
+  `jobs` with `reason: 'WORLD_RESET'` plus invalidated job IDs, `economy` with
+  `EXPLICIT_RESET` series `previousEpochIndex + 1` and preserved history,
+  `launch` paused/`AUTO`, and zero mission completions/reward grants/XP writes.
+  The result exposes `checkpointCommittedBeforeWorldCommit: true`, normalized
+  `closed`/`jobs`/`economySeries`/`launch`/`replayDiscontinuity`, preserved
+  facts (`activeProfile`, `profileEvidence`, `preferences`, `xp`, `level`,
+  `dailySet`, `rewards`, `missionProgress`, `history`, `priorEconomySeries`),
+  `inventedRevenueMinorUnits: 0`, zero profile/XP/reward/mission writes and
+  side-effect counters for world/vehicle/decor resets, segment/ride/challenge
+  closes, job invalidations, economy epoch open, checkpoint and launch. Failed
+  prepare returns `PREPARE_FAILED`; failed capture/commit returns `SAVE_FAILED`
+  with `checkpointCommitted: false`, `previousCheckpointPreserved: true`, zero
+  side effects and previous checkpoint/world/epochs/jobs unchanged (stage
+  `abort()` called). A captured checkpoint whose context/epochs do not match
+  the next staged context is refused before commit. Optional `protectedFacts`
+  guards profile/XP/daily/campaign/reward/preferences snapshots (withdraw ->
+  `XP_WITHDRAWN`, other mutation -> `PROGRESS_MUTATED`). Repeated reset at the
+  same tick returns `IDEMPOTENT` with zero side effects, no new checkpoint,
+  epoch bump or closure; a later tick may reset again. `validateJobResult`
+  delegates late old-world results to the real PBI 351
+  `validateSessionJobResult` (`STALE_EPOCH`/`INVALIDATED_JOB`); the injected
+  reset stage composes real segment ledger (`SCENARIO_RESET` close reason
+  added in `src/sim/segments.js`), ride FSM + tariff/ledger/reviews,
+  challenge-director `handleWorldChange`, economy-clock `openEpoch
+  EXPLICIT_RESET`, jobs and PBI 340 checkpoint service in tests.
+- **Restore style.** `createStyleRestoreOperation({ sessionId, sessionKind,
+  playerId?, profileId?, barrier, untouchedFacts? }).restoreStyle({ tick,
+  versionId, profileId?, atBoundary? })` calls only the injected real PBI 296
+  `barrier.restore({ tick, versionId, profileId? })`. Pending first call returns
+  `ok: true`, `status: 'PENDING'`, `code: 'TICK_NOT_REACHED'`,
+  `resolveAtTick = tick + 1`, `noWrites: true` and zero side effects; duplicate
+  pending calls report `duplicate: true`. Committed barrier returns `COMMITTED`
+  with `learningEpoch`/`previousLearningEpoch`, closed/opened segment IDs and
+  `PROFILE_CHANGE` reason, cancelled old-generation jobs, activation version/
+  tick, physical-state/version-mutation verification, `storeEffect: 'NONE'` and
+  side-effect counters limited to one activation publish, one segment close and
+  cancelled job count while world/vehicle/decor/economy/progress/XP/daily/
+  reward/mission writes remain zero. `ALREADY_ACTIVE` (and `SAME_TARGET`) open
+  no second barrier and write nothing. Barrier refusal or throw returns
+  `BARRIER_REJECTED`/`BARRIER_FAILED` with `writesNothing: true` and zero side
+  effects (post-publication failure reports actual preserved counts honestly);
+  `checkGeneration` delegates old-generation/late-result refusal to the real
+  barrier (`STALE_GENERATION`/`LATE_RESULT`). Optional `untouchedFacts` guards
+  world/progress/economy snapshots and refuses mutation.
+  **Partial limits:** pure module only; live `src/main.js`/UI composition,
+  reset dialog, first-entry Chaos dialog and durable profile activation pointer
+  wiring remain planned (PBI 353/release integration). `src/sim/segments.js`
+  now accepts `SCENARIO_RESET` as a closed segment close reason; modes-owned
+  `SEGMENT_CLOSE_REASONS` remains unchanged.
+
 ### 9.3 Destructible decor and play zones
 
 - Six archetypes (calibration proposals for thresholds): light fence, cone,
@@ -1399,11 +1512,13 @@ duplicate/refusal codes); live world wiring remains planned.
 - [ ] All 12 V1 challenges validate; pure evaluators ignore HUD/caller
       scores; director enforces offer/cooldown/deadline/free-taxi/attempt
       rules; records only improve; demolition is Chaos-only.
-- [ ] Academy/Chaos isolation preserves fingerprints across 20 transitions;
+- [x] Academy/Chaos isolation preserves fingerprints across 20 transitions;
       recovery, reset and style restore have separate effects; no XP loss.
       (PBI 351 verifies session isolation/transitions/profile copy and safe
-      switch foundation in `tests/sessions-chaos.test.mjs`; recovery/reset
-      effects remain PBI 352.)
+      switch foundation in `tests/sessions-chaos.test.mjs`; PBI 352 verifies
+      separate recovery/reset/style-restore operations in
+      `src/core/session-operations.js` + `tests/recovery-reset.test.mjs`;
+      live composition remains planned.)
 - [ ] Destruction obeys one impact path, caps, structural exclusions, material
       feedback and replay truth; Low quality never changes gameplay facts.
 - [ ] Every panel passes focus/Escape/no-global-listener/closed-panel-zero-work
