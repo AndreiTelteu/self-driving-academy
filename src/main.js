@@ -115,6 +115,14 @@ import {
   resolveFleetHostKey,
 } from './ui/fleet-panel.js';
 import { createTaxiHudService } from './ui/taxi-hud.js';
+import {
+  V2_CONTEXTS_VERSION,
+  V2_CONTEXT_POLICY_KEYS,
+  V2_CONTEXT_UNCONSUMED_R_KEYS,
+  createV2ContextIndex,
+  createV2ContextPolicy,
+  makeV2ContextProfile,
+} from './sim/autonomy/v2-contexts.js';
 
 const $ = (id) => document.getElementById(id);
 const url = new URLSearchParams(location.search);
@@ -3246,6 +3254,32 @@ if (url.has('test')) {
   api.checkpoints = checkpointDebug;
   api.persistence = persistenceRepository;
   api.savefile = savefileDebug;
+  // PBI 356: pure V2 extended-context index/policy over the real semantic map
+  // and service zones; explicit authoritative facts are injected by probes.
+  // This handle writes no normal-driving/V1/world state and exists only under ?test.
+  const v2ContextIndex = createV2ContextIndex({
+    serviceZones,
+    sessionId: 'session:local',
+    worldEpoch: 0,
+  });
+  const v2ContextPolicy = createV2ContextPolicy({
+    sessionId: 'session:local',
+    worldEpoch: 0,
+  });
+  api.v2Contexts = {
+    version: V2_CONTEXTS_VERSION,
+    policyKeys: V2_CONTEXT_POLICY_KEYS,
+    unconsumedRKeys: V2_CONTEXT_UNCONSUMED_R_KEYS,
+    index: v2ContextIndex,
+    policy: v2ContextPolicy,
+    serviceZoneIds: v2ContextIndex.listServiceZones().map((zone) => zone.zoneId),
+    serviceZones: () => v2ContextIndex.listServiceZones(),
+    makeProfile: (v2Options) => makeV2ContextProfile(v2Options),
+    publish: (frame) => v2ContextIndex.publish(frame),
+    getContext: (actorId, v2Options) => v2ContextIndex.getContext(actorId, v2Options),
+    getServiceStopContexts: (actorId, v2Options) => v2ContextIndex.getServiceStopContexts(actorId, v2Options),
+    stats: () => ({ index: v2ContextIndex.stats(), policy: v2ContextPolicy.stats() }),
+  };
 }
 await stage('CALCULATING REFLECTIONS', 0.81);
 weather(0);

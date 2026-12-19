@@ -62,6 +62,13 @@ import {
   isV1ParameterKey,
   validateParameterValue,
 } from '../parameters.js';
+import { validateParameterValueV2 } from '../parameters-v2.js';
+import {
+  V2_CONTEXT_ACTIONS,
+  V2_CONTEXT_REASONS,
+  V2_CONTEXT_REASON_ALLOWED_STATES,
+  isV2ContextPolicyKey,
+} from './v2-policy-keys.js';
 
 export const DECISION_EXPLANATION_VERSION = '055-decision-explanation-v1';
 export const DECISION_EXPLANATION_SCHEMA_VERSION = DECISION_EXPLANATION_VERSION;
@@ -130,6 +137,7 @@ const ACTION_TOKENS = new Set([
   ...Object.values(YIELD_POLICY_STATUS),
   ...Object.values(YIELD_QUEUE_ACTION),
   ...Object.values(YIELD_RECOVERY_ACTION),
+  ...Object.values(V2_CONTEXT_ACTIONS),
 ]);
 export const DECISION_EXPLANATION_ACTIONS = Object.freeze([...ACTION_TOKENS].sort());
 
@@ -149,7 +157,11 @@ const ACTOR_INPUT_KEYS = Object.freeze(['id', 'incarnation', 'authority']);
 const AUTHORITY_SET = new Set(['AUTO', 'MANUAL', 'LEARNING']);
 const ACCESS_SET = new Set(ACCESS_CLASSES);
 const STATE_SET = new Set(BEHAVIOR_STATES);
-const REASON_SET = new Set(BEHAVIOR_REASONS);
+const REASON_SET = new Set([...BEHAVIOR_REASONS, ...Object.values(V2_CONTEXT_REASONS)]);
+function isAllowedReasonForState(state, reason) {
+  return BEHAVIOR_ALLOWED_REASONS[state].includes(reason)
+    || (V2_CONTEXT_REASON_ALLOWED_STATES[state] && V2_CONTEXT_REASON_ALLOWED_STATES[state].includes(reason));
+}
 const CONTROL_CHARS = /[\u0000-\u001f\u007f]/;
 const MAX_SAFE_INTEGER = Number.MAX_SAFE_INTEGER;
 
@@ -318,7 +330,7 @@ function normalizeBehavior(raw, decisionTick, cost) {
   if (typeof raw.reason !== 'string' || !REASON_SET.has(raw.reason)) {
     fail(DECISION_EXPLANATION_CODES.INVALID_REASON, 'behavior.reason: unknown behavior reason');
   }
-  if (!BEHAVIOR_ALLOWED_REASONS[raw.state].includes(raw.reason)) {
+  if (!isAllowedReasonForState(raw.state, raw.reason)) {
     fail(
       DECISION_EXPLANATION_CODES.INVALID_BEHAVIOR,
       `behavior.reason: "${raw.reason}" is not allowed for state "${raw.state}"`,
@@ -479,6 +491,24 @@ function normalizeInfluences(raw, cost) {
     }
     if (!isBoundedString(entry.key, DECISION_EXPLANATION_LIMITS.maxKeyLength)) {
       fail(DECISION_EXPLANATION_CODES.INVALID_INFLUENCE, `influences[${index}].key: invalid key`);
+    }
+    if (isV2ContextPolicyKey(entry.key)) {
+      cost.workUnits += 4;
+      if (entry.value === null) continue;
+      const checkedV2 = validateParameterValueV2(entry.key, entry.value);
+      if (!checkedV2.ok) {
+        fail(
+          DECISION_EXPLANATION_CODES.INVALID_INFLUENCE_VALUE,
+          `influences[${index}].value: ${checkedV2.reason}`,
+        );
+      }
+      if (seen.has(entry.key)) {
+        fail(DECISION_EXPLANATION_CODES.DUPLICATE_INFLUENCE, `influences[${index}].key: duplicate "${entry.key}"`);
+      }
+      seen.add(entry.key);
+      cost.workUnits += 1;
+      out.push(Object.freeze({ key: entry.key, value: cleanZero(checkedV2.value), implemented: true }));
+      continue;
     }
     if (!isV1ParameterKey(entry.key)) {
       if (hasParameter(entry.key)) {
