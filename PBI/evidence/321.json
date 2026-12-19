@@ -1,0 +1,16 @@
+{
+  "id": "321",
+  "criteriaSatisfied": true,
+  "result": "Single live taxi service in src/sim/taxi-service.js composed in the fixed 120 Hz loop of src/main.js: demand/admission, 10 Hz dispatch, ride FSM, physical pickup/dropoff gates, ETA/progress, live fleet actors/health, taxi autopilot, passenger/marker read models, tariff/ledger terminal settlement, MANUAL/LEARNING telemetry capture, selected-taxi host takeover/manual physics/return preserving ride/request/assignment/claim/zones/passenger, recovery with passenger closing once as FAILED/RECOVERED_WITH_PASSENGER with zero net revenue, idempotent scenario reset closing rides with SCENARIO_RESET without orphan claims/actions or invented revenue. Additive fleet service pose/external driver support in src/sim/fleet-actors.js and RECOVERED_WITH_PASSENGER in src/sim/ride-fsm.js. Merged with PBI 350/348 compositions; stale passengerZones references unified to the real serviceZones instance in src/main.js. 8 live-rides tests, probe-live-rides plus all existing browser probes and smoke pass on integrated state; docs and CODE_MAP updated.",
+  "limitations": "Host takeover physics uses provisional hero createDriver class mapping (compact->Kai, else Akari) until class catalog; live demand calibration is 8x1x600 ticks (first spawn tick 120), default ride-demand plan remains 8x8; taxis behind pickup anchor on same lane filtered as ANCHOR_BEHIND rather than loop-rerouted; global passenger read model follows canonical active ride/focus taxi; no fleet/rides panels or full mode/ride HUD strip (PBI 347), durable persistence, full reviews/KPI/company composition or complete live learning-pipeline consumer.",
+  "checks": [
+    ["node", "tools/test.mjs", "live-rides"],
+    ["node", "tools/test.mjs"],
+    ["node", "tools/verify.mjs"],
+    ["node", "tools/smoke.mjs"],
+    ["node", "tools/probe-live-rides.mjs"],
+    ["node", "tools/probe-passenger.mjs"],
+    ["node", "tools/probe-kpi-city-ui.mjs"],
+    ["node", "tools/probe-settings.mjs"]
+  ]
+}
