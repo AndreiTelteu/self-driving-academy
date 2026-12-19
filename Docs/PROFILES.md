@@ -46,7 +46,23 @@ generation keys are colon-delimited. **Implemented persistence foundation (PBI
 their activations with checksums, monotonic sequence/learning epoch, atomic
 version+activation transactions and fail-closed restore over the repository
 stores `profiles` and `profileActivations`; it is a factory over the repository
-port, not yet wired live, and profile export/import documents remain planned.
+port, not yet wired live. **Implemented profile transfer (PBI 343):**
+`src/core/profile-transfer.js` (`tests/profile-transfer.test.mjs`) implements
+the pure §8.1-8.3 export/import contract over the profile store, aggregate
+evidence, checkpoint canonicalization and learning-epoch barrier contracts:
+`self-driving-academy-profile-export` schema v1 documents with full immutable
+version provenance/units/checksums, recomputed aggregate counts/indicators/
+per-key evidence, reserved-key validation, strict 1 MiB/depth-24 parser and
+closed refusal vocabulary; default export excludes raw telemetry (explicit pure
+builder opt-in capped at 512 events; repository path never exposes it); import
+writes all versions atomically through the profile-store transaction without
+activating and touches no progress/settings/economy rows; explicit activation is
+a separate barrier-backed step persisting active version + resulting
+`learningEpoch` only after barrier commit (`TICK_NOT_REACHED` returns
+`PENDING`, `ALREADY_ACTIVE` opens no second barrier, barrier refusal writes
+nothing, old-epoch late results are refused). V1->V2 migration/rollback helpers
+preserve V1 values/units/provenance and restore exact V1, but V2 is not yet a
+runtime reader/writer. The module is not wired into `src/main.js` or UI.
 PBI 310 (`src/sim/fleet-actors.js`) binds the live 24-taxi + 40-civilian
 population in `src/main.js` to the real common-tick activation controller: every
 actor (including off-camera and future vehicles) receives the same applied
@@ -81,6 +97,7 @@ actors and persistence remain planned.
 | `src/sim/profiles.js` (implemented foundation, PBI 296) | Immutable profile versions, checksum, history, delta application, blend/candidate gate, common-tick activation controller, continuity guard/memo and restore/import/new-profile barrier (pure over injected ports; live fleet/persistence wiring remains planned) |
 | `src/sim/manual-tuning.js` (implemented foundation, PBI 298) | Immutable slider drafts bound to `baseVersionId`, atomic `MANUAL_TUNING` delta validation/version creation without observations/evidence, cancel/zero-difference/stale-base refusals and two-call epoch invalidation through the shared barrier (no XP/missions/evidence; confirmed slider UI implemented in PBI 346 `src/ui/learning-panel.js`) |
 | `src/core/profile-store.js` (implemented foundation, PBI 338) | Durable profile version and activation rows over the repository `profiles`/`profileActivations` stores: atomic version+activation transaction, checksum/chain verification on read, gap reporting, monotonic sequence/learning epoch, non-destructive import, explicit replace and fail-closed restore (not yet wired live) |
+| `src/core/profile-transfer.js` (implemented pure contract, PBI 343) | Profile export document builder/reader (`self-driving-academy-profile-export` v1, SHA-256/SDA-CJSON-1, aggregates + reference-only telemetry, explicit raw <=512 opt-in pure builder), validated atomic import without activation, explicit barrier activation with activation-pointer/epoch persistence, and V1->V2 migration/rollback helpers (not wired into `src/main.js`/UI; V2 runtime remains planned) |
 | `src/sim/learning.js` (implemented foundation, PBI 297) | Bounded serial job queue/worker, epoch-ledger recomposition, materialized closed-segment live adapter, activation publication coordination, persistent explanations and bounded notification feed (`candidate validat, nu publicat` RESULT, real-activation-only PUBLISHED); live telemetry/fleet/persistence wiring remains planned, UI feedback implemented in PBI 346 |
 | `proposed: src/sim/telemetry.js` | Mode/segment lifecycle and telemetry facts referenced by profile provenance |
 | `proposed: src/world/fleet.js` (existing file, planned extension) | Fleet registry profile reference and atomic activation at a common tick |
@@ -510,13 +527,16 @@ Rules for each path:
 
 ## Persistence and integrity boundary
 
-`Status: Planned`
-
-In the target design the profile store, history, barrier journal and activation
-commands are **in-memory runtime state**; PBI 296 implements those pure
-in-memory store/barrier primitives in `src/sim/profiles.js` without any durable
-persistence. The base still uses local storage only for sprint best times. If
-profile persistence/export is added later, it must:
+`Status: Partial` — PBI 338 implements the durable profile/activation row
+service in `src/core/profile-store.js` over the repository port, and PBI 343
+implements the pure export/import + explicit activation contract in
+`src/core/profile-transfer.js` (both verified by Node tests); neither is wired
+into the live `src/main.js` composition/UI yet. The profile store, history,
+barrier journal and activation commands remain in-memory runtime state at
+runtime; PBI 296 implements the pure in-memory store/barrier primitives in
+`src/sim/profiles.js` and PBI 343 transfers rows between durable stores without
+creating a second store, clock, loop or renderer. The base still uses local
+storage only for sprint best times. Any future live wiring must:
 
 - serialize a versioned document with explicit schema, catalog and engine
   version plus checksum;
@@ -528,10 +548,13 @@ profile persistence/export is added later, it must:
 - make restore/import atomic across profile data and activation, so a crash
   cannot leave half a profile or a split fleet.
 
-The current base has no such persistence and no savegame migration for
+The current base has no such live wiring and no savegame migration for
 profiles. Legacy profile migration must not fabricate `LEARNED` values,
 confidence or evidence for absent keys; defaults are marked as catalog defaults
-and reserved keys remain `RESERVED`/`null` or explicitly unset.
+and reserved keys remain `RESERVED`/`null` or explicitly unset. The implemented
+PBI 343 pure helpers (`migrateProfileDocumentV1ToV2`/`rollbackProfileV2ToV1`)
+follow this rule for export documents and reject V2 edits that cannot be
+represented in V1 with `MIGRATION_NOT_REPRESENTABLE`.
 
 ## UI expectations
 

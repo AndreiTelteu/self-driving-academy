@@ -32,6 +32,11 @@ Durable driving-profile version and activation persistence (PBI 338).
 - Exports: `deriveProfileSourceCategory()`, `computeActivationChecksum()`, `verifyActivationChecksum()`, `sealActivationBody()`, `buildProfileVersionRow()`, `buildActivationRow()`, `validateProfileVersionRecord()`, `validateActivationRecord()`, `createProfilePersistence()`, `PROFILE_PERSISTENCE_VERSION`, `PROFILE_ACTIVATION_SCHEMA_VERSION`, `PROFILE_VERSIONS_STORE`, `PROFILE_ACTIVATIONS_STORE`, `PROFILE_PERSISTENCE_STATUSES`, `PROFILE_PERSISTENCE_REASONS`, `PROFILE_PERSISTENCE_DEFAULT_LIMITS`
 - Imports: `../sim/profiles.js`, `./persistence.js`
 
+### `src/core/profile-transfer.js`
+Driving-profile transfer, V1->V2 migration helpers and explicit activation handoff (PBI 343).
+- Exports: `computeProfileExportChecksum()`, `sealProfileExportDocument()`, `serializeProfileExportDocument()`, `buildProfileExportDocument()`, `validateProfileExportDocument()`, `readProfileExport()`, `migrateProfileDocumentV1ToV2()`, `rollbackProfileV2ToV1()`, `createProfileTransfer()`, `PROFILE_TRANSFER_VERSION`, `PROFILE_EXPORT_FORMAT`, `PROFILE_EXPORT_FORMAT_VERSION`, `PROFILE_EXPORT_INTEGRITY_VERSION`, `PROFILE_EXPORT_SCHEMA_VERSION`, `PROFILE_EXPORT_V2_SCHEMA_VERSION`, `PROFILE_EXPORT_UNITS`, `PROFILE_TRANSFER_LIMITS`, `PROFILE_TRANSFER_CODES`, `PROFILE_TRANSFER_STATUSES`
+- Imports: `../sim/profiles.js`, `../sim/parameters.js`, `../sim/evidence.js`, `./checkpoints.js`, `./profile-store.js`, `./segment-storage.js`
+
 ### `src/core/retention.js`
 Retention quotas, validated artifact inventories and pre-cleanup archive gating (PBI 341).
 - Exports: `validateRetentionQuotas()`, `resolveRetentionQuota()`, `validateRetentionInventory()`, `createRetentionExport()`, `verifyRetentionExport()`, `planCleanup()`, `applyCleanup()`, `evictArtifacts()`, `createRetentionSnapshot()`, `RETENTION_VERSION`, `RETENTION_SCHEMA_VERSION`, `RETENTION_FORMAT_VERSION`, `RETENTION_EXPORT_FORMAT`, `RETENTION_EXPORT_FORMAT_VERSION`, `RETENTION_PLAN_FORMAT`, `RETENTION_PLAN_FORMAT_VERSION`, `RETENTION_QUOTA_TABLE_VERSION`, `RETENTION_QUOTA_TABLE`, `RETENTION_DOMAINS`, `RETENTION_CRITERIA`, `RETENTION_KINDS`, `RETENTION_PROTECTIONS`, `RETENTION_PROTECTED_KINDS`, `RETENTION_ARTIFACT_STATUSES`, `RETENTION_REASONS`, `RETENTION_CODES`, `RETENTION_STATES`, `RETENTION_LIMITS`
