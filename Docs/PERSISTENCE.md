@@ -44,6 +44,19 @@ export; and a versioned snapshot read model. Verified by
 wired into `src/main.js`, the live repository/migration transactions, retention
 scheduling or UI, so runtime quota enforcement and cleanup offers remain
 planned; quota values are proposal calibration values, not measured limits.
+**Implemented session isolation foundation (PBI 351):** `src/core/sessions.js`
+implements pure deterministic ACADEMY/CHAOS session contracts: identical
+capability sets orthogonal to control modes, per-session isolation gates
+(`SESSION_KIND_ISOLATED`/`FOREIGN_SESSION`), `null`-absent session slots with
+`DUPLICATE_SESSION` refusal and separated pass-through balance reporting,
+checksummed destructible-decor snapshots bound to `sessionId`/`sessionKind`/
+`worldEpoch` (`DECOR_SESSION_MISMATCH`/`CHECKSUM_MISMATCH`), independent
+Chaos profile copy with zero progression transfer, explicit style-copy back
+through the PBI 296 learning barrier, and a single-active-world coordinator
+over the real PBI 340 checkpoint service/repository (`SAVE_FAILED` rollback
+with zero partial writes, ordered generations, old-job invalidation, orphan
+audit). Verified by `tests/sessions-chaos.test.mjs`; the savefile `.sdasave`
+envelope/read pipeline and `src/main.js` live composition remain planned.
 **Implemented foundation (PBI 337):** `src/core/persistence.js` provides the local IndexedDB
 repository `self-driving-academy` (local format
 `self-driving-academy-local`, schema v2 with explicit step 1/2 upgrades), the
@@ -174,6 +187,7 @@ economy or world state there; those use the repository and file formats below.
 | `src/core/retention.js` | Implemented (PBI 341): pure deterministic retention contract: versioned proposal byte-quota table for `INTERVENTION_TELEMETRY`/`WORLD_RECORDER` (`QUOTA_MISSING`, never unlimited), validated artifact inventory (`INVENTORY_INVALID`/`DOMAIN_UNKNOWN`), export-before-delete `self-driving-academy-retention-export` format version 1 with canonical SHA-256 digests (`EXPORT_REQUIRED`/`EXPORT_MISMATCH`), deterministic `OLDEST_FIRST`/`LARGEST_FIRST`/`WHOLE_DOMAIN` plans with `targetBytes`/`maxEvictions` and `PLAN_UNKNOWN`/`PLAN_STALE` refusals, protected/pinned rows with `PROTECTED_OVERFLOW`+`NOTHING_TO_EVICT` and direct `PROTECTED_EVICTION`, partial-clip `PARTIAL`/`RETENTION_EVICTED` declarations with sorted `missingSequences` in results/inventory/next exports, and a versioned snapshot read model. Not wired into `src/main.js`/repository/UI yet. |
 | `src/core/segment-storage.js` | Implemented (PBI 339): manifest/event-chunk/seal segment writes with FNV-1a 64 digest verification, incomplete-read reasons, incremental 6-tick/4 KiB compaction (64 chunks / 4 MiB), bounded FIFO write queue with explicit overflow/retry/abandon, and aggregate evidence rows linked to profile/version identity and protected from telemetry deletion/eviction. |
 | `src/core/profile-store.js` | Implemented foundation (PBI 338): immutable profile version/activation rows, atomic version+activation transaction with checksum/chain verification and deterministic crash injection, monotonic sequence/learning epoch, gap-reporting reads, fail-closed restore, non-destructive import and explicit replace over the repository port. |
+| `src/core/sessions.js` | Implemented pure foundation (PBI 351): ACADEMY/CHAOS `SessionKind` capability parity, isolation gates, null-absent session slots with duplicate ownership refusal and separated XP reports, checksummed decor snapshots bound to `sessionId`/`worldEpoch`, profile copy/style-copy barrier transfer, session checkpoint validation and a single-active-world checkpoint-committed switcher with `SAVE_FAILED` rollback, job/epoch invalidation and orphan audits; `src/main.js`/UI and `.sdasave` wiring remain planned. |
 | `src/core/settings.js` | Implemented (PBI 345): versioned settings/`ControlPreferences`, key remap validation/resolution and repository `settings` row service with `DEFAULTS`/`REPOSITORY`/invalid/unavailable sources and honest applied-not-saved fallback. |
 | `src/ui/settings-panel.js` | Implemented (PBI 345): native accessible Settings dialog on `panels.js`; sends remap/preference/reset intents to the settings service and renders real save/refusal status. |
 | `proposed: src/core/savefile.js` | Canonical JSON, SHA-256 envelope, `.sdasave` build/read/preview/staged atomic import. |
@@ -669,7 +683,13 @@ Versions are explicit: `formatVersion` describes file layout,
 `integrityVersion` describes integrity rules, `schemaVersion` describes the
 payload, and `payload.versions.schema` names the payload schema. A newer
 format is refused before checksum interpretation; a newer schema is refused
-after checksum passes.
+after checksum passes. **Implemented pure validation foundation (PBI 351):**
+`src/core/sessions.js` exports `validateSessionSlots`/
+`validateSessionSavefileSlots`/`validateDecorSlots`/`buildSessionReport`
+covering `null`-absent slots, `DUPLICATE_SESSION`, `SAVEFILE_EMPTY`,
+`ACTIVE_SESSION_MISSING`, decor `sessionId`/`worldEpoch` binding
+(`DECOR_SESSION_MISMATCH`) and separated per-session XP reports; the
+`.sdasave` parser/writer itself remains planned.
 
 Planning budgets (reconciled calibration target proposals, not current
 measurements): body/record limits from §4.3; optional replays ≤ 4 and ≤ 4 MiB
