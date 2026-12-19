@@ -25,6 +25,25 @@ telemetry recorder slots, full derived profile-history restore and live job
 request payload relaunch remain planned); the browser final `pagehide` close is
 not guaranteed. The pure contract is verified by `tests/checkpoints.test.mjs`
 and the real browser reload flow by `tools/probe-checkpoints.mjs`.
+**Implemented retention (PBI 341):** `src/core/retention.js` implements the pure
+deterministic §6.2 contract: a versioned proposal quota table for the two
+separate byte-quota domains (`INTERVENTION_TELEMETRY` 32 MiB RAM / 16 MiB
+durable; `WORLD_RECORDER` 32 MiB RAM / 128 MiB durable) with `QUOTA_MISSING`
+for missing/null/infinite/negative/non-integer quotas; validated artifact
+inventories with closed domains/kinds/protections/statuses; export-before-delete
+(`self-driving-academy-retention-export` format version 1 with canonical JSON
+SHA-256 export digests via the checkpoint helpers, `EXPORT_REQUIRED`/
+`EXPORT_MISMATCH`); deterministic `OLDEST_FIRST`/`LARGEST_FIRST`/`WHOLE_DOMAIN`
+plans with optional `targetBytes`/`maxEvictions` and plan-digest/stale checks;
+protected and pinned rows that consume quota but never evict (explicit
+`PROTECTED_OVERFLOW` state with `NOTHING_TO_EVICT`, direct
+`PROTECTED_EVICTION`); partial-clip `PARTIAL`/`RETENTION_EVICTED` declarations
+with exact sorted `missingSequences` in plan/result, updated inventory and next
+export; and a versioned snapshot read model. Verified by
+`tests/retention.test.mjs`. **Partial limits:** pure module only; it is not
+wired into `src/main.js`, the live repository/migration transactions, retention
+scheduling or UI, so runtime quota enforcement and cleanup offers remain
+planned; quota values are proposal calibration values, not measured limits.
 **Implemented foundation (PBI 337):** `src/core/persistence.js` provides the local IndexedDB
 repository `self-driving-academy` (local format
 `self-driving-academy-local`, schema v2 with explicit step 1/2 upgrades), the
@@ -53,10 +72,12 @@ monotonic activation sequence and learning epoch, deterministic
 `beforeCommit`/`afterCommit` crash injection, read-time checksum/chain
 verification with gap reporting, fail-closed restore, non-destructive import
 and explicit replace; it is a factory over the repository port and is not yet
-wired live. Checkpoint domain writes, bounded autosave, retention, `.sdasave`,
-profile export/import and their UI (plus live composition of segment/profile
-storage) are **Planned** and use proposed modules marked `proposed: src/...`;
-segment storage is not yet wired into the live `src/main.js` loop. PBI 333
+wired live. The remaining persistence runtime composition (checkpoint/retention
+domain writes, `.sdasave`, profile export/import) and their UI are **Planned**
+and use proposed modules marked `proposed: src/...`; retention itself is
+implemented as a pure contract in `src/core/retention.js` (PBI 341) and is not
+yet wired live. Segment storage is not yet wired into the live `src/main.js`
+loop. PBI 333
 adds the pure daily progress/calendar domain with verified bounded
 snapshot/restore in `src/sim/daily.js` (`tests/daily.test.mjs`); durable daily
 row wiring through the repository/savefile remains planned. PBI 322 adds the
@@ -124,8 +145,9 @@ economy or world state there; those use the repository and file formats below.
 
 | Module | Responsibility |
 | --- | --- |
-| `src/core/persistence.js` | Implemented foundation (PBI 337): IndexedDB repository/ports, single-writer lock, schema steps, record validation, transactions and migration export/recovery. Checkpoint helpers and the bounded autosave pipeline live in `src/core/checkpoints.js` (PBI 340); retention remains planned. |
+| `src/core/persistence.js` | Implemented foundation (PBI 337): IndexedDB repository/ports, single-writer lock, schema steps, record validation, transactions and migration export/recovery. Checkpoint helpers and the bounded autosave pipeline live in `src/core/checkpoints.js` (PBI 340); retention lives in `src/core/retention.js` (PBI 341). |
 | `src/core/checkpoints.js` | Implemented (PBI 340): pure deterministic checkpoint envelope/snapshot build, canonical SHA-256 checksum and slot digests, version/session/epoch validation, bounded protected-facts registry, `progress`+`settings` progression-row-first commit ordering, newest-valid-generation selection with exact skip reasons, fail-closed restore plan/launch (`PAUSED_AUTO`, `INCOMPLETE/RELOAD` segments, job relaunch/invalidation, zero reward/offline credit), and bounded non-blocking tick autosave with one staged + one committing generation, coalescing, `close()`/`retryClose()` and `status()`. |
+| `src/core/retention.js` | Implemented (PBI 341): pure deterministic retention contract: versioned proposal byte-quota table for `INTERVENTION_TELEMETRY`/`WORLD_RECORDER` (`QUOTA_MISSING`, never unlimited), validated artifact inventory (`INVENTORY_INVALID`/`DOMAIN_UNKNOWN`), export-before-delete `self-driving-academy-retention-export` format version 1 with canonical SHA-256 digests (`EXPORT_REQUIRED`/`EXPORT_MISMATCH`), deterministic `OLDEST_FIRST`/`LARGEST_FIRST`/`WHOLE_DOMAIN` plans with `targetBytes`/`maxEvictions` and `PLAN_UNKNOWN`/`PLAN_STALE` refusals, protected/pinned rows with `PROTECTED_OVERFLOW`+`NOTHING_TO_EVICT` and direct `PROTECTED_EVICTION`, partial-clip `PARTIAL`/`RETENTION_EVICTED` declarations with sorted `missingSequences` in results/inventory/next exports, and a versioned snapshot read model. Not wired into `src/main.js`/repository/UI yet. |
 | `src/core/segment-storage.js` | Implemented (PBI 339): manifest/event-chunk/seal segment writes with FNV-1a 64 digest verification, incomplete-read reasons, incremental 6-tick/4 KiB compaction (64 chunks / 4 MiB), bounded FIFO write queue with explicit overflow/retry/abandon, and aggregate evidence rows linked to profile/version identity and protected from telemetry deletion/eviction. |
 | `src/core/profile-store.js` | Implemented foundation (PBI 338): immutable profile version/activation rows, atomic version+activation transaction with checksum/chain verification and deterministic crash injection, monotonic sequence/learning epoch, gap-reporting reads, fail-closed restore, non-destructive import and explicit replace over the repository port. |
 | `src/core/settings.js` | Implemented (PBI 345): versioned settings/`ControlPreferences`, key remap validation/resolution and repository `settings` row service with `DEFAULTS`/`REPOSITORY`/invalid/unavailable sources and honest applied-not-saved fallback. |
@@ -509,6 +531,97 @@ run in the tick. Slow storage never blocks tick progress; it increases
   commercial ledger, XP dedup evidence or current profile/progress. On quota
   pressure the game offers export and deletion of old replays; it never
   auto-deletes current profile/progress.
+- **Implemented (PBI 341, `src/core/retention.js` + `tests/retention.test.mjs`):**
+  pure deterministic contract, not wired into `src/main.js`, repository
+  transactions, timers/schedules or UI yet.
+  - Versioned contract `RETENTION_VERSION = '341-retention-v1'`, schema version
+    1, export format `self-driving-academy-retention-export` format version 1,
+    plan format `self-driving-academy-retention-plan` format version 1 and
+    `RETENTION_QUOTA_TABLE_VERSION = '341-retention-quotas-v1'`. The published
+    byte quota table (`RETENTION_QUOTA_TABLE`, units `bytes`) proposes
+    `INTERVENTION_TELEMETRY` `ramBytes: 32 MiB` / `durableBytes: 16 MiB` and
+    `WORLD_RECORDER` `ramBytes: 32 MiB` / `durableBytes: 128 MiB`; `dbBytes` is
+    accepted as an input alias for `durableBytes`. Quotas are bytes only:
+    missing, null, infinite, NaN, negative, fractional, non-numeric or
+    duration-named quota fields are `QUOTA_MISSING`, never unlimited (zero is
+    an explicit byte quota). Omitted `request.quotas` uses the published table;
+    an explicitly supplied invalid table/entry is refused.
+  - Closed domains: `INTERVENTION_TELEMETRY` (kinds `SEGMENT`,
+    `TELEMETRY_CHUNK`) and `WORLD_RECORDER` (kinds `REPLAY_CHUNK`,
+    `ANCHORED_CHECKPOINT`). Protected kinds `PROFILE`, `PROGRESS`,
+    `ACTIVE_CHECKPOINT`, `DEDUP_LEDGER`, `COMMERCIAL_LEDGER`,
+    `AGGREGATE_EVIDENCE` are valid in either domain and must carry their
+    matching protection token; evictable kinds carry `NONE` or `PINNED`.
+    Inventory rows require `artifactId`, `domain`, `kind`, `sequence`,
+    `ramBytes`, `dbBytes`, `clipId` (null or bounded ID), `protection`,
+    `status` (`COMPLETE`/`SEALED`/`PARTIAL`/`ACTIVE`/`PROTECTED`) and optional
+    `statusReason`/`missingSequences`; normalization is explicit (missing
+    optional fields become `null`/`[]`) and sorted by `(domain, sequence,
+    artifactId)`. Invalid rows/types/duplicates/clip inconsistencies are
+    `INVENTORY_INVALID` with closed `reason` tokens from `RETENTION_REASONS`
+    (e.g. `UNKNOWN_KIND`, `KIND_NOT_ALLOWED_IN_DOMAIN`,
+    `PROTECTION_MISMATCH`, `DUPLICATE_CLIP_SEQUENCE`,
+    `INCONSISTENT_PARTIAL_CLIP`, `MISSING_SEQUENCE_RETAINED`); unknown domains
+    are `DOMAIN_UNKNOWN`. Bounds: `RETENTION_LIMITS` (`maxArtifacts` 65,536,
+    ID 256 code units, `maxMissingSequences` 65,536) with byte-sum overflow
+    refusal.
+  - `createRetentionExport(inventory, domain)` returns the exact-domain
+    document `{ format, formatVersion, schemaVersion, version, domain,
+    artifacts, totals, checksum }` with deterministic artifacts/totals and
+    `checksum` = SHA-256 over canonical JSON without `checksum` (reusing
+    `canonicalCheckpointJSON`/`checkpointDigest` from `src/core/checkpoints.js`).
+    `verifyRetentionExport(document)` validates shape/format/version/checksum/
+    exact-domain inventory/order/totals; every verification failure is
+    `EXPORT_MISMATCH` with a closed reason. `planCleanup(inventory, request)`
+    requires `exportDigest` (`EXPORT_REQUIRED` when absent; malformed digest is
+    `REQUEST_INVALID`) and verifies it against the current export
+    (`EXPORT_MISMATCH`); `applyCleanup(inventory, plan)` recomputes the current
+    export and refuses changed inventory (`EXPORT_MISMATCH`), unknown/modified
+    plans (`PLAN_UNKNOWN`, including plan-digest mismatch or recomputed-plan
+    mismatch) and twice-applied plans (`PLAN_STALE`, `ALREADY_APPLIED`).
+    Export documents also embed `version`, `schemaVersion` and deterministic
+    domain totals; verification rejects unsupported/newer versions before
+    checksum interpretation.
+  - Criteria: `OLDEST_FIRST` (ascending `sequence`, ties by `artifactId` UTF-16
+    code-unit order), `LARGEST_FIRST` (declared `ramBytes + dbBytes` descending,
+    ties by sequence then ID), `WHOLE_DOMAIN` (all evictable rows in oldest
+    order, optional `maxEvictions` cap; `targetBytes` with `WHOLE_DOMAIN` is
+    `REQUEST_INVALID`). Optional `targetBytes` caps retained combined RAM+DB
+    bytes; `maxEvictions` caps evicted artifact count (an unreached after-state
+    is reported honestly as `OVER_QUOTA`). Unknown criteria are
+    `CRITERION_UNKNOWN`; invalid request shapes/types/fields are
+    `REQUEST_INVALID`. Plans/results expose `before`/`after` totals/state,
+    `evicted` artifacts in selection order, `evictedArtifactIds`/`evictedBytes`,
+    `retained`, `partialClips` and the frozen plan document with
+    `planDigest`; `applyCleanup` returns `updatedInventory`, `nextExport` and
+    `nextExportDigest`.
+  - Protected/non-evictable rows (protected kinds and `PINNED` rows) are never
+    eviction candidates under any criterion; direct explicit eviction via
+    `evictArtifacts(inventory, { domain, artifactIds, exportDigest })` refuses
+    them with `PROTECTED_EVICTION` and changes nothing. If non-evictable rows
+    alone exceed a quota (or target), cleanup returns `NOTHING_TO_EVICT` with
+    explicit state `PROTECTED_OVERFLOW` and evicts nothing. States are
+    `WITHIN_QUOTA`, `OVER_QUOTA` and `PROTECTED_OVERFLOW`; the closed refusal
+    code vocabulary stays `QUOTA_MISSING`, `INVENTORY_INVALID`, `DOMAIN_UNKNOWN`,
+    `CRITERION_UNKNOWN`, `REQUEST_INVALID`, `EXPORT_REQUIRED`,
+    `EXPORT_MISMATCH`, `PLAN_UNKNOWN`, `PLAN_STALE`, `PROTECTED_EVICTION`,
+    `NOTHING_TO_EVICT` (detailed deterministic reasons live in
+    `RETENTION_REASONS`; `PROTECTED_OVERFLOW` is a state, not a refusal code).
+  - Partial clips: artifacts sharing `(domain, clipId)` are clip rows keyed by
+    unique `sequence`. If eviction removes only part of a clip, all retained
+    rows are re-declared `status: 'PARTIAL'`, `statusReason: 'RETENTION_EVICTED'`
+    with sorted unique `missingSequences` (previous missing sequences union
+    evicted sequences) in plan/result, `updatedInventory` and `nextExport`;
+    full-clip eviction leaves no partial rows; pinned retained rows survive and
+    are declared `PARTIAL`; validation rejects inconsistent partial clips or
+    missing sequences that are still retained.
+  - `createRetentionSnapshot(inventory, { quotas? })` returns the versioned
+    frozen read model (`format: 'self-driving-academy-retention-snapshot'`,
+    format/schema version 1, quota table version, per-domain totals/quota
+    state, combined totals and structural stats such as over-quota/protected-
+    overflow domains). All returned plans/exports/results are frozen and inputs
+    are never mutated; no clock, timer, DOM, renderer, randomness, repository
+    or store is used or created.
 
 ## 7. Complete savefile `.sdasave`
 
@@ -824,7 +937,7 @@ Rules:
 | Corrupt savefile/profile | Rejected with closed code before any write; live session untouched; export of current state still available. |
 | Failed migration | Source DB byte-identical, pre-migration export available, recovery runs atomically. |
 | Incompatible version | Export/backup allowed; old world not resumed silently; new scenario can use retained/exported progress where schema permits. |
-| `PROTECTED_OVERFLOW` | Pipeline suspends; no silent loss of commercial/reward/learning facts; resume after export/cleanup. |
+| `PROTECTED_OVERFLOW` | Checkpoint pipeline suspends and retention reports explicit overflow (`NOTHING_TO_EVICT`, zero evictions); no silent loss of protected/commercial/reward/learning facts; resume after export/cleanup. |
 | Checkpointing while GPU/device lost | Prepared capture stays in RAM as a consistent copy; durable commit refused with `DEVICE_LOST` until recovery integration, then published from RAM. |
 
 Core storage/integrity codes (closed vocabulary extended by domain-specific
