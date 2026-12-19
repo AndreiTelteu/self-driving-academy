@@ -819,10 +819,15 @@ run in the tick. Slow storage never blocks tick progress; it increases
 > while mismatched-tick or open-segment imports schedule the real boot restore
 > reload. **Partial limits (PBI 342):** full live physical rehydration of
 > fleet/taxi/controllers, existing UI panel/HUD service references (which keep
-> pre-import snapshots until reload), derived profile-history restoration and
-> destructible-decor live domain application remain pending; the §8
+> pre-import snapshots until reload) and derived profile-history restoration
+> remain pending; PBI 353 composes the live checksummed `decor` checkpoint slot
+> and restores the destructible decor snapshot on savefile publish (opening a
+> new decor generation via `src/sim/destructible.js`; `sim.decorReset` exposes
+> the PBI 352 reset slice), while automatic collision triggers, rendered decor/
+> fragments, audio playback and replay/HUD UI remain pending PBI 354. The §8
 > profile-transfer document and UI actions are unchanged. Verified by
-> `tests/sdasave.test.mjs` and `tools/probe-savefile.mjs`.
+> `tests/sdasave.test.mjs`, `tests/destructible.test.mjs`,
+> `tools/probe-savefile.mjs` and `tools/probe-destructible.mjs`.
 
 ### 7.1 Envelope and payload
 

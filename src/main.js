@@ -63,6 +63,11 @@ import { createControlAuthority } from './sim/modes.js';
 import { createPassengerState } from './sim/passengers.js';
 import { createServiceZones } from './sim/service-zones.js';
 import { createLiveTaxiService, classifyHostModeAction } from './sim/taxi-service.js';
+import {
+  createDestructible,
+  createDecorWorldResetAdapter,
+  createWorldLayoutPorts,
+} from './sim/destructible.js';
 import { baseYawToMapHeading } from './sim/autonomy/road-context.js';
 import { createDefaultRideDemandPlan } from './sim/ride-demand.js';
 import { createCity } from './world/city.js';
@@ -367,6 +372,30 @@ const modes = createControlAuthority({
     { vehicleId: 'vehicle:hero:1', classId: 'kai-gt', playerId: 'player:local' },
   ],
 });
+const destructibleLayoutPorts = createWorldLayoutPorts({
+  map: serviceZones.map,
+  graph: serviceZones.graph,
+  sidewalkSections: streets.sections,
+});
+if (!destructibleLayoutPorts.ok) {
+  throw new Error(`Destructible layout ports unavailable: ${destructibleLayoutPorts.code}`);
+}
+const destructibleRuntime = createDestructible({
+  sessionId: 'session:local',
+  sessionKind: 'ACADEMY',
+  worldEpoch: 0,
+  learningEpoch: bootCheckpointLearningEpoch,
+  startTick: bootCheckpointTick,
+  quality: params.quality === 3 ? 'LOW' : 'HIGH',
+  bus: events,
+  layout: destructibleLayoutPorts.layout,
+});
+if (destructibleRuntime.ok !== true) {
+  throw new Error(`Destructible world unavailable: ${destructibleRuntime.code}`);
+}
+const destructible = destructibleRuntime;
+const decorCheckpointAdapter = destructible.createCheckpointAdapter();
+const decorWorldResetAdapter = createDecorWorldResetAdapter(destructible);
 let settingsPanel = null;
 let learningPanel = null;
 let learningService = null;
@@ -1395,6 +1424,7 @@ function advance(dt) {
     }
     if (learningNotifications) learningNotifications.sync(simTick);
     simTick += 1;
+    if (destructible) destructible.step(simTick, { quality: params.quality === 3 ? 'LOW' : 'HIGH' });
     if (economyClock) {
       economyClock.setHostState({
         paused: params.paused || studio.active,
@@ -1504,6 +1534,7 @@ const api = {
   get started() { return started; },
   get autopilot() { return autopilot; },
   get modes() { return modes; },
+  get destructible() { return destructible; },
   get fleetActors() { return fleetActors; },
   get taxiService() { return taxiService; },
   get taxiHud() { return taxiHudService; },
@@ -2589,6 +2620,7 @@ const checkpointDomainAdapters = [
       return { ok: true, launched: 'PAUSED_AUTO' };
     },
   },
+  decorCheckpointAdapter,
 ];
 
 checkpointRegistry = createProtectedFactRegistry();
@@ -3038,9 +3070,19 @@ function publishPreparedSavefileWorld(prepared, context) {
   dtBank = 0;
   mute();
   dirty = true;
-  if (prepared.decor && prepared.decor.ACADEMY) {
-    // Destructible decor domain is not live yet (Phase F); the bound decor
-    // snapshot is validated and carried for the prepared world.
+  if (destructible && slots.decor) {
+    // Restore the live destructible world from the checksummed PBI 351 decor
+    // snapshot bound to this imported checkpoint (opens a new generation).
+    const restoredDecor = destructible.restoreDecorSnapshot(slots.decor, {
+      tick: simTick,
+      expected: {
+        sessionId: checkpointSessionId,
+        sessionKind: checkpointSessionKind,
+        worldEpoch: activeArchive.worldEpoch,
+      },
+    });
+    prepared.publishedDecor = restoredDecor;
+  } else if (prepared.decor && prepared.decor.ACADEMY) {
     prepared.publishedDecor = prepared.decor.ACADEMY;
   }
   hud?.panel();
@@ -3645,6 +3687,8 @@ if (url.has('test')) {
     getServiceStopContexts: (actorId, v2Options) => v2ContextIndex.getServiceStopContexts(actorId, v2Options),
     stats: () => ({ index: v2ContextIndex.stats(), policy: v2ContextPolicy.stats() }),
   };
+  api.decorCheckpointAdapter = decorCheckpointAdapter;
+  api.decorReset = decorWorldResetAdapter;
 }
 await stage('CALCULATING REFLECTIONS', 0.81);
 weather(0);

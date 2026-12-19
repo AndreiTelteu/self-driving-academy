@@ -206,6 +206,28 @@ Status: Partial
   simulation of the same vehicle runs. Legacy `contact`/`yield` compatibility
   fields, full live-rules composition and authored class/design calibration
   remain follow-up work.
+- **Destructible obstacle contract (PBI 353, Partial).** The pure deterministic
+  `src/sim/destructible.js` runtime manages moved/blocking decor as real
+  physical obstacles in a fixed 96-obstacle registry (<= 90 structural/building
+  slots plus <= 6 live physical colliders; overflow fails closed with
+  `STRUCTURAL_OBSTACLE_LIMIT` / `LIVE_COLLIDER_LIMIT` / `OBSTACLE_REGISTRY_FULL`).
+  It publishes road-context-compatible frozen obstacle records
+  `{ id, incarnation, pos: [x,y,z], radius }` through `obstacleFrame()` and
+  the `queryObstacles({ centerM, radiusM, exclude? })` local query envelope
+  (`status`/`reason`/`coverage`/`kinds`/`entities`/`completeness`), identical
+  in shape to `road-context.js`. `INTACT` decor is not an obstacle; `MOVED`
+  objects enter the registry as blocking physical colliders and remain there
+  regardless of camera/render pose or quality; `BROKEN` (terminal per
+  generation) removes the collider. Structural buildings, roads,
+  intersections, STOP lines and signal heads are permanently protected and
+  refused on impact/break/registration (`STRUCTURAL_NOT_DESTRUCTIBLE`).
+  Decor snapshots/restore open a new generation and rebuild `MOVED` colliders
+  (rejecting > 6 `MOVED` snapshots as inconsistent), while world/session reset
+  clears live colliders within caps. `src/main.js` composes the real
+  layout-derived runtime and exposes `sim.destructible.queryObstacles` /
+  `sim.destructible.obstacleFrame` under `/?test`; feeding this obstacle frame
+  into the live `fleet-actors`/road-context frame for every autonomous actor
+  and automatic collision-trigger production remain planned (PBI 321/354).
 
 ## 2. Desired Actor Model
 
@@ -785,6 +807,14 @@ These are target checks; existing base checks remain `npm run verify`,
   derived view is camera-culled for rendering/HUD, populates the minimap, keeps
   the explicit ambient fallback opt-in, and passes `npm run verify` and
   `npm run test:smoke`.
+- PBI 353 destructible-obstacle checks (`tests/destructible.test.mjs`,
+  `tools/probe-destructible.mjs`): moved decor enters the fixed 96-obstacle
+  registry (<= 90 structural + <= 6 live colliders) and is returned by
+  camera-independent `queryObstacles`/`obstacleFrame` in road-context obstacle
+  shape; structural buildings/roads/intersections/STOP lines/signal heads are
+  refused; BROKEN removes the collider; decor snapshot restore/rebuild and
+  reset caps hold with zero XP/score/ledger writes. Publishing this obstacle
+  frame into the live fleet-actors/road-context frame remains planned.
 
 ### 7.2 Definition of done for code changes
 
