@@ -434,7 +434,20 @@ replace lane-change or signal policy rules.
 `resetStyleTarget`, `importValidatedProfile`, `createNewProfileBase`) and the
 two-call learning-epoch barrier (`createProfileBarrier`) are implemented in
 `src/sim/profiles.js` (PBI 296) over injected segment/physical/jobs ports; live
-composition, UI and persistence remain planned.
+composition, UI and persistence remain planned. **PBI 352** adds the separate
+style-restore operation in `src/core/session-operations.js`
+(`createStyleRestoreOperation`, `tests/recovery-reset.test.mjs`) composing the
+real PBI 296 barrier through a `{ restore, getState }` port: a first call
+returns `PENDING`/`TICK_NOT_REACHED` with `resolveAtTick = tick + 1` and zero
+writes; commit rotates `learningEpoch` by one with one `PROFILE_CHANGE`
+segment close/open, old-generation job cancellation and one published common
+activation; `ALREADY_ACTIVE` (and `SAME_TARGET`) open no second barrier and
+write nothing; barrier refusal/throw returns closed `BARRIER_REJECTED`/
+`BARRIER_FAILED` with `writesNothing: true`; old-generation late results are
+refused via the barrier's real `checkGeneration` (`STALE_GENERATION`/
+`LATE_RESULT`); world positions/decor/economy/progress/XP/daily/rewards remain
+untouched and `storeEffect` is `NONE`. Pure composition only; live host/UI
+wiring remains planned.
 
 These explicit target changes use a **learning-epoch barrier** resolved at a
 tick boundary. `learningEpoch` is a monotonically increasing generation of the

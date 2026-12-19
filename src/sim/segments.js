@@ -66,6 +66,7 @@ export const SEGMENT_CLOSE_REASONS = Object.freeze({
   VERSION_CHANGE: 'VERSION_CHANGE',
   DISPOSED: 'DISPOSED',
   RELOAD: 'RELOAD',
+  SCENARIO_RESET: 'SCENARIO_RESET',
 });
 
 export const SEGMENT_LIMITS = Object.freeze({

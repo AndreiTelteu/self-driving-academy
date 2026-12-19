@@ -57,6 +57,29 @@ over the real PBI 340 checkpoint service/repository (`SAVE_FAILED` rollback
 with zero partial writes, ordered generations, old-job invalidation, orphan
 audit). Verified by `tests/sessions-chaos.test.mjs`; the savefile `.sdasave`
 envelope/read pipeline and `src/main.js` live composition remain planned.
+**Implemented session operations (PBI 352):** `src/core/session-operations.js`
+composes separate recovery, fresh-city keep-style reset and style-restore
+operations over injected real domain/checkpoint/barrier ports. World reset
+stages the next world first, captures and commits a durable `SCENARIO_RESET`
+checkpoint through the PBI 340 checkpoint service/repository with the next
+`worldEpoch`/`learningEpoch`/`economyEpoch` and staged world/decor slots
+**before** activating the staged world; failed prepare/capture/commit leaves
+the previous checkpoint, world, epochs and jobs unchanged, repeated reset at
+the same tick is idempotent, active segments/rides/challenges close once with
+`SCENARIO_RESET` (no invented revenue/mission completion/reward grant), old
+jobs invalidate with `WORLD_RESET` (`validateJobResult` classifies late
+results `STALE_EPOCH`/`INVALIDATED_JOB`), economy opens an explicit-reset
+series keeping prior history, launch is paused/`AUTO`, and replay discontinuity
+is marked. Style restore only opens/commits the real PBI 296 `learningEpoch`
+barrier (`TICK_NOT_REACHED`/`PENDING`, `ALREADY_ACTIVE` no second barrier,
+barrier refusal writes nothing, old-generation late results refused) without
+repairing world/decor or writing progress/XP/daily/rewards/economy; recovery
+validates zero-collider safe points, moves one controlled vehicle with zero
+ticks to mobility, closes Academy passenger rides once as
+`FAILED`/`RECOVERED_WITH_PASSENGER` with zero net revenue and idempotent
+second `R`, and refuses `XP_WITHDRAWN`/`PROGRESS_MUTATED`. Verified by
+`tests/recovery-reset.test.mjs`; live `src/main.js`/UI/reset-dialog wiring
+remains planned.
 **Implemented foundation (PBI 337):** `src/core/persistence.js` provides the local IndexedDB
 repository `self-driving-academy` (local format
 `self-driving-academy-local`, schema v2 with explicit step 1/2 upgrades), the
@@ -188,6 +211,7 @@ economy or world state there; those use the repository and file formats below.
 | `src/core/segment-storage.js` | Implemented (PBI 339): manifest/event-chunk/seal segment writes with FNV-1a 64 digest verification, incomplete-read reasons, incremental 6-tick/4 KiB compaction (64 chunks / 4 MiB), bounded FIFO write queue with explicit overflow/retry/abandon, and aggregate evidence rows linked to profile/version identity and protected from telemetry deletion/eviction. |
 | `src/core/profile-store.js` | Implemented foundation (PBI 338): immutable profile version/activation rows, atomic version+activation transaction with checksum/chain verification and deterministic crash injection, monotonic sequence/learning epoch, gap-reporting reads, fail-closed restore, non-destructive import and explicit replace over the repository port. |
 | `src/core/sessions.js` | Implemented pure foundation (PBI 351): ACADEMY/CHAOS `SessionKind` capability parity, isolation gates, null-absent session slots with duplicate ownership refusal and separated XP reports, checksummed decor snapshots bound to `sessionId`/`worldEpoch`, profile copy/style-copy barrier transfer, session checkpoint validation and a single-active-world checkpoint-committed switcher with `SAVE_FAILED` rollback, job/epoch invalidation and orphan audits; `src/main.js`/UI and `.sdasave` wiring remain planned. |
+| `src/core/session-operations.js` | Implemented pure foundation (PBI 352): separate validated safe-point recovery (`NO_SAFE_POINT`, idempotent second `R`, `RECOVERED_WITH_PASSENGER` once/zero net revenue, `XP_WITHDRAWN`/`PROGRESS_MUTATED`), fresh-city keep-style reset (staged world, durable `SCENARIO_RESET` checkpoint before world commit via PBI 340, once-only segment/ride/challenge closure, `WORLD_RESET` job invalidation/late-result validation, three epoch increments, paused/`AUTO`, preserved profile/XP/daily/rewards/missions/prior economy series, replay discontinuity, failed prepare/commit rollback, idempotent repeat) and barrier-only style restore (`TICK_NOT_REACHED` pending, `COMMITTED`, `ALREADY_ACTIVE` no second barrier, failure writes nothing, real `learningEpoch`/old-generation contract, world untouched); verified by `tests/recovery-reset.test.mjs`, live `src/main.js`/UI wiring remains planned. |
 | `src/core/settings.js` | Implemented (PBI 345): versioned settings/`ControlPreferences`, key remap validation/resolution and repository `settings` row service with `DEFAULTS`/`REPOSITORY`/invalid/unavailable sources and honest applied-not-saved fallback. |
 | `src/ui/settings-panel.js` | Implemented (PBI 345): native accessible Settings dialog on `panels.js`; sends remap/preference/reset intents to the settings service and renders real save/refusal status. |
 | `proposed: src/core/savefile.js` | Canonical JSON, SHA-256 envelope, `.sdasave` build/read/preview/staged atomic import. |

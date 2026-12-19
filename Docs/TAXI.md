@@ -1448,8 +1448,20 @@ remaining claim, then records health. Health never infer damage from speed/rende
 `taxiService.resetScenario(...)` from the Home scenario reset in `src/main.js`
 (PBI 321: closes active rides with `SCENARIO_RESET`, releases claims, clears
 autopilots/actions/service poses, resets gates/ETA/passengers, invents no
-revenue, idempotent at the same tick). Menu/UI reset flows beyond Home remain
-planned.
+revenue, idempotent at the same tick). **PBI 352** adds the separate pure
+session operation layer `src/core/session-operations.js` over injected real
+ports (`tests/recovery-reset.test.mjs`): recovery validates a zero-collider
+safe point (`NO_SAFE_POINT`), moves one controlled vehicle with zero ticks to
+mobility, closes an Academy passenger ride exactly once as terminal
+`FAILED`/`RECOVERED_WITH_PASSENGER` with zero net revenue and one
+service/review application (second `R` `IDEMPOTENT` closes nothing), keeps a
+passenger-less feasible ride active, leaves Chaos ride invalidation to the
+challenge, refuses `XP_WITHDRAWN`/`PROGRESS_MUTATED`, and composes fresh-city
+reset (staged durable `SCENARIO_RESET` checkpoint before world commit, ride/
+segment/challenge closure once with `SCENARIO_RESET`, `WORLD_RESET` job
+invalidation, zero invented revenue) and barrier-only style restore. Live
+`src/main.js` composition and menu/UI reset/recovery flows beyond the existing
+Home/`R` hooks remain planned.
 
 `reset({ tick, stats: 'RESET'|'PRESERVE', profiles: 'RESET'|'PRESERVE' })`
 rewinds the scenario coherently, monotonic tick preserved:
