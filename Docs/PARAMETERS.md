@@ -112,9 +112,13 @@ uses closed `PARAMETER_CATALOG_ERRORS` codes.
 
 `Status: Partial` — the complete 80-key V2 catalog metadata/definitions,
 validation boundary and explicit V1→V2 profile document migration/rollback
-exist as pure modules; the 56 R keys remain reserved, unimplemented, not
-learnable and have no estimator, evidence ledger, physics/driver or live
-policy consumer yet.
+exist as pure modules; the 56 R keys remain reserved, unimplemented and not
+learnable in the catalog capability registry, and have no estimator, evidence
+ledger, physics/driver coupling, persistence or live policy consumer. PBI 356
+adds isolated pure policy consumers for 32 of the 56 R keys inside the
+extended-context module (see the PBI 356 subsection below); that does not alter
+`src/sim/parameters-v2.js`, the V2 capability registry, catalog statuses or the
+R estimation boundary, and the other 24 R keys remain unconsumed.
 
 `src/sim/parameters-v2.js` is an explicit extension of `src/sim/parameters.js`;
 the V1 contract and byte-compatible catalog data remain intact
@@ -186,9 +190,58 @@ explicit V1→V2 migration/rollback/atomic commit helpers in
 pure policy consumers for all 24 M keys (cruise/following/longitudinal,
 lateral/lane-change, signals/STOP, priority/yield) in `src/sim/autonomy/` and
 PBI 307 adds the explanation influence gate. The 56 R keys are now fully
-defined with documented proposal metadata, but R consumers, estimators,
-evidence paths, live learning pipeline, UI, persistence runtime and live
-policy wiring remain planned.
+defined with documented proposal metadata, R estimator/evidence/learning
+pipeline, live runtime persistence and UI remain planned. PBI 356 adds pure
+extended-context policy consumers for 32 of the 56 R keys in
+`src/sim/autonomy/v2-contexts.js` + `v2-policy-keys.js` (pedestrians/hazards,
+advanced routing, extended signal/yield/STOP and service stops) with
+fail-closed safety caps; those 32 keys still remain `RESERVED`/unimplemented/
+not estimable/not learnable in the V2 catalog and capability registry, the
+remaining 24 R keys remain unconsumed, and no R key is wired into the live
+frame loop, estimator, evidence ledger or profile learning path.
+
+### V2 extended-context R-key consumers (PBI 356)
+
+`Status: Partial` — pure module `src/sim/autonomy/v2-contexts.js` (with closed
+key/vocabulary registry `src/sim/autonomy/v2-policy-keys.js`) consumes exactly
+32 of the 56 R keys with real pure policy tests (`tests/v2-contexts.test.mjs`,
+`tools/probe-v2-contexts.mjs`):
+
+- pedestrians/hazards (8): `pedestrian_yield_probability`,
+  `pedestrian_clearance`, `emergency_brake_intensity`,
+  `evasive_steer_willingness`, `crosswalk_approach_speed`,
+  `horn_use_probability`, `hazard_reaction_delay`, `obstacle_clearance`;
+- advanced routing (8): `route_time_weight`, `route_distance_weight`,
+  `route_turn_penalty`, `route_signal_penalty`, `route_congestion_penalty`,
+  `reroute_patience`, `u_turn_willingness`, `reverse_recovery_duration`;
+- extended signal/yield/STOP (8): `red_run_gap_acceptance`,
+  `yellow_stop_probability`, `yellow_commit_time`,
+  `green_launch_acceleration`, `priority_assertiveness`,
+  `allway_stop_patience`, `rolling_stop_speed`,
+  `blocked_intersection_entry_probability`;
+- service stops/occupied comfort (8): `pickup_approach_speed`,
+  `pickup_curb_distance`, `pickup_stop_precision`, `pickup_dwell_time`,
+  `dropoff_approach_speed`, `dropoff_curb_distance`,
+  `occupied_acceleration_scale`, `occupied_lateral_accel_scale`.
+
+The remaining 24 R keys (`V2_CONTEXT_UNCONSUMED_R_KEYS`: categories 1–3 and
+6–7 plus any unlisted R keys) stay reserved/unconsumed and are refused by
+`compileV2ContextProfile` with `UNSUPPORTED_KEY`. `compileV2ContextProfile`
+accepts V1 M keys and these covered R keys from explicit `parameters` or
+non-null `reservedKeys` entries, validates each value/unit/range against the
+real V1/V2 catalog definitions, verifies optional checksums, and fails closed
+on unknown keys, wrong units, non-finite/out-of-range values, duplicates and
+missing required keys. `makeV2ContextProfile` is a deterministic test/probe
+helper that writes explicit catalog proposal defaults into a frozen profile;
+those defaults are never evidence/confidence and no R definition or capability
+entry changes: every R key remains `RESERVED`, `implemented: false`,
+`estimable: false`, `learnable: false`, `evidence: null`, and
+`V2_PARAMETER_CAPABILITY_REGISTRY` still contains only the 24 V1 M keys.
+`decision-explanation.js` accepts only the 32 covered R keys (V2-validated) as
+influences for V2 context explanations; all other R keys remain rejected with
+`UNIMPLEMENTED_KEY`. These are pure policy consumers only — no R estimator,
+evidence ledger, learning job, profile persistence/UI, driver physics or live
+fleet/frame-loop wiring exists.
 
 The catalog defines **80 proposed driving-style parameters** in ten categories.
 They are policy and learning inputs for the autonomy layer; they are not
@@ -389,16 +442,35 @@ Coverage summary: **80 keys** total — **24 M** (initial learning targets) and
 planned candidate validator accepts for learned deltas until the extension
 stage is explicitly opened. All 24 M keys have real pure policy consumers and
 are marked `implemented: true` (explanation influence gate); none is learnable
-or wired live yet, and all 56 R keys remain reserved and unimplemented.
+or wired live yet. PBI 356 adds pure V2 extended-context policy consumers for
+**32 of the 56 R keys** (see the PBI 356 subsection above) without changing
+their catalog status/capability registry; **the remaining 24 R keys remain
+reserved, unconsumed and unimplemented**, and all 56 R keys remain
+`RESERVED`/`implemented: false`/`estimable: false`/`learnable: false` with no
+R estimator/evidence path.
 
 ## Planned safety ceilings
 
-`Status: Planned`
-
-The legacy policy design attached safety ceilings to several R keys. These are
-**target policy constraints**, not current-base implementations. They exist so
-that a learned style may change rhythm and comfort without overriding physical
-or traffic safety limits.
+`Status: Partial` — the legacy policy design attached safety ceilings to
+several R keys. The metadata stays frozen planned metadata in
+`src/sim/parameters.js`; PBI 356 implements and tests the fail-closed
+ceilings/floors in the pure V2 extended-context policy (`resolveV2SafetyCap` /
+`createV2ContextPolicy`) for the covered keys: pedestrian clearance floor
+`track + 0.5 m` with `0 m/s` inside margin, red-run gap acceptance
+`max(key, 3 s)` with unknown gap refusing crossing, priority assertiveness
+active only with `yield_time_gap >= 3 s` (floor 3 s), rolling stop policy max
+`2.5 m/s`, blocked intersection entry cap `0.5` with absolute occupied-exit
+veto, reverse recovery minimum `2.5 s` = 300 ticks, pickup stop precision floor
+`0.05 m` with stop window inside the bay, occupied acceleration/lateral scales
+capped by `comfort_deceleration`/`curve_lateral_accel`/explicit technical
+adhesion, and service approach/departure gates (stopping-distance speed cap,
+valid stop, confirmed ride state, dwell, departure speed `<= 0.3 m/s`). The
+ceilings for the unconsumed lane-change/lateral/turn keys (`lane_center_offset`,
+`corner_cutting_bias`, `steering_rate_limit`, `turn_entry_speed`,
+`lateral_clearance`, `lane_change_duration`) remain unimplemented target
+constraints because those R keys have no policy consumer yet. These constraints
+exist so that a learned style may change rhythm and comfort without overriding
+physical or traffic safety limits.
 
 | Category / key | Planned effective constraint |
 | --- | --- |
@@ -446,8 +518,9 @@ proposed and do not exist in the base yet:
 | Module | Responsibility |
 | --- | --- |
 | `src/sim/parameters.js` (existing) | Unchanged V1 contract: versioned V1 catalog definitions (24 M) with units, ranges, defaults, roles, evidence semantics and safety caps; 80-key schema with 56 reserved R slots; capability registry marking the 24 M keys implemented (PBI 303–306 consumers) while estimable stays false until live pipeline wiring; lookup/validation helpers and read-only base physics boundary |
-| `src/sim/parameters-v2.js` (existing, PBI 355) | Complete schema-2/catalog-2 80-key catalog metadata: 24 unchanged V1 M definitions + 56 documented R definitions (units/ranges/defaults/roles/descriptions, `RESERVED`/unimplemented/not estimable/not learnable/`evidence: null`, no consumers); defaults/descriptions/support maps; lookup, compatibility, value/assignment/catalog self-validation; closed estimation boundary (`NOT_IMPLEMENTED`/`RESERVED`) and V1/base-physics boundary metadata; pure, no store/runtime wiring |
-| `src/sim/autonomy/decision-explanation.js` (existing, PBI 307) | Immutable `055-decision-explanation-v1` builder and bounded per-actor cache; influence gate rejects unimplemented reserved R keys and unknown keys via the PBI 293 capability registry, reports deterministic work-unit cost and explicit `NO_DECISION` |
+| `src/sim/parameters-v2.js` (existing, PBI 355) | Complete schema-2/catalog-2 80-key catalog metadata: 24 unchanged V1 M definitions + 56 documented R definitions (units/ranges/defaults/roles/descriptions, `RESERVED`/unimplemented/not estimable/not learnable/`evidence: null`); defaults/descriptions/support maps; lookup, compatibility, value/assignment/catalog self-validation; closed estimation boundary (`NOT_IMPLEMENTED`/`RESERVED`) and V1/base-physics boundary metadata; pure, no store/runtime wiring; PBI 356 consumes 32 covered R keys only through the separate pure `src/sim/autonomy/v2-contexts.js` policy and leaves this module/capability registry unchanged |
+| `src/sim/autonomy/decision-explanation.js` (existing, PBI 307) | Immutable `055-decision-explanation-v1` builder and bounded per-actor cache; influence gate rejects unimplemented reserved R keys and unknown keys via the PBI 293 capability registry, reports deterministic work-unit cost and explicit `NO_DECISION`; PBI 356 extends closed reason/action tokens and accepts only the 32 covered V2 context R keys with V2 validation |
+| `src/sim/autonomy/v2-contexts.js` + `v2-policy-keys.js` (existing pure modules, PBI 356) | Extended V2 context index over real semantic map/lane graph/service zones (pedestrians, hazards, crosswalks, real route alternatives, service stops) and shared profile policy for 32 covered R keys with fail-closed caps/refusals, bounded deterministic explanations/read models, exact V1 baseline delegation; 24 R keys unconsumed; no estimator/evidence/learning/live wiring |
 | `src/sim/evidence.js` (existing foundation, PBI 294) | Per-key evidence ledger and qualification, effective observation count, confidence/uncertainty/contradictions and read-only sufficiency thresholds for estimators; never publishes or creates profiles/jobs/versions |
 | `src/sim/estimators.js` (existing foundation, PBI 295) | Pure deterministic V1 estimator families for all 24 M keys only (unchanged by PBI 355), documented robust formulas, PBI 294 evidence/confidence consumption, closed refusal statuses/reasons (R/unknown keys refused with `KEY_EXTENSION_STAGE`/`KEY_UNKNOWN`, candidate units checked with `UNIT_MISMATCH`), unpublished frozen candidates and atomic catalog candidate validation; blend/profile primitives live in `src/sim/profiles.js` (PBI 296) while live publication remains planned |
 | `src/sim/profiles.js` (existing foundation, PBI 296) | Immutable checksum-verified profile versions and bounded history, blend/composition, atomic profile-delta validation against the catalog, common-tick activation controller, continuity guard/memo and learning-epoch barrier; live pipeline/publication wiring remains planned |
@@ -485,9 +558,12 @@ Integration rules:
   `schemaVersion = 2`, `catalogVersion = 2`, 80 fully defined keys and
   `migrateProfileDocumentV1ToV2Catalog`/`rollbackProfileV2ToV1` document
   helpers (with the PBI 343 schema-2/catalog-1 helper retained for
-  compatibility); opening an R key for learning still requires a real
-  consumer, estimator, evidence path and capability/validation change, none of
-  which exists yet.
+  compatibility). PBI 356 adds pure extended-context policy consumers for 32
+  R keys, but those keys remain `RESERVED`/unimplemented in the V2 catalog
+  capability registry and not estimable/learnable; opening any R key for
+  learning still requires a real estimator, evidence path, capability/
+  validation change and live policy/persistence wiring, none of which exists
+  yet. The remaining 24 R keys have no consumer at all.
 - Base physics constants are not mapped one-to-one to catalog keys. A future
   consumer layer must define how normalized requests relate to the two base car
   classes without copying mechanical ceilings into driver-style profiles.

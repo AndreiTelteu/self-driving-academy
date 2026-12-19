@@ -76,6 +76,7 @@ Status: Planned
   - `src/sim/autonomy/live-rules.js` (implemented pure rules adapter, PBI 311; see TRAFFIC.md §3; `src/main.js` composition planned)
   - `src/sim/autonomy/scenarios.js` (implemented, PBI 307: browser-free acceptance suite)
   - `src/sim/autonomy/taxi-autopilot.js` (implemented pure module, PBI 320; composed live by `src/sim/taxi-service.js` PBI 321: assigned-route taxi follower with anchor stop/dwell, shared policy/controller rules, blocked reroute/recovery reporting without teleport)
+  - `src/sim/autonomy/v2-contexts.js` + `src/sim/autonomy/v2-policy-keys.js` (implemented pure module, PBI 356: extended V2 road-context index and shared profile policy for pedestrians, hazards, crosswalks, advanced routing and service stops; 32 of 56 R keys consumed with fail-closed safety caps, remaining 24 reserved; not wired into the live frame loop, only exposed read-only through `?test` diagnostics)
 - Pure modules never own physics bodies, meshes, materials, cameras, timers
   or document state. `src/main.js` constructs and wires them; any cross-domain
   handle added to `src/core/runtime.js` MUST be justified by at least two
@@ -1089,6 +1090,124 @@ Observation and evaluation:
   canonical fingerprint ≤ 65536 code units; configurable maximum 512 actors and
   131072 fingerprint. No LRU reopening of incarnations.
 
+### 7.7 V2 extended behaviour contexts
+
+Status: Partial
+
+Implemented in PBI 356 as pure CPU modules `src/sim/autonomy/v2-contexts.js`
+and `src/sim/autonomy/v2-policy-keys.js` (tests `tests/v2-contexts.test.mjs`,
+browser probe `tools/probe-v2-contexts.mjs`). The modules add extended
+authoritative contexts and a shared V2 profile policy without changing base
+driver physics, `src/main.js` normal driving/V1 behavior or any V1 module:
+
+- **Extended context index** — `createV2ContextIndex({ map | serviceZones,
+  sessionId?, worldEpoch? })` builds over the real semantic map, lane graph and
+  service zones. `publish(frame)` accepts explicit tick-tagged SI frames with
+  `sessionId`, `worldEpoch`, `tick`, `units: 'SI'`, optional `actors`,
+  `pedestrians`, `hazards`, `crosswalks`, `routes`, `serviceStops` and explicit
+  `completeness` flags. Every fact requires a matching tick; missing/stale/
+  future ticks, wrong units, non-finite/out-of-range values, foreign actors,
+  unknown zones/lanes/intersections, unsupported kinds/facts, duplicate IDs,
+  identity/epoch conflicts and capacity overflows are rejected before mutation
+  with closed `V2ContextError.code` values. Same-tick identical frames are
+  idempotent; differing same-tick frames fail `TICK_CONFLICT`. No camera,
+  renderer, visibility, wall-clock, timer, randomness or store fact
+  participates. Bounds: 110 actors, 128 pedestrians, 96 hazards, 128
+  crosswalk zones, 64 routes, 64 service-stop facts, 256 route path lanes,
+  4 alternatives, 4096 expansions per search, 64 blocked lanes and bounded
+  fingerprint. `getContext(actorId)` returns an immutable actor context
+  (lane projection, facts, crosswalk distances, routing contexts bound to the
+  actor, service-stop contexts over all real zones with bound facts, explicit
+  completeness and reasons); `queryPedestrians`, `queryHazards`,
+  `getRoutingContext`, `getServiceStopContexts` and `listServiceZones` are
+  deterministic read helpers; `advanceWorldEpoch`, `setTick`, `dispose` and
+  `stats()` are bounded and deterministic.
+- **Real routing alternatives** — route requests bind an in-frame actor to real
+  `originLaneId` and `destination` (`laneId` string/object or real service
+  `zoneId`), optional blocked lanes, traffic seconds, signalized intersection
+  IDs, U-turn and reverse-recovery candidate lanes. Deterministic K-shortest
+  path search over the directed access-filtered lane graph (Yen-style spur
+  search with loopless simple paths) produces up to 4 real lane alternatives
+  with `distanceM`, `travelTimeSeconds`, `turnCount`, `signalCount` and
+  `congestionDelaySeconds`.
+- **Shared V2 profile policy** — `compileV2ContextProfile(profile, options)`
+  validates profile version/profile identity, schema/catalog versions 1 or 2,
+  SI units, optional checksum (via the existing profile checksum verifier),
+  duplicate/unknown/unconsumed keys, finite in-range values against the real
+  V1 M or PBI 355 V2 R catalog definitions and required keys. The 32 covered R
+  keys are exactly the pedestrians/hazards (`pedestrian_yield_probability`,
+  `pedestrian_clearance`, `emergency_brake_intensity`,
+  `evasive_steer_willingness`, `crosswalk_approach_speed`,
+  `horn_use_probability`, `hazard_reaction_delay`, `obstacle_clearance`),
+  routing (`route_time_weight`, `route_distance_weight`, `route_turn_penalty`,
+  `route_signal_penalty`, `route_congestion_penalty`, `reroute_patience`,
+  `u_turn_willingness`, `reverse_recovery_duration`), extended signal/yield/
+  STOP (`red_run_gap_acceptance`, `yellow_stop_probability`,
+  `yellow_commit_time`, `green_launch_acceleration`,
+  `priority_assertiveness`, `allway_stop_patience`, `rolling_stop_speed`,
+  `blocked_intersection_entry_probability`) and service-stop
+  (`pickup_approach_speed`, `pickup_curb_distance`, `pickup_stop_precision`,
+  `pickup_dwell_time`, `dropoff_approach_speed`, `dropoff_curb_distance`,
+  `occupied_acceleration_scale`, `occupied_lateral_accel_scale`) keys. The
+  remaining 24 R keys are refused with `UNSUPPORTED_KEY`. Every R definition in
+  `src/sim/parameters-v2.js` remains `RESERVED`/`implemented: false`/`estimable:
+  false`/`learnable: false`/`evidence: null`, and the V2 capability registry is
+  unchanged (24 V1 M keys only); no R estimator, evidence path or learning
+  support is implied. `makeV2ContextProfile({ overrides })` is a test/probe
+  helper that materializes explicit catalog defaults with a sealable checksum.
+- **Shared policy semantics** — `createV2ContextPolicy({ sessionId?,
+  worldEpoch?, maxStoredDecisions? })` evaluates
+  `evaluatePedestrians`, `evaluateHazard`, `evaluateRouting`,
+  `evaluateSignal`, `evaluateStop`, `evaluateYieldExtended`,
+  `evaluateYieldPacket`, `evaluateAllWay`, `evaluateIntersectionEntry`,
+  `evaluateServiceStop` and `evaluateSignalYieldStop(channel)`. `TAXI`,
+  `CIVILIAN`, `PLAYER` and `GENERIC` actor descriptors receive identical rules
+  and profile semantics (no hidden per-actor personalities/overrides); only
+  `AUTO` authority is evaluated. Probabilistic keys are sampled deterministically
+  per identified opportunity using the shared opportunity-sampling helpers.
+  Optional maneuvers (evasive steer, horn, U-turn, reverse recovery,
+  blocked-intersection entry) require explicit `ALLOWED` world permissions;
+  unknown permission refuses closed (`WORLD_PERMISSION_UNKNOWN`), and unknown
+  or missing projections/safety facts refuse closed.
+- **Documented safety ceilings/floors** — pedestrian clearance floor
+  `track + 0.5 m` (inside margin commands `0 m/s` emergency brake regardless of
+  yield probability/evasive/horn permission); obstacle clearance/reaction
+  delay (`ceil(hazard_reaction_delay * 120 - 1e-9)` ticks, inclusive boundary,
+  pending before the delay); red-run gap acceptance `max(key, 3 s)` with
+  unknown gap refusing crossing (`SIGNAL_RED_RUN_GAP_UNKNOWN`/`INSUFFICIENT`);
+  priority assertiveness active only when `yield_time_gap >= 3 s` (otherwise
+  inert); rolling stop speed capped at `2.5 m/s`; blocked intersection entry
+  effective probability capped at `0.5` with absolute occupied-exit veto;
+  reverse recovery minimum `2.5 s` = 300 ticks; pickup stop precision floor
+  `0.05 m` with stop window inside the real zone bay; approach speed capped by
+  stopping distance to the anchor; service departure requires confirmed stop,
+  confirmed ride state, dwell (pickup uses `pickup_dwell_time`; no catalog
+  dropoff dwell key exists) and speed `<= 0.3 m/s`; occupied acceleration/
+  lateral scales capped by `desired_acceleration`/`comfort_deceleration`/
+  `curve_lateral_accel` and explicit `actor.technical` class adhesion facts.
+  `resolveV2SafetyCap(key, rawValue, facts)` (alias `evaluateV2SafetyCap`)
+  exposes the same fail-closed floor/cap arithmetic.
+- **Explanations and V1 compatibility** — every V2 decision/refusal returns a
+  frozen `356-v2-context-decision-v1` record with closed reasons/refusals, a
+  bounded applied-parameter list and an immutable `055-decision-explanation-v1`
+  explanation built through `src/sim/autonomy/decision-explanation.js`.
+  `decision-explanation.js` extends only its closed V2 reason/action
+  vocabulary and influence gate: the 32 covered R keys are accepted with V2
+  catalog validation, while unconsumed R keys (for example
+  `speed_delta_arterial`) remain rejected with `UNIMPLEMENTED_KEY`; V1 outputs
+  are byte-identical. With a V1 profile carrying no covered R key,
+  `evaluateSignal`/`evaluateStop` delegate to the unchanged V1 signal/stop
+  policies and return their exact results; `evaluateYieldPacket` delegates to
+  the unchanged V1 yield policy. Policy read models are bounded (110 actors /
+  550 actor+kind entries) and expose `read`/`view`/`reset`/`dispose`/`stats`
+  with zero XP, profile, ledger or store writes.
+- **Composition and limitations** — `src/main.js` constructs the pure index and
+  policy only under `?test` as `sim.v2Contexts` over the shared real
+  `serviceZones` for read-only probe diagnostics; the fixed frame loop, normal
+  driving, V1 behavior, HUD, panels and keys are unchanged. Live frame-loop
+  consumption, R-key estimators/evidence/learning/live profile persistence,
+  the 24 unconsumed R keys and extended V2 challenges remain planned.
+
 ## 8. Explanation, Scheduling and Reporting
 
 ### 8.1 Decision explanation
@@ -1132,7 +1251,11 @@ Implementation contract and documented bounds:
   consumers exist (PBI 303–306, including `yield_time_gap` in PBI 306) and are
   accepted as consumed influences. Reserved R keys (including
   `speed_delta_arterial`) and unknown keys are rejected before any explanation
-  is produced; null influence values are dropped only after that gate.
+  is produced; null influence values are dropped only after that gate. PBI 356
+  extends this builder with closed V2 context reason/action tokens and accepts
+  only the 32 covered V2 extended-context R keys as influences after V2
+  catalog validation; the remaining 24 R keys and unknown keys stay rejected
+  and V1 explanation output is unchanged.
 
 Design target:
 

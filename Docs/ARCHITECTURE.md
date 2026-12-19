@@ -209,7 +209,26 @@ document/checksums in `migratedFrom`, no fabricated evidence), exact
 atomic one-`meta`-row commit over an injected transaction port
 (`MIGRATION_FAILED` pre-commit zero writes/source untouched/retryable). V2
 runtime readers/writers, policy consumers and UI remain planned; neither
-module is wired into `src/main.js` or UI yet.
+module is wired into `src/main.js` or UI yet. PBI 356 adds the pure extended
+V2 context index and shared policy `src/sim/autonomy/v2-contexts.js` plus
+closed key/vocabulary module `src/sim/autonomy/v2-policy-keys.js`: explicit
+tick-tagged SI facts over the real semantic map/lane graph/service zones for
+pedestrians, hazards, crosswalks, real lane alternatives/reroute/U-turn/
+reverse recovery, extended signal/yield/STOP safety caps and service stops;
+`compileV2ContextProfile`/`makeV2ContextProfile` consume 32 covered R keys
+with catalog unit/range validation (24 R keys remain unconsumed/reserved; the
+PBI 355 catalog, V2 capability registry and estimation boundary are
+unchanged); every decision/refusal is frozen with closed reasons and an
+immutable `055-decision-explanation-v1` explanation built through
+`decision-explanation.js` (which now accepts only the 32 covered R keys as
+V2-validated influences and closed V2 reason/action tokens without changing V1
+outputs); V1-profile signal/stop/yield calls delegate byte-identically to the
+unchanged V1 modules. `src/main.js` composes the pure index/policy only under
+`/?test` as the read-only `sim.v2Contexts` handle over the shared real
+service zones; the fixed frame loop and normal driving/V1 behavior are
+unchanged, and live actor/frame-loop consumption, R estimators/evidence/
+learning, persistence and extended challenges remain planned; verified by
+`tests/v2-contexts.test.mjs` and `tools/probe-v2-contexts.mjs`.
 PBI 351 adds the pure
 ACADEMY/CHAOS session foundation `src/core/sessions.js`: orthogonal
 `SessionKind` capability parity, isolation gates, null-absent session slots/
@@ -495,7 +514,10 @@ reads the same overlay state.
   builder from detached scalars, capability-registry influence gate accepting
   only implemented consumed keys, bounded 110-actor current cache with explicit
   `NO_DECISION` views, epoch reset/dispose and deterministic work-unit cost plus
-  bounded 600-sample ring; no live actor/HUD wiring yet), and `scenarios` (PBI
+  bounded 600-sample ring; PBI 356 extends closed reason/action tokens and
+  accepts only the 32 covered V2 context R keys with V2 catalog validation
+  while unconsumed R keys stay rejected; no live actor/HUD wiring yet), and
+  `scenarios` (PBI
   307: browser-free deterministic `056-auto-scenarios-v1` suite with positive
   and negative fixtures for every policy, mutation probes and cost/memory
   bounds; live rules/fleet scenarios remain planned), plus
@@ -508,7 +530,17 @@ reads the same overlay state.
   deterministic grid-aligned taxi service zones with exclusions, lane anchors,
   pairwise/circulation routes, caller-owned `createPlanner()` and explicit
   closed no-access reports as frozen pure data; shared live service zones used
-  by `src/sim/taxi-service.js`), `ride-demand` (PBI 314: deterministic ride
+  by `src/sim/taxi-service.js`), `v2-policy-keys` (PBI 356: closed 32 covered
+  R-key registry, 24 unconsumed R keys, V2 reason/action/refusal vocabulary
+  and per-state explanation reason mapping; pure data only), `v2-contexts`
+  (PBI 356: pure deterministic extended V2 road-context index over real map/
+  lane graph/service zones with closed validation for pedestrians, hazards,
+  crosswalks, real K-shortest lane alternatives and service stops; shared
+  fail-closed profile compiler/policy for TAXI/CIVILIAN/PLAYER/GENERIC actors
+  consuming 32 covered R keys with documented safety ceilings/floors, bounded
+  frozen decision read models and immutable explanations; exact V1-profile
+  signal/stop/yield delegation; composed only under `?test` as `sim.v2Contexts`
+  for the browser probe), `ride-demand` (PBI 314: deterministic ride
   request schedule and default 8 x 8 plan, semantic request IDs, pre-allocation
   validation over service zones and the route planner, bounded 64-entry FIFO
   queue with `REJECT_NEWEST` overflow, closed rejection reasons,
@@ -1280,7 +1312,8 @@ panels, settings, settingsPanel, learning, learningPanel, learningUi,
 learningNotifications, missions, missionsPanel, missionsUi, fleetUi,
 fleetPanel, taxiHud, selectFleetVehicle(), hasActiveRide(), economy,
 economyHud, kpiPanel, kpiUi, cityPanel, cityUi, consequenceHud, company,
-companyPanel, companyUi, data()` and,
+companyPanel, companyUi, checkpoints, persistence, savefile, v2Contexts,
+data()` and,
 attached on first paint: `studioControls,
 layers, train, wyrm, population, tidal, arcology, biome, props, scene,
 renderer, camera, resetAt, surface, life, city, streets, optics, driver,
@@ -1296,7 +1329,12 @@ read-model fields (`passengerPhase`, `passengerOccupancy`, `passengerVisible`,
 `sim.trafficAdapter.stats()` reports pool/draw/LOD/FX counters;
 `sim.passengers` exposes `sync/reset/frame/setLifecycle/setSessionId/stats`
 and `sim.passengerMarkers` exposes `group/update/clear/stats/snapshot` for
-read-only inspection; all are read-only diagnostic handles.
+read-only inspection; all are read-only diagnostic handles. `sim.v2Contexts`
+(PBI 356, `?test` only) exposes the pure V2 extended-context `index`, `policy`,
+`serviceZoneIds`/`serviceZones()`, `makeProfile()`, `publish(frame)`,
+`getContext(actorId)`, `getServiceStopContexts(actorId)`, `stats()` and the
+closed `policyKeys`/`unconsumedRKeys` lists over the real map/service zones;
+it writes no normal-driving, V1, progression or economy state.
 
 ## Extension points
 

@@ -240,6 +240,14 @@ owned vehicle and as an external observation in the same context frame.
 External entries share the canonical observation shape
 `{ id, driverKind, pos, heading, speed, radius }` so a taxi ahead is a semantic
 leader and a yield candidate; ownership stays with the calling domain.
+PBI 356 adds a pure shared V2 extended-context policy
+(`src/sim/autonomy/v2-contexts.js`) for pedestrians, hazards, advanced routing,
+extended signal/yield/STOP and service stops over the real map/service zones:
+`TAXI`, `CIVILIAN`, `PLAYER` and `GENERIC` descriptors receive the same profile
+rules with no hidden per-actor overrides (only explicit actor pose/technical
+facts and opportunity seeds differ). The module is pure and not wired into the
+live frame loop; `src/main.js` exposes it only as the `?test` read-only
+`sim.v2Contexts` handle for browser probes.
 
 ### 2.2 Identity and record
 
@@ -630,6 +638,14 @@ below are design targets, not existing files:
   signal controller, stop producer, priority/yield/lane-change/blocked routing,
   player observation and violation events; `src/main.js` composition remains
   planned (PBI 321).
+- `src/sim/autonomy/v2-contexts.js` + `v2-policy-keys.js` (implemented pure
+  modules, PBI 356) — extended V2 context index and shared policy for
+  pedestrians, hazards, crosswalks, real lane alternatives/reroute/U-turn/
+  reverse recovery, extended signal/yield/STOP caps and service stops; 32
+  covered R keys consumed fail-closed, 24 unconsumed R keys still refused;
+  V1 signal/stop/yield baseline delegation byte-identical; not wired into the
+  live frame loop (only `?test` `sim.v2Contexts` probe handle in `src/main.js`);
+  verified by `tests/v2-contexts.test.mjs` and `tools/probe-v2-contexts.mjs`.
 - `proposed: src/sim/autonomy/civil-traffic.js` — civil/taxi fleet adapter,
   deterministic spawn/routing/style and cinematic lane plant.
 - `proposed: src/sim/autonomy/traffic-registry.js` — canonical owned/external
