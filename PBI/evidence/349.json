@@ -1,0 +1,14 @@
+{
+  "id": "349",
+  "criteriaSatisfied": true,
+  "result": "Accessible Company panel in src/ui/company-panel.js on the PBI 336 panel host with native Company trigger (no dedicated hotkey collision), read-only projections over real company-finance and company-evolution read models and UI service forwarding intents only through the real evolution port. Indicators revenue/net operating costs/profit (negative explicit)/cash/fleet value (UNAVAILABLE with open basis reason)/company level; 12 default/24 max chronological months with NO_DATA/null vs real 0 SDA and negative profit, chart/table same ordered list and exact sums (never averages of averages); seven cost categories with last month/window total/share and last costed ride quantities; all versioned offers/upgrades with cost/effect/cap/state, explicit confirmation, real disabled reasons (INSUFFICIENT_CASH/LEVEL_REQUIRED/ALREADY_OWNED/PENDING_NEXT_MONTH), real refusals with closed code/detail leaving ledger/fleet unchanged, pending next-month upgrade without historical rewrite. Accessible dialog (role/aria, focus Close, Tab trap, Escape via host/focus restore, zero window/document listeners, closed SKIPPED_CLOSED zero reads/renders, <=10 Hz open refresh, structural zero historyScans/xpWrites/economyWrites/profileWrites/tariffWrites/styleWrites). Minimal real in-memory composition in src/main.js over company finance ledger + evolution + live fleet actors with ?test handles and 10 Hz host evolution sync. 8 deterministic tests, new company-panel browser probe and all existing probes/smoke passed on integrated state; docs and CODE_MAP updated.",
+  "limitations": "Live ride-cost ingestion, fixed monthly cost scheduling and durable persistence remain planned; composition is minimal in-memory over live fleet actors. Fleet value remains UNAVAILABLE [INITIAL_FLEET_ACQUISITION_BASIS_OPEN] until an initial fleet acquisition basis is configured, with owned purchase acquisition value reported separately. Company panel has no dedicated hotkey, only the native Company trigger, avoiding all existing key bindings.",
+  "checks": [
+    ["node", "tools/test.mjs", "company-ui"],
+    ["node", "tools/test.mjs"],
+    ["node", "tools/verify.mjs"],
+    ["node", "tools/smoke.mjs"],
+    ["node", "tools/probe-company-panel.mjs"],
+    ["node", "tools/probe-kpi-city-ui.mjs"]
+  ]
+}
