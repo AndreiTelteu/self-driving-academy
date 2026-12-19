@@ -1,0 +1,11 @@
+{
+  "id": "341",
+  "criteriaSatisfied": true,
+  "result": "Pure deterministic retention module in src/core/retention.js: two separate byte-quota domains INTERVENTION_TELEMETRY (32 MiB RAM/16 MiB durable) and WORLD_RECORDER (32 MiB RAM/128 MiB durable) with versioned proposal quota table and QUOTA_MISSING for missing/null/Infinity/NaN/negative/fractional/duration quotas; validated artifact inventory with closed domains/kinds/protections/statuses, deterministic normalization/sorting, INVENTORY_INVALID/DOMAIN_UNKNOWN and segment/telemetry rejection in recorder domain. Export-before-delete document self-driving-academy-retention-export format 1 with canonical JSON SHA-256 digest reusing checkpoints canonical helpers: EXPORT_REQUIRED without digest, EXPORT_MISMATCH on inventory change, PLAN_UNKNOWN/PLAN_STALE for modified/unknown/twice-applied plans. Deterministic criteria OLDEST_FIRST (sequence asc, UTF-16 artifact-ID tie), LARGEST_FIRST (declared bytes desc, sequence/ID tie), WHOLE_DOMAIN with targetBytes/maxEvictions and before/after/evicted/retained results. Protected kinds PROFILE/PROGRESS/ACTIVE_CHECKPOINT/DEDUP_LEDGER/COMMERCIAL_LEDGER/AGGREGATE_EVIDENCE and PINNED consume quota but never evict; protected-only overflow returns NOTHING_TO_EVICT with state PROTECTED_OVERFLOW and zero evictions; direct eviction refuses protected rows with PROTECTED_EVICTION. Partial sealed clips re-declare retained rows PARTIAL/RETENTION_EVICTED with sorted unique missingSequences in result, updated inventory and next export; inconsistent partial clips rejected. Frozen results/input immutability/versioned snapshot/deterministic replay and structural purity. 24 deterministic tests, docs and CODE_MAP updated; no runtime/UI changes.",
+  "limitations": "Pure contract only; not wired into src/main.js, live IndexedDB repository transactions, segment/checkpoint row adapters, retention scheduling or UI. Quota values are proposal calibration values. targetBytes caps combined retained RAM+DB bytes; WHOLE_DOMAIN rejects targetBytes with REQUEST_INVALID. No smoke/browser probes run because no runtime/UI changed.",
+  "checks": [
+    ["node", "tools/test.mjs", "retention"],
+    ["node", "tools/test.mjs"],
+    ["node", "tools/verify.mjs"]
+  ]
+}
