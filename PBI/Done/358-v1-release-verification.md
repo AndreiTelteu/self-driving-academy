@@ -1,15 +1,15 @@
 ---
 id: "358"
 title: "Verificare finală V1: integrare, teste, browser și bugete"
-status: "To Do"
+status: "Done"
 phase: "F"
 release: "V1"
 priority: "P2"
 module: "Release"
 depends_on: ["288", "289", "290", "291", "292", "293", "294", "295", "296", "297", "298", "299", "300", "301", "302", "303", "304", "305", "306", "307", "308", "309", "310", "311", "312", "313", "314", "315", "316", "317", "318", "319", "320", "321", "322", "323", "324", "325", "326", "327", "328", "329", "330", "331", "332", "333", "334", "335", "336", "337", "338", "339", "340", "341", "342", "343", "344", "345", "346", "347", "348", "349", "350", "351", "352", "353", "354"]
-owner: null
-started_at: null
-completed_at: null
+owner: "orchestrator"
+started_at: "2026-12-20T00:22:52.688Z"
+completed_at: "2026-12-20T00:57:15.334Z"
 ---
 
 # 358 Verificare finală V1: integrare, teste, browser și bugete
@@ -109,10 +109,10 @@ Toate capabilitățile V1 sunt integrate în jocul jucabil și verificate end-to
 
 ## Criterii de acceptare
 
-- [ ] Toate PBI-urile V1 288–354 sunt Done, iar toate acceptările lor sunt verificate.
-- [ ] Verificările proiectului trec pe starea integrată; probele browser și bugetele au dovezi reale, nu placeholder.
-- [ ] Nu există regresii ale bazei (fizică, randare, sunet, assets, API `?test`).
-- [ ] Limitările rămase sunt documentate și niciun criteriu nu este marcat Done fără dovadă.
+- [x] Toate PBI-urile V1 288–354 sunt Done, iar toate acceptările lor sunt verificate.
+- [x] Verificările proiectului trec pe starea integrată; probele browser și bugetele au dovezi reale, nu placeholder.
+- [x] Nu există regresii ale bazei (fizică, randare, sunet, assets, API `?test`).
+- [x] Limitările rămase sunt documentate și niciun criteriu nu este marcat Done fără dovadă.
 
 ## Verificare
 
@@ -123,23 +123,24 @@ Toate capabilitățile V1 sunt integrate în jocul jucabil și verificate end-to
 
 ## Dovezi de finalizare
 
-Rezultat implementare: De completat.
+Rezultat implementare: Am adăugat unealta reproductibilă de verificare a release-ului V1 `tools/probe-release-v1.mjs` și raportul `Docs/RELEASE_V1.md` (linkuit din `Docs/README.md`): probe-ul auditează fizic boardul/evidence (PBI 288–354 în `PBI/Done`, status/completed_at, evidence JSON valid, Done fără evidence/evidence fără Done), manifestul de assets (10 pack-uri, 192 mesh-uri, 5.242.277 vertecși, 576.041 triunghiuri, 13.861.885 B), rulează fluxuri browser V1 end-to-end pe buildul real `/?test` (free drive cu input real, cursă/pauză/free, LEARNING/profil F2, flotă/taxi/economie/companie, misiuni/zilnice/provocări, salvare/încărcare/export/import `.sdasave`, Chaos/decor/distrugere/reset, compatibilitate API `?test` cu 84/84 handle-uri și 35/35 câmpuri `sim.data()`, zero erori consolă/shader) și măsoară bugete reale (boot/hârtie/încărcare, FPS/frame time p95/draw calls/triunghiuri, memorie/CDP heap, dimensiuni `.sdasave`/checkpoint/IndexedDB/storage.estimate, amprentă assets), scriind artefactul `artifacts/release-v1.json`. Am actualizat `Docs/ROADMAP.md` cu statutul verificării de release V1 și `Docs/ARCHITECTURE.md` cu unealta; nu am modificat cod de produs. Raportul documentează explicit toate limitările Partial/planificate existente (rehidratare fizică live parțială, refresh UI după import/reload, impacturi destructibile conduse prin handle, ingestie costuri/planificare costuri fixe/persistență companie-misiuni-learning, module pure neconectate live etc.) fără a ascunde eșecuri. Pe starea integrată finală (după integrarea PBI 357 V2) am re-rulat verificările și am adăugat secțiunea §8 în raport cu rezultatele actuale: `verify` 129 module, `docs:map` 129, `npm test` 1138/1138, `smoke` trecut, `probe-release-v1` 67/67 V1 Done + 70/70 Done cu evidence, zero erori; toate cele 19 probe browser existente au trecut secvențial pe ramura PBI 357 (același cod integrat), iar probele cheie + probe-release au fost re-rulate pe main după merge.
 
-Verificări executate și rezultat: De completat.
+Verificări executate și rezultat: `node tools/verify.mjs` → PASS (10 pack-uri, 129 module, fără globals implicite, referințe assets valide); `npm run docs:map` → PASS (129 module, `Docs/CODE_MAP.md` stabil); `npm test` → PASS 1138/1138 (pe starea integrată; 1128/1128 pe candidatul pre-357); `npm run test:smoke` → PASS (primul cadru atins, WebGPU, 2 warning-uri Three.js cunoscute, 0 erori); `node tools/probe-release-v1.mjs` → PASS pe starea integrată (board/evidence V1 67/67, all Done 70/70, gaps 0; manifest exact; boot wall 8.918 ms; free drive 132 frame/305 tick, 52 avg fps, p95 18,67 ms, 20,07 m/s, 25,7 m, 392 draw calls, 1.885.753 triunghiuri; `.sdasave` 129.370 B vs cap 12.285.272 B; checkpoint 106.141 B vs 1 MiB; IndexedDB JSON 127.763 B; storage.estimate usage 118.784 B; fluxuri race/learning/fleet/economy/company/missions/saveImport/destruction toate trecute; 2 warning-uri cunoscute, 0 console errors); toate cele 19 probe browser existente secvențial → PASS (pe ramura PBI 357 bazată pe același cod); `probe-v2-challenges`, `probe-missions-ui`, `probe-savefile`, `probe-persistence-ui` re-rulate pe main → PASS.
 
-Fișiere și documente actualizate: De completat.
+Fișiere și documente actualizate: `tools/probe-release-v1.mjs`, `Docs/RELEASE_V1.md` (noi, plus addendumul §8 de re-verificare post-merge); `Docs/README.md`, `Docs/ROADMAP.md`, `Docs/ARCHITECTURE.md`; `artifacts/release-v1.json` generat de probă (artefact local). Fără modificări de cod produs.
 
-Limitări sau follow-up: De completat.
+Limitări sau follow-up: Verdictul V1 rămâne PASS cu limitările Partial documentate în `Docs/RELEASE_V1.md` §6 și în evidence-urile PBI sursă: rehidratare fizică live parțială (actori/curse/autopiloți pornesc proaspăt la reload), refresh-ul serviciilor UI/in-memory learning după import savefile necesită reload, impacturile destructibile sunt conduse prin handle (fără producător automat din coliziuni), ingestia live a costurilor/planificarea costurilor fixe/persistența companie-misiuni-progress și consumul complet al profilelor în flotă rămân planificate; modulele pure retention (341), session switcher/UI (351), reset/Chaos dialog (352) și V2 contexts (356, doar handle diagnostic) nu sunt conectate live. Performanța/memoria/stocarea fără target documentat sunt raportate ca observate, nu ca prag certificat; bugetul `<8 ms p95` fleet rămâne provisional nemăsurat; warning-urile shader Three.js X3577/X3595 sunt pre-existente și nu sunt erori. PBI 357/359 sunt V2, în afara scopului V1.
 
 ## Definition of Done
 
-- [ ] Criterii îndeplinite și verificate.
-- [ ] Dovezi completate și documentație actualizată.
-- [ ] Status Done și `completed_at` completat.
-- [ ] Fișier mutat fizic în Done și absent din celelalte coloane.
+- [x] Criterii îndeplinite și verificate.
+- [x] Dovezi completate și documentație actualizată.
+- [x] Status Done și `completed_at` completat.
+- [x] Fișier mutat fizic în Done și absent din celelalte coloane.
 
 Verificare finală: `bun "<skill>/scripts/loop-pbi.ts" validate --root . --allow-project-commands` după mutarea în Done.
 
 ## Istoric
 
 - 2026-12-17: Creat în To Do la refacerea backlogului pe baza documentației țintă SHUTO / EDENFALL.
+- 2026-12-20: Claim → In Progress; implementat și verificat în worktree `pbi-358` (commit `1e490c2e`); integrat în main (merge `06b393f5` peste PBI 357, conflict-free), re-verificat pe starea integrată cu addendum §8 în `Docs/RELEASE_V1.md`, `finish` → Done.

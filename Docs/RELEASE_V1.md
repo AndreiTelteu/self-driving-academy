@@ -283,3 +283,44 @@ docs; they are not hidden failures and are not presented as completed:
   procedural sound handles, immutable assets, or the `?test` API/`sim.data()`
   compatibility surface. Remaining Partial/planned boundaries are listed in §6
   and in their original PBI evidence; none is claimed Done without evidence.
+
+
+## 8. Post-merge integration re-verification (main candidate including PBI 357)
+
+After PBI 358 was merged, the canonical main line also contained PBI 357 (V2
+challenge templates / composed 12+15 catalog). The V1 release candidate was
+therefore re-verified on the actual integrated main state (merge commit
+`06b393f5`, including PBI 357 merge `9342ddac` and its commit `24de3506`)
+without changing product code:
+
+| Check on integrated main | Observed | Result |
+| --- | --- | --- |
+| `node tools/verify.mjs` | 10 packs match manifest; **129** modules parse/imports resolve; no forbidden globals; assets resolve | PASS |
+| `npm run docs:map` | `Docs/CODE_MAP.md: 129 modules` | PASS |
+| `npm test` | **1138 / 1138** pass, 0 fail, 0 skipped | PASS |
+| `npm run test:smoke` | First frame reached (WebGPU, 764x428); 2 known Three.js warnings, 0 errors | PASS |
+| `node tools/probe-release-v1.mjs` | V1 board/evidence **67/67**, all Done **70/70** evidenced, gaps 0; manifest 10 packs/192 meshes/13,861,885 B; zero console errors | PASS |
+| `node tools/probe-v2-challenges.mjs` | 27 unique templates (12 V1 + 15 V2), 15 covered / 41 uncovered R keys, zero console errors | PASS |
+| `node tools/probe-missions-ui.mjs`, `probe-savefile.mjs`, `probe-persistence-ui.mjs` | exit 0, zero failures/console errors | PASS |
+
+All 19 existing browser probes were also run sequentially on the PBI 357
+branch (based on the same integrated code state) and passed; the key
+cross-domain V1 probes and the release probe were re-run on merged main after
+the merge commit above.
+
+Observed integrated-main release probe budgets: boot wall **8,918 ms** (page
+ready 8,942 ms; DCL 344.98 ms; load 346.77 ms); free-drive sample 132 rAF
+intervals / 305 ticks, 52 avg fps, 18.67 ms p95, 20.07 m/s, 25.7 m moved, 392
+draw calls, 1,885,753 triangles on the WebGPU / ANGLE AMD Radeon Direct3D11
+headless environment; `.sdasave` **129,370 B** vs cap 12,285,272 B (~1.05%);
+checkpoint row **106,141 B** vs 1 MiB (~10.1%); IndexedDB JSON total
+**127,763 B**; rows `{meta:3, profiles:1, profileActivations:1, segments:0,
+scenarios:0, progress:5, settings:1, checkpoints:1}`; `storage.estimate`
+usage 118,784 B / quota 10,737,537,024 B. Browser flows on integrated main:
+race=racing, learning=true, fleet=64, economy=SETTLED/true, company=6,
+missions=FAILED, saveImport=true, destruction=BROKEN/reset=35; 2 known shader
+warnings, 0 console errors. Artifact: `artifacts/release-v1.json`.
+
+Verdict on integrated main remains **V1 candidate verification PASS, with the
+same documented Partial limitations**; PBI 357 adds only out-of-V1-scope V2
+challenge catalog/policy composition and did not regress the V1 verification.
