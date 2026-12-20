@@ -1476,6 +1476,7 @@ All other textures, atlases, HUD art and audio are procedural (see
   console errors.
 
 - `tools/probe-release-v1.mjs` — headless Chrome V1 release verification (PBI 358, report in [RELEASE_V1.md](RELEASE_V1.md)): audits PBI 288–354 Done/evidence and the manifest footprint, checks `?test` API/`sim.data()` compatibility, drives free-drive/race/learning/fleet/economy/company/missions/persistence/destruction browser flows, checks zero console errors/forbidden XP-loss copy, and records real renderer/boot/free-drive/memory/storage budgets in `artifacts/release-v1.json`.
+- `tools/probe-release-v2.mjs` — headless Chrome V2 release verification (PBI 359, report in [RELEASE_V2.md](RELEASE_V2.md)): audits V1/V2 Done/evidence coverage (V1 288–354, V2 355–357, dependency 358, all Done tasks evidenced; evidence files for `In Progress` tasks are validated/reported separately so it runs cleanly through `finish` before/after the physical move of 359), checks the manifest footprint and `?test`/`sim.data()` compatibility (including `sim.v2Contexts`/`sim.v2Challenges`), drives real V2 355 catalog/migration/rollback/atomic-failure checks with a live V1 export + module-built 3-version fixture, V2 356 extended-context/shared-policy/caps/V1-baseline checks plus 120-tick and fresh-module-run determinism, V2 357 composed 27-template catalog/refusals/15-vs-41 coverage and a real F4 offer/accept/complete/reward/record flow, V1 free-drive/race/fleet/economy/company/savefile/checkpoint/destruction compatibility alongside V2, and records real renderer/boot/frames/memory/storage/V2 query-panel timings/caps in `artifacts/release-v2.json`. No product code is changed by the probe.
 
 ## `?test` API
 
@@ -1487,8 +1488,8 @@ panels, settings, settingsPanel, learning, learningPanel, learningUi,
 learningNotifications, missions, missionsPanel, missionsUi, fleetUi,
 fleetPanel, taxiHud, selectFleetVehicle(), hasActiveRide(), economy,
 economyHud, kpiPanel, kpiUi, cityPanel, cityUi, consequenceHud, company,
-companyPanel, companyUi, checkpoints, persistence, savefile, v2Contexts,
-data()` and,
+companyPanel, companyUi, checkpoints, persistence, savefile, profileTransfer,
+v2Contexts, v2Challenges, data()` and,
 attached on first paint: `studioControls,
 layers, train, wyrm, population, tidal, arcology, biome, props, scene,
 renderer, camera, resetAt, surface, life, city, streets, optics, driver,
@@ -1509,7 +1510,13 @@ read-only inspection; all are read-only diagnostic handles. `sim.v2Contexts`
 `serviceZoneIds`/`serviceZones()`, `makeProfile()`, `publish(frame)`,
 `getContext(actorId)`, `getServiceStopContexts(actorId)`, `stats()` and the
 closed `policyKeys`/`unconsumedRKeys` lists over the real map/service zones;
-it writes no normal-driving, V1, progression or economy state.
+it writes no normal-driving, V1, progression or economy state. `sim.v2Challenges`
+(PBI 357, `?test` only) exposes the read-only composed 27-template `catalog`,
+`v2Catalog` (15 templates), `templates`, `coveredKeys`/`uncoveredKeys`, the
+explicit 56-entry `coverage`/`coverageEntries` report, `validateCoverage()`,
+`validateTemplate/validateCatalog/validatePlan/planAttempt/preflight/evaluate`
+helpers, `coverageFor(key)` and `stats()`; `sim.profileTransfer` exposes the
+PBI 343/355 service/store/barrier diagnostics and cache seeding used by probes.
 
 ## Extension points
 
