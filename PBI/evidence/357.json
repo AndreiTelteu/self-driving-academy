@@ -1,0 +1,13 @@
+{
+  "id": "357",
+  "criteriaSatisfied": true,
+  "result": "15 V2 challenge templates in src/sim/challenges-v2.js (3 per pedestrians/routing/signals/hazards/service) each using one real PBI 356 covered R key with parameters-v2 unit/default/range validation, closed-threshold derivation and pure deterministic evaluators over closed observations; wrong units/unknown keys/V1-or-uncovered keys/forbidden walking-V3 capability/schema mismatch/caller score or yield fields refused fail-closed. src/sim/challenges.js extended with V2 vocabularies/evaluator dispatch/closed five-kind V2 observations/threshold+fraction evaluators/PARAMETER_KEY prereqs/preflight/schema-unit-key validation preserving original five V1 imports and V1 vocabularies/catalog unchanged; challenge-director gains parameterKeys world/context support and 27-template read-model projection. COMPOSED_CHALLENGE_CATALOG (challenge-catalog-composed-v1) merges 12 V1 + 15 V2 = 27 templates with zero ID/title/objective-signature collisions preserving V1 templates/reward policy/family-day reward keys/record keys canonically. V2_CHALLENGE_KEY_COVERAGE reports all 56 R keys: 15 CHALLENGE_COVERED with template provenance and 41 NOT_YET_COVERED/NO_V2_CHALLENGE_TEMPLATE (including 17 of 32 context keys and all 24 unconsumed), V2 capability registry/estimation boundary unchanged. src/main.js composes COMPOSED_CHALLENGE_CATALOG into director/checkpoint/savefile paths, adds V2 context capabilities + covered parameter keys, exposes read-only sim.v2Challenges under ?test and routes sim.savefile.readSavefile through host slot validators; missions-panel dedupes/renders all 27 templates without extra reads/listeners. Real offer/accept/duplicate/complete/reward/record V2 flow uses same director lifecycle/reward/record policies with no XP debit/loss path. 10 deterministic tests, new v2-challenges browser probe, smoke + key probes on integrated state; all existing probes passed on branch; docs and CODE_MAP updated.",
+  "limitations": "Live 120 Hz world observation producers feeding V2 challenge facts from actual gameplay (beyond deterministic test/probe facts) remain planned. R estimators/evidence/learning, live V2 runtime profile/persistence wiring and 3D/HUD challenge feedback remain planned. Only 15 of 56 V2 R keys (15 of 32 PBI 356 context-consumer keys) are challenge-covered; remaining 41 are explicitly reported not yet covered. No V3/walking capability or catalog dependency added.",
+  "checks": [
+    ["node", "tools/test.mjs", "v2-challenges"],
+    ["node", "tools/test.mjs"],
+    ["node", "tools/verify.mjs"],
+    ["node", "tools/smoke.mjs"],
+    ["node", "tools/probe-v2-challenges.mjs"]
+  ]
+}
