@@ -68,6 +68,9 @@ import {
   createDecorWorldResetAdapter,
   createWorldLayoutPorts,
 } from './sim/destructible.js';
+import { createDestructionFeedback, createDestructionReplay } from './sim/destruction-feedback.js';
+import { createDestructionFx } from './world/destruction-fx.js';
+import { createDestructionHud } from './ui/destruction-hud.js';
 import { baseYawToMapHeading } from './sim/autonomy/road-context.js';
 import { createDefaultRideDemandPlan } from './sim/ride-demand.js';
 import { createCity } from './world/city.js';
@@ -301,7 +304,12 @@ const race = createRace(scene);
 const taxiMarkers = createTaxiMarkers(scene);
 const serviceZones = createServiceZones();
 const passengerMarkerOptions = { visible: true, subject: null };
-const sound = createSound();
+let destructionFeedback = null;
+const sound = createSound({
+  onUnlock: () => {
+    destructionFeedback?.setUserGesture(true);
+  },
+});
 const effects = createEffects(scene, camera);
 let lighting;
 let driver = createDriver(0);
@@ -396,6 +404,33 @@ if (destructibleRuntime.ok !== true) {
 const destructible = destructibleRuntime;
 const decorCheckpointAdapter = destructible.createCheckpointAdapter();
 const decorWorldResetAdapter = createDecorWorldResetAdapter(destructible);
+const destructionFeedbackRuntime = createDestructionFeedback({
+  bus: events,
+  startTick: bootCheckpointTick,
+  quality: params.quality === 3 ? 'LOW' : 'HIGH',
+  userGesture: false,
+  getObject: (objectId) => destructible.object(objectId),
+  onImpactAudio: (command) => sound.playImpact(command),
+});
+if (destructionFeedbackRuntime.ok !== true) {
+  throw new Error(`Destruction feedback unavailable: ${destructionFeedbackRuntime.code}`);
+}
+destructionFeedback = destructionFeedbackRuntime;
+const destructionFx = createDestructionFx(scene, { feedback: destructionFeedback });
+const destructionReplay = createDestructionReplay();
+let lastDestructionGeneration = destructible.generation;
+let destructionHud = null;
+function resetDestructionPresentationIfNeeded(tick = simTick) {
+  if (!destructionFeedback || !destructible) return false;
+  if (destructible.generation === lastDestructionGeneration) return false;
+  lastDestructionGeneration = destructible.generation;
+  destructionFeedback.reset({
+    tick: Math.max(0, tick),
+    keepGesture: true,
+    keepQuality: true,
+  });
+  return true;
+}
 let settingsPanel = null;
 let learningPanel = null;
 let learningService = null;
@@ -1425,6 +1460,12 @@ function advance(dt) {
     if (learningNotifications) learningNotifications.sync(simTick);
     simTick += 1;
     if (destructible) destructible.step(simTick, { quality: params.quality === 3 ? 'LOW' : 'HIGH' });
+    if (destructionFeedback) {
+      resetDestructionPresentationIfNeeded(simTick);
+      destructionFeedback.setQuality(params.quality === 3 ? 'LOW' : 'HIGH');
+      destructionFeedback.step(simTick);
+      destructionHud?.update(simTick);
+    }
     if (economyClock) {
       economyClock.setHostState({
         paused: params.paused || studio.active,
@@ -1515,6 +1556,10 @@ function sync(dt) {
   passengerMarkerOptions.subject = passengerSubject;
   taxiMarkers.update(passengerFrame, camera, passengerMarkerOptions);
   effects?.update(dt, clock, display, camera, wet, rain, controls);
+  if (destructionFx) {
+    if (resetDestructionPresentationIfNeeded(simTick)) destructionHud?.update(simTick);
+    destructionFx.update();
+  }
 }
 
 const api = {
@@ -2061,6 +2106,15 @@ consequenceHud = createConsequenceHud({
   service: cityService,
   isActive: () => params.hud && !studio.active && !cinema,
 });
+destructionHud = createDestructionHud({
+  document,
+  parent: document.body,
+  feedback: destructionFeedback,
+  isActive: () => params.hud && !studio.active && !cinema,
+});
+destructionHud.update(0);
+api.destructionHud = destructionHud;
+api.destructionFx = destructionFx;
 // PBI 349: minimal real in-memory company composition over the separate
 // company finance ledger and the company evolution port attached to the same
 // live fleet registry/actors (no fake read models; native `Company` trigger,
@@ -3689,6 +3743,45 @@ if (url.has('test')) {
   };
   api.decorCheckpointAdapter = decorCheckpointAdapter;
   api.decorReset = decorWorldResetAdapter;
+  api.destructionFeedback = {
+    version: destructionFeedback.version,
+    limits: destructionFeedback.limits,
+    controller: destructionFeedback,
+    world: destructionFx,
+    hud: destructionHud,
+    stats: () => ({
+      feedback: destructionFeedback.stats(),
+      world: destructionFx.stats(),
+      hud: destructionHud.stats(),
+      audio: sound.stats(),
+    }),
+    readModel: () => destructionFeedback.readModel(),
+    ingestEvent: (event) => destructionFeedback.ingestEvent(event),
+    setUserGesture: (active) => destructionFeedback.setUserGesture(active),
+    setQuality: (quality) => destructionFeedback.setQuality(quality),
+    step: (tick) => destructionFeedback.step(tick),
+    reset: (resetOptions) => destructionFeedback.reset(resetOptions),
+    updateWorld: () => destructionFx.update(),
+    updateHud: (tick) => destructionHud.update(tick),
+    audio: () => sound.stats(),
+  };
+  api.destructionReplay = {
+    version: destructionReplay.version,
+    allowedTypes: destructionReplay.allowedTypes,
+    replay: destructionReplay,
+    projectSealedChunk: (chunk) => destructionReplay.project(chunk),
+    projectLiveSealedChunk: () => {
+      const sealed = destructible.sealReplayChunk();
+      if (!sealed || sealed.ok !== true) return sealed;
+      return destructionReplay.project(sealed.chunk);
+    },
+    getReaction: (eventId) => destructionReplay.getReaction(eventId),
+    getReactionForObject: (objectId) => destructionReplay.getReactionForObject(objectId),
+    getResetReaction: () => destructionReplay.getResetReaction(),
+    readModel: () => destructionReplay.readModel(),
+    stats: () => destructionReplay.stats(),
+    reset: () => destructionReplay.reset(),
+  };
 }
 await stage('CALCULATING REFLECTIONS', 0.81);
 weather(0);

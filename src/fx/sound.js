@@ -7,7 +7,11 @@
  * Invariants: the generator is self-contained DSP so it can run inside an
  *   AudioWorklet (serialised with toString) or render a recorded drive; noise
  *   seeds are deterministic; no THREE dependency.
- * Contract: createSound() -> {unlock, update(dt,s,inputs,wet,index), mute, biome}.
+ * Contract: createSound(options?) -> {unlock, update(dt,s,inputs,wet,index), mute, biome,
+ *   playImpact(command), stats()}. Extending PBI 354 keeps the single AudioContext: impact
+ *   material voices are procedural AudioBuffers (no files) scheduled on the same master gain
+ *   and bounded to 4 simultaneous impact voices; `options.onUnlock` fires once on the first
+ *   real user gesture without adding listeners.
  * External seam: runtime.skywellSources holds the world's wide-source list.
  */
 import { runtime } from '../core/runtime.js';
@@ -293,9 +297,142 @@ import { runtime } from '../core/runtime.js';
     }
     registerProcessor('shuto-motor',Motor);
   }
-export function createSound() {
+export function createSound(options = {}) {
     let ctx, master, node, push, muted=false, latest;
     let ambience, previousRange=0, closing=0;
+    const onUnlock = options && typeof options.onUnlock === 'function' ? options.onUnlock : null;
+    let unlockedNotified = false;
+    let impactBuffers = null;
+    const impactVoices = [];
+    let impactPlayed = 0, impactErrors = 0, impactNoContext = 0, impactVoiceDrops = 0;
+    let lastImpact = null;
+    function makeImpactBuffer(material) {
+      const rate = ctx.sampleRate;
+      const durations = { WOOD: 0.22, PLASTIC: 0.14, METAL: 0.55, GLASS: 0.42 };
+      const length = Math.max(1, Math.floor(rate * (durations[material] || 0.25)));
+      const buffer = ctx.createBuffer(1, length, rate);
+      const data = buffer.getChannelData(0);
+      let seed = material === 'WOOD' ? 0x174b3 : material === 'PLASTIC' ? 0x2c91f
+        : material === 'METAL' ? 0x3a6d5 : 0x4f127;
+      let low = 0;
+      for (let i = 0; i < length; i += 1) {
+        seed = (Math.imul(seed, 1664525) + 1013904223) | 0;
+        const noise = seed * (1 / 2147483648);
+        const t = i / rate;
+        let sample = 0;
+        if (material === 'WOOD') {
+          const envelope = Math.exp(-t * 20);
+          const knock = Math.sin(2 * Math.PI * (150 + 70 * Math.exp(-t * 30)) * t);
+          low += 0.18 * (noise - low);
+          sample = (0.55 * knock + 0.75 * (noise - low)) * envelope;
+        } else if (material === 'PLASTIC') {
+          const envelope = Math.exp(-t * 36);
+          const clack = Math.sin(2 * Math.PI * 740 * t) * 0.55 + Math.sin(2 * Math.PI * 1180 * t) * 0.35;
+          low += 0.35 * (noise - low);
+          sample = (clack + 0.85 * (noise - low) * Math.exp(-t * 60)) * envelope;
+        } else if (material === 'METAL') {
+          const envelope = Math.exp(-t * 7.5);
+          const ring = Math.sin(2 * Math.PI * 523 * t) * 0.5
+            + Math.sin(2 * Math.PI * 1371 * t) * 0.3
+            + Math.sin(2 * Math.PI * 2213 * t) * 0.18;
+          sample = ring * envelope + noise * 0.18 * Math.exp(-t * 40);
+        } else {
+          const envelope = Math.exp(-t * 11);
+          const shard = Math.sin(2 * Math.PI * 2400 * t) * 0.4
+            + Math.sin(2 * Math.PI * 3630 * t) * 0.25
+            + Math.sin(2 * Math.PI * 5210 * t) * 0.16;
+          low += 0.55 * (noise - low);
+          sample = (shard * 0.7 + (noise - low) * 0.75 * Math.exp(-t * 26)) * envelope;
+        }
+        data[i] = Math.max(-1, Math.min(1, sample * 0.85));
+      }
+      return buffer;
+    }
+    function ensureImpactBuffers() {
+      if (!ctx) return false;
+      if (impactBuffers) return true;
+      const buffers = new Map();
+      for (const material of ['WOOD', 'PLASTIC', 'METAL', 'GLASS']) {
+        buffers.set(material, makeImpactBuffer(material));
+      }
+      impactBuffers = buffers;
+      return true;
+    }
+    function playImpact(command) {
+      if (!command || typeof command !== 'object') return { ok: false, reason: 'INVALID_COMMAND' };
+      if (!ctx) {
+        impactNoContext += 1;
+        return { ok: false, reason: 'NO_AUDIO_CONTEXT' };
+      }
+      if (ctx.state === 'suspended') ctx.resume().catch(() => {});
+      try {
+        ensureImpactBuffers();
+      } catch (error) {
+        impactErrors += 1;
+        return { ok: false, reason: 'BUFFER_FAILED', message: String(error?.message || error) };
+      }
+      const material = typeof command.material === 'string' && impactBuffers.has(command.material)
+        ? command.material
+        : 'WOOD';
+      const playbackRate = Number.isFinite(command.playbackRate) && command.playbackRate > 0
+        ? command.playbackRate : 1;
+      const intensity = Math.max(0, Math.min(1, Number.isFinite(command.intensity) ? command.intensity : 0));
+      const light = command.light === true;
+      try {
+        while (impactVoices.length >= 4) {
+          const oldest = impactVoices.shift();
+          try { oldest.source.stop(); } catch {}
+          try { oldest.gain.disconnect(); } catch {}
+          impactVoiceDrops += 1;
+        }
+        const source = ctx.createBufferSource();
+        source.buffer = impactBuffers.get(material);
+        source.playbackRate.value = playbackRate;
+        const gain = ctx.createGain();
+        gain.gain.value = Math.min(1, (light ? 0.24 : 0.46) + intensity * 0.5);
+        source.connect(gain);
+        gain.connect(master);
+        const entry = { source, gain, material, playbackRate, intensity, light, eventId: command.eventId ?? null, voiceId: command.voiceId ?? null };
+        impactVoices.push(entry);
+        source.onended = () => {
+          const index = impactVoices.indexOf(entry);
+          if (index !== -1) impactVoices.splice(index, 1);
+          try { gain.disconnect(); } catch {}
+        };
+        source.start(ctx.currentTime);
+        impactPlayed += 1;
+        lastImpact = {
+          material, playbackRate, intensity, light,
+          eventId: command.eventId ?? null, voiceId: command.voiceId ?? null,
+          bufferId: command.bufferId ?? ('buffer:' + material), at: ctx.currentTime,
+        };
+        return {
+          ok: true, played: true, material, playbackRate, intensity, light,
+          bufferId: 'buffer:' + material,
+        };
+      } catch (error) {
+        impactErrors += 1;
+        return { ok: false, reason: 'PLAYBACK_FAILED', message: String(error?.message || error) };
+      }
+    }
+    function audioStats() {
+      return Object.freeze({
+        unlocked: Boolean(ctx),
+        contextState: ctx ? ctx.state : 'NONE',
+        sampleRate: ctx ? ctx.sampleRate : null,
+        engineNode: Boolean(node),
+        worklet: Boolean(node && node.port && typeof node.port.postMessage === 'function' && !node.onaudioprocess),
+        impactBuffers: impactBuffers ? impactBuffers.size : 0,
+        impactBufferCapacity: 8,
+        impactVoices: impactVoices.length,
+        impactVoiceCapacity: 4,
+        played: impactPlayed,
+        droppedVoices: impactVoiceDrops,
+        errors: impactErrors,
+        noContext: impactNoContext,
+        lastImpact,
+      });
+    }
     function biome(dt,camera,head,beat=0,time=0,rain=0,train=null){
       // Pan in listener space, including when orbiting or reversing the chase
       // camera. The spreading term broadens the image of nearby wide sources.
@@ -373,6 +510,12 @@ export function createSound() {
       }
     }
     function unlock() {
+      if (!unlockedNotified) {
+        unlockedNotified = true;
+        if (onUnlock) {
+          try { onUnlock(); } catch { /* host feedback gesture is best effort */ }
+        }
+      }
       if (!ctx) {
         const Context = globalThis.AudioContext || globalThis.webkitAudioContext;
         if(!Context) return;
@@ -380,6 +523,7 @@ export function createSound() {
         master=ctx.createGain();
         master.gain.value=0;
         master.connect(ctx.destination);
+        try { ensureImpactBuffers(); } catch { /* impact buffers are optional until playback */ }
         document.addEventListener('visibilitychange',setGain);
         initialize().catch(e=>console.warn('Engine audio unavailable',e));
       }
@@ -392,5 +536,5 @@ export function createSound() {
       if(push) push(latest);
     }
     function mute(value) { muted=!!value; setGain(); }
-    return {unlock,update,mute,biome};
+    return {unlock,update,mute,biome,playImpact,stats:audioStats};
   };

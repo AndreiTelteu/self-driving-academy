@@ -328,10 +328,18 @@ in order with zero simulation/physics/policy/award/learning artifacts.
 and the shared event bus, registers the `decor` checkpoint adapter, steps
 fragments on the fixed 120 Hz loop, and exposes `sim.destructible`,
 `sim.decorCheckpointAdapter` and `sim.decorReset` under `/?test`; verified by
-`tests/destructible.test.mjs` and `tools/probe-destructible.mjs`. Automatic
-live collision-event producers, Three.js decor/fragment rendering, material
-audio playback, HUD feedback and replay/live-reset UI wiring remain pending
-(PBI 354 / release integration).
+`tests/destructible.test.mjs` and `tools/probe-destructible.mjs`. PBI 354 adds
+`src/sim/destruction-feedback.js` (pure material feedback/voice/buffer/fragment
+planning, duplicate suppression, HUD copy and sealed replay projection),
+`src/world/destruction-fx.js` (two pooled hidden-until-event instanced meshes),
+`src/ui/destruction-hud.js` (accessible status strip) and procedural material
+impact voices in `src/fx/sound.js` on the same AudioContext; `src/main.js`
+subscribes the controller to the real event bus, drives the single 120 Hz
+step/sync path, resets presentation on decor generation/reset/restore and
+exposes `sim.destructionFeedback`/`sim.destructionReplay` under `/?test`
+(`tests/destruction-feedback.test.mjs`, `tools/probe-destruction-feedback.mjs`).
+Automatic live collision-event producers, decor-body meshes and savefile
+replay-slot UI remain pending.
 [README.md](README.md) indexes all documents.
 
 ## Repository layout
@@ -771,8 +779,12 @@ reads the same overlay state.
   restore new generation, PBI 340 checkpoint `decor` slot and PBI 352 reset
   adapters, sealed replay read path with zero artifacts; composed explicitly
   in `src/main.js` and exposed as `sim.destructible`/`sim.decorCheckpointAdapter`/
-  `sim.decorReset`; automatic collision triggers, rendered decor/fragments,
-  audio playback, HUD and replay UI remain planned PBI 354).
+  `sim.decorReset`; PBI 354 adds `destruction-feedback` (pure controller and
+  sealed replay projector with material rates/intensity, AWAITING_GESTURE/
+  SHOCK_RING, 4/14/8 voice/buffer caps, 192/120-tick cosmetic fragments,
+  duplicate suppression, gesture-independent HUD copy and zero-artifact
+  read-only replay; exposed as `sim.destructionFeedback`/`sim.destructionReplay`),
+  while automatic live collision triggers and decor-body meshes remain planned).
 - **world** — `city` (retail fabric, 4096² procedural atlas, plots), `streets`
   (kerbs, sidewalks, signals, vending, viaduct, 2048² street atlas), `arcology`
   (Senbon/Suiren towers, arcades, skybridges), `tidal` (cliffs, canal, cascades,
@@ -783,14 +795,20 @@ reads the same overlay state.
   `taxi-markers` (PBI 319 pooled world-space P/S/D billboard sprites and
   passenger indicator driven by the passenger read model; render-only, fixed
   pool, visibility/behind-camera hiding, no per-frame resources),
-  `car` (player/rival car + cockpit), `wyrm` (rain serpent), `props` (street
+  `destruction-fx` (PBI 354: two preallocated hidden-until-event instanced
+  pools for bounded cosmetic fragments and shock rings driven by the pure
+  feedback controller; no per-frame mesh allocation, no physics/collision, no
+  external assets), `car` (player/rival car + cockpit), `wyrm` (rain serpent), `props` (street
   furniture), `train` (Aoba Line).
 - **sim** (PBI 312) — `traffic-presentation` (pure actor->instanced pool
   planner: deterministic design/paint, LOD/culling/FX plan, derived
   compatibility view, presentation-only low mode, legacy hold helper; consumed
   in the live loop by `world/actor-traffic` and `world/traffic`).
 - **fx** — `sound` (AudioWorklet DSP: engine, tyres, road, rain, waterfalls,
-  train, wyrm), `effects` (rain, spray, skid trails).
+  train, wyrm; PBI 354 extends the same single AudioContext with procedural
+  per-material impact buffers and bounded 4-voice playback via `playImpact`/
+  `stats`, firing `options.onUnlock` once on the first real gesture), `effects`
+  (rain, spray, skid trails).
 - **ui** — `hud` (instruments, minimap, menu/results), `atlas` (north-up map +
   fast travel), `photo` (still camera studio), `panels` (shared accessible
   read-only dialog foundation), `settings-panel` (persisted settings/remap
@@ -812,7 +830,10 @@ reads the same overlay state.
   owner reasons, certified/NOT_CERTIFIED exposure, planned-route distance,
   exact copied day-over-day consequence feedback/directions, style fidelity,
   mission plan NONE/xpGranted 0 and hidden-until-event consequence HUD with
-  structural zero historyRebuilds/xpLossMessages) and `company-panel` (PBI 349:
+  structural zero historyRebuilds/xpLossMessages), `destruction-hud` (PBI 354:
+  hidden-until-event accessible `role="status"` destruction feedback strip with
+  gesture-independent material/visual-effect text, non-colour data attributes,
+  zero listeners and no XP-loss wording) and `company-panel` (PBI 349:
   accessible read-only company finance/evolution dashboard with six indicators
   including explicitly marked negative profit, chronological 12/24 simulated
   months with NO_DATA vs real zero vs negative and exact sums, seven cost

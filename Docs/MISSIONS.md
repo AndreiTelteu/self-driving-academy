@@ -97,7 +97,7 @@ Related: [PRODUCT.md](PRODUCT.md), [ROADMAP.md](ROADMAP.md),
 | Daily missions | `src/sim/daily.js` (implemented foundation, PBI 333); read-only panel in `src/ui/missions-panel.js` (PBI 350) | Calendar, deterministic set generation, live daily progress, family/day reward identity; live event/persistence wiring remains planned. |
 | XP and levels | `src/sim/progress.js` (implemented foundation, PBI 329) | Separate `PlayerProgress` micro-XP ledger, versioned levels, active-time accounting; never embedded in `DrivingProfile`. |
 | Challenges | `src/sim/challenges.js` (implemented catalog/evaluators/preflight foundation, PBI 334), `src/sim/challenge-director.js` (implemented director foundation, PBI 335), read-only panel in `src/ui/missions-panel.js` (PBI 350) | Catalog, objective vocabulary, pure evaluators, planning and named preflight refusals; director/offers/lifecycle, personal records and reactions; live world wiring remains planned. |
-| Free play/Chaos | `src/core/sessions.js` (implemented foundation, PBI 351: `SessionKind`/capability parity, isolation gates, session slots/decor snapshots, independent profile copy, explicit style-copy barrier transfer, checkpoint-committed world switch with rollback/job invalidation/audits; live `main.js`/UI composition remains planned), `src/sim/destructible.js` (implemented pure foundation, PBI 353: layout-derived play zones/objects, state machine, impacts/obstacles/structural exclusions, events/chains/caps, fragments, feedback descriptors, checksummed decor snapshot/restore, PBI 340 checkpoint slot and PBI 352 reset adapters, sealed replay read path; composed explicitly in `src/main.js` as `sim.destructible`, automatic physics triggers/rendering/audio/replay UI remain PBI 354) | Session kinds, profile copy, accounting isolation, checkpoint switching; destructible decor zone generation, physics/state/events and replay descriptors |
+| Free play/Chaos | `src/core/sessions.js` (implemented foundation, PBI 351: `SessionKind`/capability parity, isolation gates, session slots/decor snapshots, independent profile copy, explicit style-copy barrier transfer, checkpoint-committed world switch with rollback/job invalidation/audits; live `main.js`/UI composition remains planned), `src/sim/destructible.js` (implemented pure foundation, PBI 353: layout-derived play zones/objects, state machine, impacts/obstacles/structural exclusions, events/chains/caps, fragments, feedback descriptors, checksummed decor snapshot/restore, PBI 340 checkpoint slot and PBI 352 reset adapters, sealed replay read path; composed explicitly in `src/main.js` as `sim.destructible`), `src/sim/destruction-feedback.js` (implemented pure controller/projector, PBI 354: bounded material feedback/audio plans, cosmetic fragments/shock rings, HUD plan and sealed replay projection), `src/world/destruction-fx.js` (PBI 354 pooled instanced fragments/shock rings), `src/ui/destruction-hud.js` (PBI 354 accessible status strip) and `src/fx/sound.js` (PBI 354 procedural material impact voices on the existing AudioContext) | Session kinds, profile copy, accounting isolation, checkpoint switching; destructible decor zone generation, physics/state/events, procedural feedback/render/HUD and sealed replay projection; live automatic collision-driven impact producers remain planned |
 | Destructible world | `src/sim/destructible.js` (implemented pure deterministic runtime, PBI 353; `tests/destructible.test.mjs`, `tools/probe-destructible.mjs`) | Decor state, play zones, impulses, structural exclusions, obstacle queries, feedback/replay descriptors. |
 | UI | `src/ui/missions-panel.js` (implemented, PBI 350: single accessible read-only campaign/tutorial/daily/progress/challenge dialog, semantic progress bars, real intent ports and refusal/duplicate status, closed zero work and <=10 Hz open refresh; live event/persistence wiring remains planned); proposed mission/daily/progress/challenge micro-frontends are covered by the single `missions` dialog | Read-only projections; hosts perform actions through intent ports. |
 
@@ -1536,10 +1536,61 @@ and the module creates no second ledger, store, clock, queue, loop or renderer
     checkpoint slot and replay with zero console errors). **Partial limits:**
     automatic live physics/incident-driven impacts from the driving/fleet
     controller are not yet mounted (the real `applyImpact`/`breakObject`
-    handle path is composed); no Three.js decor/fragment rendering, AudioWorklet
-    material playback or HUD/replay UI consumer is wired yet — descriptors and
-    states are pure data for PBI 354; live PBI 352 reset operation/UI control
-    wiring remains planned.
+    handle path is composed); PBI 353 predated the render/audio/HUD/replay
+    consumers completed by PBI 354 below; live PBI 352 reset operation/UI
+    control wiring remains planned.
+  - **Implemented contract (PBI 354).** `src/sim/destruction-feedback.js`
+    exports the pure deterministic `createDestructionFeedback` controller,
+    `createDestructionReplay` projector and `projectSealedReplayChunk` helper
+    with `DESTRUCTION_FEEDBACK_VERSION = '354-destruction-feedback-v1'`,
+    `DESTRUCTION_REPLAY_VERSION = '354-destruction-replay-v1'`,
+    `DESTRUCTION_FEEDBACK_LIMITS` and closed reason/state vocabularies.
+    Material playback rates, normalized intensity `min(1, impulse /
+    breakImpulseNs)`, light `< 0.85`, `AWAITING_GESTURE`/`PLAYBACK` and
+    `SHOCK_RING` visual-effect text derive from the real PBI 353
+    `evaluateImpactFeedback`/archetype definitions. Subscribed to the real
+    validated event bus in `src/main.js`, the controller emits a frozen reaction
+    descriptor and short HUD copy for every unique `DESTRUCTIBLE_BROKEN`: before
+    an audio gesture `AWAITING_GESTURE` + `SHOCK_RING` + "visual effect" text
+    with zero voices, after a real gesture up to 4 impact voices / 14 total
+    voices / 8 audio buffers, with duplicate event IDs suppressed (no second
+    ring, fragment, HUD update or voice) and bounded 192-slot / 120-tick
+    cosmetic fragments (LOW 1 vs HIGH 3 only, `blocksTraffic`/
+    `producesScore`/`createsCollisions` false, excess drop counter). Visual
+    ring/fragment/HUD output is produced before and independently of audio
+    allocation; ring-pool overflow never blocks audio and voice-limit refusal
+    never hides visuals. `src/fx/sound.js` extends the existing single
+    AudioContext with procedural per-material AudioBuffers (WOOD/PLASTIC/METAL/
+    GLASS, no files), six carried playback rates, bounded 4-voice polyphony and
+    one-shot unlock notification; existing engine/road/rain/worklet behavior is
+    unchanged. `src/world/destruction-fx.js` owns two preallocated
+    hidden-until-event `InstancedMesh` pools (192 fragments, 32 shock rings) in
+    the procedural scene with no per-frame mesh allocation, external assets,
+    physics or collision; `src/ui/destruction-hud.js` owns a hidden-until-event
+    `role="status"` (`aria-live="polite"`, non-colour material/visual/audio
+    data attributes) strip whose text is identical before/after gesture, has
+    zero listeners and rejects XP-loss/penalty wording. `src/main.js` steps the
+    controller at 120 Hz, resets presentation on decor generation/reset/restore,
+    updates the world/HUD from the single frame loop and exposes
+    `sim.destructionFeedback` / `sim.destructionReplay` under `/?test`; the
+    replay projector reads only sealed PBI 353 chunks, reproduces only
+    `DESTRUCTIBLE_BROKEN`/`WORLD_RESET` in original order, suppresses
+    duplicates, clears replay presentation on `WORLD_RESET`, returns `null` for
+    absent events, fails closed on tampered/unsealed/unsupported sealed chunks
+    through the PBI 353 read path, never calls simulation/physics/policy/award/
+    learning code, mutates no live decor/controller/bus state and reports
+    structural zero artifacts. Verified by `tests/destruction-feedback.test.mjs` (9 tests) and
+    `tools/probe-destruction-feedback.mjs` (headless Chrome pre-gesture
+    visuals/HUD, LOW/HIGH fragments, real gesture unlock, procedural voice
+    playback/caps, duplicate suppression, sealed replay and zero console
+    errors). **Partial limits:** automatic live collision/incident producers
+    that call the real PBI 353 `applyImpact` path from driving/fleet physics
+    remain planned; only cosmetic fragments/shock rings are rendered (decor
+    object bodies keep their existing world representation); replay is a
+    read-only projector/handle without a savefile replay-slot UI or playback
+    controls; audio is verified by procedural buffer/voice/context stats and
+    scheduling in headless Chrome, not by subjective waveform or audible
+    listening tests.
 
 ## 10. UI, panels and persistence interactions
 
@@ -1634,8 +1685,14 @@ and the module creates no second ledger, store, clock, queue, loop or renderer
       feedback and replay truth; Low quality never changes gameplay facts.
       (PBI 353 pure deterministic module `src/sim/destructible.js` +
       `tests/destructible.test.mjs` + real `/?test` `sim.destructible`
-      composition/probe verify the contract; automatic live physics triggers,
-      rendered decor/fragments, audio playback and replay UI remain planned
-      PBI 354.)
+      composition/probe verify the runtime contract; PBI 354 adds the pure
+      feedback controller and sealed replay projector
+      `src/sim/destruction-feedback.js`, pooled instanced fragments/shock rings
+      `src/world/destruction-fx.js`, accessible `src/ui/destruction-hud.js`,
+      procedural material impact voices in `src/fx/sound.js` and
+      `sim.destructionFeedback`/`sim.destructionReplay` under `/?test`, verified
+      by `tests/destruction-feedback.test.mjs` and
+      `tools/probe-destruction-feedback.mjs`; automatic live physics triggers,
+      decor-body meshes and savefile replay-slot UI remain planned.)
 - [ ] Every panel passes focus/Escape/no-global-listener/closed-panel-zero-work
       checks and uses no XP-loss wording.

@@ -946,6 +946,32 @@ button {
   pointer-events: none;
 }
 
+.destruction-feedback-hud {
+  position: fixed;
+  left: 50%;
+  bottom: 92px;
+  transform: translateX(-50%);
+  z-index: 3;
+  max-width: min(86vw, 760px);
+  padding: 6px 12px;
+  color: #eff8ff;
+  background: #0b1726f2;
+  border: 1px solid #6d86a2;
+  border-radius: 7px;
+  font: 700 11.5px 'Segoe UI', Arial, sans-serif;
+  line-height: 1.45;
+  text-align: center;
+  pointer-events: none;
+}
+
+.destruction-feedback-hud[data-audio-state="AWAITING_GESTURE"] {
+  border-style: dashed;
+}
+
+.destruction-feedback-hud[data-light="true"] {
+  font-weight: 600;
+}
+
 .kpi-section,
 .city-section {
   display: grid;

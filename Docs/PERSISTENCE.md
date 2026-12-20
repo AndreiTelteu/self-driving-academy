@@ -161,6 +161,21 @@ ticks to mobility, closes Academy passenger rides once as
 second `R`, and refuses `XP_WITHDRAWN`/`PROGRESS_MUTATED`. Verified by
 `tests/recovery-reset.test.mjs`; live `src/main.js`/UI/reset-dialog wiring
 remains planned.
+**Implemented sealed destruction feedback replay (PBI 354):**
+`src/sim/destruction-feedback.js` adds the pure `createDestructionReplay`
+projector (plus `sim.destructionReplay` under `/?test` composed in `src/main.js`)
+over the existing sealed PBI 353 recording chunk read path; it reads only
+sealed chunk events, reproduces only `DESTRUCTIBLE_BROKEN`/`WORLD_RESET` in
+original order, suppresses duplicate event IDs, clears replay presentation on
+`WORLD_RESET`, returns no reaction for absent events, never emits on the live
+bus or mutates live decor/state, and reports structural zero simulation/
+physics/policy/award/learning artifacts. No repository store, savefile slot
+format or replay persistence row is changed; the savefile `optional.replays`
+base64 slots and `.sdasave` contract remain those of PBI 342, and a savefile
+replay-slot UI/playback controls remain planned. Live feedback HUD/fragments/
+shock rings are transient presentation state (not persisted) and reset on decor
+generation/checkpoint/reset changes. Verified by
+`tests/destruction-feedback.test.mjs` and `tools/probe-destruction-feedback.mjs`.
 **Implemented foundation (PBI 337):** `src/core/persistence.js` provides the local IndexedDB
 repository `self-driving-academy` (local format
 `self-driving-academy-local`, schema v2 with explicit step 1/2 upgrades), the
