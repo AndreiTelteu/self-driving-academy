@@ -51,6 +51,7 @@ npm run test:smoke      # Chrome headless: primul frame + race/pause/map/photo �
 npm test                # teste deterministe Node (domeniu + panouri)
 node tools/probe-settings.mjs  # Chrome headless: remapare setări + reload
 node tools/probe-learning-ui.mjs  # Chrome headless: explicații/notificări/slidere/restore learning
+node tools/probe-release-v1.mjs  # Chrome headless: audit board/evidence + fluxuri V1 + bugete reale
 ```
 
 Deschide `http://localhost:5173/?test` pentru build-ul automatizabil: expune
@@ -186,6 +187,7 @@ hud.draw()       HUD 2D
 | [ASSETS.md](ASSETS.md) | Inventarul asseturilor, pack-uri, asseturi procedurale, reguli |
 | [MODULE_CONVENTIONS.md](MODULE_CONVENTIONS.md) | Convenții pentru module și verificare |
 | [CODE_MAP.md](CODE_MAP.md) | Harta generată a modulelor (importuri/exporturi) — nu se editează manual |
+| [RELEASE_V1.md](RELEASE_V1.md) | Verificarea finală V1 (PBI 358): audit board/evidence, comenzi și rezultate, matricea fluxurilor browser, bugete măsurate și limitări |
 | [../README.md](../README.md) | README-ul proiectului: rulare, controale, layout |
 | [../AGENTS.md](../AGENTS.md) | Manualul de operare pentru agenți |
 | [../THIRD_PARTY_NOTICES.md](../THIRD_PARTY_NOTICES.md) | Licențe (Three.js MIT) și provenance |

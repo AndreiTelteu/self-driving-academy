@@ -1452,6 +1452,8 @@ All other textures, atlases, HUD art and audio are procedural (see
   reset clears orphans once and empty NONE frames write nothing, with zero
   console errors.
 
+- `tools/probe-release-v1.mjs` — headless Chrome V1 release verification (PBI 358, report in [RELEASE_V1.md](RELEASE_V1.md)): audits PBI 288–354 Done/evidence and the manifest footprint, checks `?test` API/`sim.data()` compatibility, drives free-drive/race/learning/fleet/economy/company/missions/persistence/destruction browser flows, checks zero console errors/forbidden XP-loss copy, and records real renderer/boot/free-drive/memory/storage budgets in `artifacts/release-v1.json`.
+
 ## `?test` API
 
 Under `?test`, `window.sim` is the same object as `runtime.sim` plus debug
