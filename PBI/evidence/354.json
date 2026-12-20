@@ -1,0 +1,13 @@
+{
+  "id": "354",
+  "criteriaSatisfied": true,
+  "result": "Pure deterministic destruction feedback/replay controller in src/sim/destruction-feedback.js over real PBI 353 events/data: six material rates (WOOD 0.82/0.70, PLASTIC 1.25, METAL 1.05/0.60, GLASS 1.45), normalized intensity min(1, impulse/breakImpulseNs), light <0.85, AWAITING_GESTURE with SHOCK_RING and explicit visual-effect text before gesture then procedural playback after unlock, visual independent of audio and audio independent of visual. src/fx/sound.js extended with procedural WOOD/PLASTIC/METAL/GLASS buffers and bounded impact playback (4 impact voices, 14 total, 8 buffers) on single existing AudioContext, real-gesture unlock, no files. Preallocated hidden-until-event InstancedMesh pools in src/world/destruction-fx.js render cosmetic fragments (cap 192, 120 ticks, drop counter, LOW 1 vs HIGH 3 visual only, blocksTraffic/producesScore/createsCollisions false) and 32 shock rings without physics/collisions/score; objects/events/obstacles unchanged between qualities. Accessible single hidden-until-event role=status HUD in src/ui/destruction-hud.js with zero listeners and no XP-loss/penalty wording, independent of audio. Sealed replay projector reads only PBI 353 sealed chunk, reproduces exclusively DESTRUCTIBLE_BROKEN/WORLD_RESET in order, suppresses duplicates, resets on WORLD_RESET, no reaction for absent events, zero simulation/physics/policy/award/learning calls/live mutation, tampered chunks fail closed. src/main.js subscribes controller to real event bus on fixed 120 Hz loop, resets presentation on decor generation changes, exposes sim.destructionFeedback/sim.destructionReplay under ?test. 9 deterministic tests, new destruction-feedback browser probe, smoke + key probes on integrated state; all existing probes passed on branch; docs and CODE_MAP updated.",
+  "limitations": "Automatic live physics/incident producers calling PBI 353 applyImpact from driving/fleet collisions remain planned; impacts are driven through real runtime/bus handle path. Only cosmetic fragments and shock rings are rendered; decor bodies keep existing representation. Replay is a read-only projector/handle without savefile replay-slot UI or playback controls. Audio verification covers procedural buffer/voice/context stats and scheduling in headless Chrome; no subjective waveform/listening assertion.",
+  "checks": [
+    ["node", "tools/test.mjs", "destruction-feedback"],
+    ["node", "tools/test.mjs"],
+    ["node", "tools/verify.mjs"],
+    ["node", "tools/smoke.mjs"],
+    ["node", "tools/probe-destruction-feedback.mjs"]
+  ]
+}
