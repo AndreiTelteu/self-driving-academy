@@ -459,12 +459,30 @@ export function projectChallengesReadModel(panelModel) {
       currentAttempt: null,
       lastResult: null,
       records: Object.freeze([]),
+      templates: Object.freeze([]),
+      families: Object.freeze([]),
       actions: null,
     });
   }
   const records = Array.isArray(panelModel.records)
     ? panelModel.records.slice(0, MISSIONS_PANEL_MAX_CHALLENGE_RECORDS).map((record) => cloneFreeze(record))
     : [];
+  const templates = [];
+  const seenTemplateIds = new Set();
+  if (Array.isArray(panelModel.templates)) {
+    for (const template of panelModel.templates) {
+      if (!isPlainObject(template) || typeof template.templateId !== 'string'
+        || template.templateId.length === 0 || seenTemplateIds.has(template.templateId)) {
+        continue;
+      }
+      if (templates.length >= 64) break;
+      seenTemplateIds.add(template.templateId);
+      templates.push(cloneFreeze(template));
+    }
+  }
+  const families = Array.isArray(panelModel.families)
+    ? Object.freeze(panelModel.families.filter((family) => typeof family === 'string'))
+    : Object.freeze([]);
   const summary = freezeOutcome({
     schemaVersion: panelModel.schemaVersion ?? null,
     directorId: panelModel.directorId ?? null,
@@ -472,6 +490,8 @@ export function projectChallengesReadModel(panelModel) {
     seed: panelModel.seed ?? null,
     catalogId: panelModel.catalogId ?? null,
     catalogDigest: panelModel.catalogDigest ?? null,
+    templateCount: templates.length,
+    families,
     simulatedTick: panelModel.simulatedTick ?? null,
     hostTick: panelModel.hostTick ?? null,
     offersEnabled: panelModel.offersEnabled === true,
@@ -496,6 +516,8 @@ export function projectChallengesReadModel(panelModel) {
     currentAttempt: panelModel.currentAttempt ? cloneFreeze(panelModel.currentAttempt) : null,
     lastResult: panelModel.lastResult ? cloneFreeze(panelModel.lastResult) : null,
     records: Object.freeze(records),
+    templates: Object.freeze(templates),
+    families,
     rewardKeys: cloneFreeze(panelModel.rewardKeys ?? []),
     calendar: panelModel.calendar === undefined ? null : cloneFreeze(panelModel.calendar),
     history: cloneFreeze(panelModel.history ?? []),
@@ -1475,6 +1497,8 @@ export function createMissionsPanel(options = {}) {
           'data-host-tick': chs.hostTick ?? '',
           'data-cooldown-remaining-ticks': chs.cooldownRemainingTicks ?? '',
           'data-records-count': challenges.records.length,
+          'data-template-count': challenges.templates.length,
+          'data-template-families': challenges.families.join(','),
           'data-active-offer-id': challenges.activeOffer ? challenges.activeOffer.offerId ?? '' : '',
           'data-active-instance-id': challenges.activeInstance ? challenges.activeInstance.instanceId ?? '' : '',
         },
@@ -1487,6 +1511,10 @@ export function createMissionsPanel(options = {}) {
         createNode(doc, 'p', {
           className: 'missions-line',
           text: `Reward keys ${challenges.rewardKeys.length} (evicted ${chs.rewardKeysEvicted}) · history ${challenges.history.length} entries (${chs.historyCodeUnits} code units, dropped ${chs.historyDropped}) · retained attempts ${challenges.retainedAttempts.length} (dropped ${chs.attemptsDropped}) · records ${challenges.records.length} / ${chs.limits?.maxRecordRows ?? 'none'}`,
+        }),
+        createNode(doc, 'p', {
+          className: 'missions-line',
+          text: `Templates ${challenges.templates.length} across ${formatList(challenges.families)}`,
         }));
       challengesSection.appendChild(challengesSummaryNode);
       const offerToggle = ui.button(chs.offersEnabled ? 'Disable offers' : 'Enable offers', {
@@ -1508,6 +1536,34 @@ export function createMissionsPanel(options = {}) {
       offerControls.appendChild(offerToggle);
       offerControls.appendChild(requestOfferButton);
       challengesSection.appendChild(offerControls);
+
+      challengesSection.appendChild(createNode(doc, 'h4', { className: 'missions-subtitle', text: 'Challenge templates' }));
+      const templatesList = createNode(doc, 'div', { id: 'missions-challenge-templates', className: 'missions-list' });
+      if (challenges.templates.length === 0) {
+        templatesList.appendChild(createNode(doc, 'p', { className: 'missions-empty', text: 'No challenge templates available.' }));
+      }
+      for (const template of challenges.templates) {
+        const thresholdPart = typeof template.thresholdKey === 'string' && template.thresholdKey.length > 0
+          ? ` · threshold ${template.thresholdKey} [${template.thresholdUnit ?? 'none'}] default ${template.thresholdDefault ?? 'none'}`
+          : '';
+        templatesList.appendChild(createNode(doc, 'p', {
+          id: `missions-challenge-template-${template.templateId}`,
+          className: 'missions-line missions-template',
+          attrs: {
+            'data-template-id': template.templateId,
+            'data-template-version': template.templateVersion ?? '',
+            'data-family': template.family ?? '',
+            'data-objective-kind': template.objectiveKind ?? '',
+            'data-objective-signature': template.objectiveSignature ?? '',
+            'data-evaluator-id': template.evaluatorId ?? '',
+            'data-threshold-key': template.thresholdKey ?? '',
+            'data-threshold-unit': template.thresholdUnit ?? '',
+            'data-session-kinds': Array.isArray(template.sessionKinds) ? template.sessionKinds.join(',') : '',
+          },
+          text: `${template.templateId} v${template.templateVersion ?? '?'} · ${template.title ?? 'unknown'} · family ${template.family ?? 'unknown'} · ${template.objectiveKind ?? 'unknown'}${thresholdPart} · prerequisites ${formatList(template.prerequisites ?? [])}`,
+        }));
+      }
+      challengesSection.appendChild(templatesList);
 
       challengesSection.appendChild(createNode(doc, 'h4', { className: 'missions-subtitle', text: 'Active offer' }));
       const offerNode = describeAttempt(doc, challenges.activeOffer, 'missions-challenge-offer');
