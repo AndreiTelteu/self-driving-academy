@@ -96,7 +96,7 @@ Related: [PRODUCT.md](PRODUCT.md), [ROADMAP.md](ROADMAP.md),
 | Mission definitions/tracker/rewards | `src/sim/missions.js` (implemented foundation, PBI 328) and `src/sim/progress.js` (implemented foundation, PBI 329) | Stable definition IDs/versions, instances, objective progress, failure reasons, idempotency registries; mission reward settlement (`mission-rewards-v1`), additive unlocks and XP credit rows. |
 | Daily missions | `src/sim/daily.js` (implemented foundation, PBI 333); read-only panel in `src/ui/missions-panel.js` (PBI 350) | Calendar, deterministic set generation, live daily progress, family/day reward identity; live event/persistence wiring remains planned. |
 | XP and levels | `src/sim/progress.js` (implemented foundation, PBI 329) | Separate `PlayerProgress` micro-XP ledger, versioned levels, active-time accounting; never embedded in `DrivingProfile`. |
-| Challenges | `src/sim/challenges.js` (implemented catalog/evaluators/preflight foundation, PBI 334), `src/sim/challenge-director.js` (implemented director foundation, PBI 335), read-only panel in `src/ui/missions-panel.js` (PBI 350) | Catalog, objective vocabulary, pure evaluators, planning and named preflight refusals; director/offers/lifecycle, personal records and reactions; live world wiring remains planned. |
+| Challenges | `src/sim/challenges.js` (implemented catalog/evaluators/preflight foundation, PBI 334), `src/sim/challenges-v2.js` (implemented PBI 357: 15 V2 extended templates in five families, closed V2 validation/evaluators/preflight, composed 12+15=27 catalog and explicit 56-R-key coverage report), `src/sim/challenge-director.js` (implemented director foundation, PBI 335), read-only panel in `src/ui/missions-panel.js` (PBI 350; PBI 357 template rows) | Catalog, objective vocabulary, pure evaluators, planning and named preflight refusals; director/offers/lifecycle, personal records and reactions; direct V1/V2 offers/evaluation/records/rewards work in the composed in-memory director; live world observation feeders remain planned. |
 | Free play/Chaos | `src/core/sessions.js` (implemented foundation, PBI 351: `SessionKind`/capability parity, isolation gates, session slots/decor snapshots, independent profile copy, explicit style-copy barrier transfer, checkpoint-committed world switch with rollback/job invalidation/audits; live `main.js`/UI composition remains planned), `src/sim/destructible.js` (implemented pure foundation, PBI 353: layout-derived play zones/objects, state machine, impacts/obstacles/structural exclusions, events/chains/caps, fragments, feedback descriptors, checksummed decor snapshot/restore, PBI 340 checkpoint slot and PBI 352 reset adapters, sealed replay read path; composed explicitly in `src/main.js` as `sim.destructible`), `src/sim/destruction-feedback.js` (implemented pure controller/projector, PBI 354: bounded material feedback/audio plans, cosmetic fragments/shock rings, HUD plan and sealed replay projection), `src/world/destruction-fx.js` (PBI 354 pooled instanced fragments/shock rings), `src/ui/destruction-hud.js` (PBI 354 accessible status strip) and `src/fx/sound.js` (PBI 354 procedural material impact voices on the existing AudioContext) | Session kinds, profile copy, accounting isolation, checkpoint switching; destructible decor zone generation, physics/state/events, procedural feedback/render/HUD and sealed replay projection; live automatic collision-driven impact producers remain planned |
 | Destructible world | `src/sim/destructible.js` (implemented pure deterministic runtime, PBI 353; `tests/destructible.test.mjs`, `tools/probe-destructible.mjs`) | Decor state, play zones, impulses, structural exclusions, obstacle queries, feedback/replay descriptors. |
 | UI | `src/ui/missions-panel.js` (implemented, PBI 350: single accessible read-only campaign/tutorial/daily/progress/challenge dialog, semantic progress bars, real intent ports and refusal/duplicate status, closed zero work and <=10 Hz open refresh; live event/persistence wiring remains planned); proposed mission/daily/progress/challenge micro-frontends are covered by the single `missions` dialog | Read-only projections; hosts perform actions through intent ports. |
@@ -964,7 +964,10 @@ titles and objective signatures, and fail-closed template/catalog validation.
 PBI 335 implements the pure director foundation in
 `src/sim/challenge-director.js` (`tests/challenge-director.test.mjs`) over that
 catalog. PBI 350 implements the accessible challenge panel in
-`src/ui/missions-panel.js`; live world wiring remains **Planned**.
+`src/ui/missions-panel.js`; PBI 357 adds the separate V2 module
+(`src/sim/challenges-v2.js`, §8.5) and composes V1 12 + V2 15 = 27 templates
+without modifying any V1 template or vocabulary; live world observation
+feeders remain **Planned**.
 
 Catalog schema `challenge-templates-v1` / catalog
 `challenge-catalog-v1` / evaluators `challenge-evaluators-v1` /
@@ -1177,6 +1180,148 @@ duplicate/refusal codes); live world wiring remains planned.
   XP ledger still deduplicates), 240 UTF-16 units per reaction, zero global
   listeners. The history-entry count is a provisional finite cap until
   playtest calibration.
+
+### 8.5 V2 extended challenges — 15 templates, composed 27 catalog and key coverage (PBI 357)
+
+`Status: Implemented foundation (PBI 357; pure module + main director/panel
+composition; live observation feeders/evaluation wiring from world ticks and R
+estimators/evidence/learning remain Planned)` — `src/sim/challenges-v2.js`
+(`tests/v2-challenges.test.mjs`, `tools/probe-v2-challenges.mjs`) adds 15
+validated extended challenge templates, three in each of five V2 families:
+`pedestrians`, `routing`, `signals`, `hazards` and `service`. V1
+`CHALLENGE_OBJECTIVE_KINDS`, `CHALLENGE_CAPABILITIES`, `CHALLENGE_ZONE_TYPES`,
+`CHALLENGE_OBSERVATION_KINDS`, `CHALLENGE_FAMILY_IDS`, `V1_CHALLENGE_CATALOG`
+and every V1 template/reward/record identity are unchanged; the core
+`src/sim/challenges.js` keeps its five V1-only imports and delegates real V2
+key/unit/range/default/covered-key lookups to an adapter registered by the V2
+module.
+
+- **Template schema.** Each V2 template is a normal frozen
+  `challenge-templates-v1` template validated by `validateChallengeTemplate`
+  and `validateChallengeCatalog` (`challenge-catalog-v2`): unique template ID
+  `challenge-v2-*`, version 1, unique title/premise/objective signature
+  (`PEDESTRIAN:...`, `ROUTING:...`, `SIGNAL:...`, `HAZARD:...`, `SERVICE:...`),
+  four unique dialogue keys (`INTERNAL_REPLAY`, `socialUpload: false`),
+  `sessionKinds: ['ACADEMY']`, Academy XP reward policy (no Chaos XP, no XP on
+  retry), replay rules (`maxAttempts: 8`, new identity on retry, no identity
+  reuse), feasibility rules (route plan, 600-tick reserve), one `SERVICE` zone
+  slot and closed prerequisites:
+  `ZONE:SERVICE`, `CAPABILITY:SERVICE_ZONES`, one V2 context capability
+  (`CROSSING_CONTEXT`, `ROUTING_CONTEXT`, `SIGNAL_CONTEXT`, `HAZARD_CONTEXT`
+  or `SERVICE_STOP_CONTEXT`) and exactly one
+  `PARAMETER_KEY:<thresholdKey>` prerequisite matching `criteria.thresholdKey`.
+- **Real V2 key/unit/default/range derivation.** `criteria` is closed to
+  `{ thresholdKey, thresholdUnit, thresholdDefault }`; the key must be a V2
+  `RESERVED` R key with a real PBI 356 extended-context consumer
+  (`V2_CONTEXT_POLICY_KEYS`), `thresholdUnit` must equal the key's canonical
+  unit from `src/sim/parameters-v2.js`, `thresholdDefault` must equal its
+  documented catalog default and `parameterRanges.threshold` must lie inside
+  the catalog `[min, max]` range and contain the default. Wrong units
+  (`UNIT_MISMATCH`), unknown keys (`UNKNOWN_PARAMETER_KEY`), V1/uncovered keys
+  (`UNSUPPORTED_PARAMETER_KEY`), mismatched evaluator/key (`THRESHOLD_KEY_MISMATCH`),
+  wrong defaults (`THRESHOLD_DEFAULT_MISMATCH`), out-of-range thresholds
+  (`THRESHOLD_OUT_OF_RANGE`), unknown schema versions/catalog versions,
+  unknown fields and pedestrian/walking/V3 capability tokens
+  (`PEDESTRIAN_*`, `WALK*`, `V3*`) are refused fail-closed. `planChallengeAttempt`
+  derives a frozen plan from the seed whose
+  `thresholds = { thresholdKey, thresholdUnit, thresholdDefault, thresholdValue }`
+  has `thresholdValue` inside both the template range and the real V2 catalog
+  range; `validateChallengePlan` revalidates key/unit/default/range and
+  evaluator compatibility.
+- **15 templates / covered keys.** Exactly 15 real PBI 356 covered R keys are
+  used (one per template): pedestrians — `pedestrian_clearance` (m,
+  `challenge-v2-pedestrian-clearance`), `crosswalk_approach_speed` (m/s,
+  `challenge-v2-crosswalk-approach`), `pedestrian_yield_probability`
+  (probability, `challenge-v2-pedestrian-yield`); hazards —
+  `hazard_reaction_delay` (s, `challenge-v2-hazard-reaction`),
+  `obstacle_clearance` (m, `challenge-v2-obstacle-clearance`),
+  `emergency_brake_intensity` (ratio, `challenge-v2-emergency-brake`);
+  routing — `reroute_patience` (s, `challenge-v2-reroute-patience`),
+  `reverse_recovery_duration` (s, `challenge-v2-reverse-recovery`),
+  `route_turn_penalty` (s/turn, `challenge-v2-route-turn-budget`); signals —
+  `yellow_stop_probability` (probability, `challenge-v2-yellow-stop`),
+  `green_launch_acceleration` (m/s², `challenge-v2-green-launch`),
+  `allway_stop_patience` (s, `challenge-v2-allway-patience`); service —
+  `pickup_approach_speed` (m/s, `challenge-v2-pickup-approach`),
+  `pickup_dwell_time` (s, `challenge-v2-pickup-dwell`),
+  `occupied_acceleration_scale` (ratio, `challenge-v2-occupied-comfort`).
+- **Closed V2 observations and pure evaluators.** Five closed observation
+  kinds extend validation without changing V1 vocabulary:
+  `PEDESTRIAN_INTERACTION` (`clearanceM`, `speedMps`, `yieldObserved`),
+  `HAZARD_SAMPLE` (`reactionDelayS`, `clearanceM`, `brakeIntensity`),
+  `ROUTE_SAMPLE` (`phase` `ROUTE`/`REROUTE`/`RECOVERY`, `waitS`, `durationS`,
+  `turnCount`, `travelTimeS`), `SIGNAL_SAMPLE` (`state`
+  `RED`/`YELLOW`/`GREEN`/`ALLWAY_STOP`, `stopped`, `launchAccelerationMps2`,
+  `waitS`) and `SERVICE_STOP_SAMPLE` (`phase`
+  `APPROACH`/`DWELL`/`DEPART`, `speedMps`, `dwellS`, `accelScale`). Caller
+  `score`/`yielded`/points/XP fields, unknown fields, non-finite values and
+  out-of-range values are refused. Each of the 15 evaluators is a pure
+  deterministic function of the frozen plan and validated observations:
+  threshold samples must meet/lower-bound the plan's `thresholdValue` in the
+  declared unit (e.g. clearance ≥ threshold, approach speed ≤ threshold,
+  reaction delay ≤ threshold, dwell ≥ threshold) and the two probability
+  templates require `matched / opportunities >= threshold` over `target`
+  observed opportunities. Non-applicable phases/states and samples outside the
+  declared zone are reported and ignored; incident deduplication/budget,
+  deadline tick (including `DEADLINE_EXPIRED`), incident failure, early
+  violation failure, completion at target and exclusion on invalid/unsupported
+  observations follow the V1 contract. Verdicts are frozen with closed
+  statuses/reasons, `measuredValue`, `progress`, `fingerprint` independent of
+  observation order, threshold key/unit/default/value details and `explanations`
+  linked to the consumed observation kind/tick/reference ID (`V2_*` closed
+  explanation codes). No template requires walking or V3 capability.
+- **Preflight.** Context adds closed optional `parameterKeys` (only real
+  covered V2 keys; unknown/malformed context is `INVALID_CONTEXT`); missing
+  parameter keys produce gap `PARAMETER_KEY:<key>` and
+  `PARAMETER_KEY_UNAVAILABLE`, missing V2 capabilities produce
+  `CAPABILITY_MISSING` gaps, forbidden capability tokens produce
+  `FORBIDDEN_CAPABILITY`, and sessions/zones/evaluators/routes/deadlines use
+  the existing closed preflight refusals.
+- **Composed catalog.** `COMPOSED_CHALLENGE_CATALOG`
+  (`challenge-catalog-composed-v1`) merges `V1_CHALLENGE_CATALOG` (12) and
+  `V2_CHALLENGE_CATALOG` (15) through `composeChallengeCatalogs` into 27
+  templates across 11 families with unique IDs, titles, objective signatures
+  and dialogue keys. V1 templates, versions, families, reward policies,
+  family/day reward identities `challenge-reward(family, dailyDate)` and
+  record identities `<templateId>@v<version>` are preserved byte-for-byte;
+  collisions are refused closed.
+- **Explicit V2 R-key coverage.** `V2_CHALLENGE_KEY_COVERAGE` (aliases
+  `V2_CHALLENGE_COVERAGE`/`V2_CHALLENGE_COVERAGE_ENTRIES`,
+  `getV2ChallengeCoverage`, `getV2ChallengeKeyCoverage`,
+  `validateV2ChallengeCoverage`) reports all 56 V2 R keys explicitly:
+  exactly the 15 template keys are `covered: true` /
+  `status: 'CHALLENGE_COVERED'` / `reason: 'COVERED_BY_V2_CHALLENGE_TEMPLATE'`
+  with real unit/range/default and template/evaluator provenance; all 41
+  remaining R keys (including 17 of the 32 PBI 356 covered-context keys and
+  all 24 unconsumed R keys) are `covered: false` /
+  `status: 'NOT_YET_COVERED'` / `reason: 'NO_V2_CHALLENGE_TEMPLATE'` with
+  null template fields. No key is hidden or falsely claimed covered; V2
+  catalog statuses/capability registry remain `RESERVED`/unimplemented/not
+  estimable/not learnable (`evidence: null`).
+- **Director, panel and main composition.** `src/main.js` constructs the live
+  in-memory challenge director with `COMPOSED_CHALLENGE_CATALOG`, adds V2
+  context capabilities and covered parameter keys to its real service-zone
+  world, and passes the composed catalog to checkpoint/savefile director
+  restore and snapshot validation. V2 attempts use the same director
+  offer/accept/activate/evaluate/complete/fail/retry/cooldown/snapshot
+  lifecycle, personal records, family/day reward settlement through
+  `PlayerProgress.creditMission`, reactions (`xpDelta: 0`, `penalty: 'NONE'`)
+  and no negative/debit XP path. `director.readModel()`/`panelView()` expose
+  `templateCount`, `families` and 27 unique `templates` rows;
+  `projectChallengesReadModel` copies/deduplicates them, and the missions
+  dialog renders 27 template rows (V1+V2) plus existing offer/attempt/result/
+  records sections without adding listeners, reads while closed or >10 Hz
+  refresh. Under `/?test`, `sim.v2Challenges` exposes the composed/V2 catalogs,
+  coverage report, templates, pure validation/planning/preflight/evaluation
+  helpers and coverage lookup (read-only; no normal-driving state writes).
+- **Limits / follow-up.** Live world-event/observation producers feeding V2
+  observation facts from the fixed 120 Hz loop (beyond deterministic probe/
+  test facts), R estimators/evidence/learning, live persistence of V2
+  attempt observations and 3D/HUD feedback remain Planned. Only 15 of the 56 R
+  keys (15 of 32 with PBI 356 context consumers) are challenge-covered; the
+  remaining 41 are explicitly reported as not yet covered. The V2 module is a
+  pure CPU ES module with no DOM, renderer, wall clock, timers, network,
+  unseeded randomness, second ledger/store or XP debit path.
 
 ## 9. Free play, Chaos, recovery and destruction
 

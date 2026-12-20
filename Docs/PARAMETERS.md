@@ -243,6 +243,23 @@ influences for V2 context explanations; all other R keys remain rejected with
 evidence ledger, learning job, profile persistence/UI, driver physics or live
 fleet/frame-loop wiring exists.
 
+**PBI 357 challenge coverage note.** `src/sim/challenges-v2.js` uses exactly
+**15 of the 56 R keys** (all among the 32 PBI 356 covered context keys, three
+per V2 challenge family: `pedestrian_clearance`, `crosswalk_approach_speed`,
+`pedestrian_yield_probability`, `hazard_reaction_delay`, `obstacle_clearance`,
+`emergency_brake_intensity`, `reroute_patience`, `reverse_recovery_duration`,
+`route_turn_penalty`, `yellow_stop_probability`, `green_launch_acceleration`,
+`allway_stop_patience`, `pickup_approach_speed`, `pickup_dwell_time`,
+`occupied_acceleration_scale`) as validated challenge thresholds derived from
+their real catalog unit/range/default. The other **41 R keys** (17 of the 32
+context-consumer keys plus all 24 unconsumed keys) are reported explicitly by
+`V2_CHALLENGE_KEY_COVERAGE` as `covered: false` /
+`NOT_YET_COVERED` / `NO_V2_CHALLENGE_TEMPLATE`; none is claimed
+challenge-covered or hidden. This is challenge-template coverage only: it does
+not change `parameters-v2.js`, the V2 capability registry, R statuses,
+estimability, learnability, evidence or safety-cap metadata, and no R key
+gains an estimator or learning path (see [MISSIONS.md §8.5](MISSIONS.md#85-v2-extended-challenges--15-templates-composed-27-catalog-and-key-coverage-pbi-357)).
+
 The catalog defines **80 proposed driving-style parameters** in ten categories.
 They are policy and learning inputs for the autonomy layer; they are not
 options of the base player physics. The 24 M keys now have real pure policy
@@ -444,8 +461,11 @@ stage is explicitly opened. All 24 M keys have real pure policy consumers and
 are marked `implemented: true` (explanation influence gate); none is learnable
 or wired live yet. PBI 356 adds pure V2 extended-context policy consumers for
 **32 of the 56 R keys** (see the PBI 356 subsection above) without changing
-their catalog status/capability registry; **the remaining 24 R keys remain
-reserved, unconsumed and unimplemented**, and all 56 R keys remain
+their catalog status/capability registry; PBI 357 adds 15 V2 challenge
+templates that reference **15 of those 32 R keys** and explicitly reports the
+remaining **41 R keys** as not yet covered by challenges (see the PBI 357
+coverage note above); **the remaining 24 R keys remain reserved, unconsumed
+and unimplemented**, and all 56 R keys remain
 `RESERVED`/`implemented: false`/`estimable: false`/`learnable: false` with no
 R estimator/evidence path.
 

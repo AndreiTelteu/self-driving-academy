@@ -102,6 +102,26 @@ import { createDailyMissions, localDateFromEpochMs } from './sim/daily.js';
 import { createPlayerProgress } from './sim/progress.js';
 import { createChallengeDirector, validateChallengeDirectorSnapshot } from './sim/challenge-director.js';
 import {
+  CHALLENGE_V2_CAPABILITIES,
+  COMPOSED_CHALLENGE_CATALOG,
+  V2_CHALLENGES_VERSION,
+  V2_CHALLENGE_CATALOG,
+  V2_CHALLENGE_COVERAGE,
+  V2_CHALLENGE_COVERED_KEYS,
+  V2_CHALLENGE_KEY_COVERAGE,
+  V2_CHALLENGE_TEMPLATES,
+  V2_CHALLENGE_UNCOVERED_KEYS,
+  evaluateChallenge,
+  getV2ChallengeCoverage,
+  getV2ChallengeKeyCoverage,
+  planChallengeAttempt,
+  preflightChallenge,
+  validateChallengeCatalog,
+  validateChallengePlan,
+  validateChallengeTemplate,
+  validateV2ChallengeCoverage,
+} from './sim/challenges-v2.js';
+import {
   createLearningNotificationView,
   createLearningPanel,
   createLearningUiService,
@@ -1999,10 +2019,11 @@ const challengesWorld = () => {
       kind: zone.kind,
       accessible: true,
     })),
-    capabilities: ['SERVICE_ZONES'],
+    capabilities: ['SERVICE_ZONES', ...Object.values(CHALLENGE_V2_CAPABILITIES)],
     controls: ['AUTO', 'MANUAL', 'LEARNING'],
     vehicleClasses: ['sedan', 'compact'],
     learningKeys: ['following_time_headway', 'speed_delta_urban'],
+    parameterKeys: [...V2_CHALLENGE_COVERED_KEYS],
     campaignCompleted: [],
     fallbackDropoffZoneId: dropoff ? dropoff.zoneId : null,
   };
@@ -2010,6 +2031,7 @@ const challengesWorld = () => {
 let missionsDirector = createChallengeDirector({
   playerId: missionsPlayerId,
   seed: 20261217,
+  catalog: COMPOSED_CHALLENGE_CATALOG,
   routePort: {
     probeRoute(request) {
       const zonesDomain = serviceZones;
@@ -2602,6 +2624,7 @@ const checkpointDomainAdapters = [
     validate: (snapshot) => validateChallengeDirectorSnapshot(snapshot, {
       playerId: missionsPlayerId,
       seed: 20261217,
+      catalog: COMPOSED_CHALLENGE_CATALOG,
     }),
     restore: checkpointLiveRestore(missionsDirector, 'CHALLENGES_RESTORE_FAILED'),
   },
@@ -3031,6 +3054,13 @@ function hostPreviewSavefile(text, options = {}) {
   });
 }
 
+function hostReadSavefile(text, options = {}) {
+  return readSavefile(text, {
+    activeSessionKind: options && options.activeSessionKind ? options.activeSessionKind : undefined,
+    slotValidators: savefileSlotValidators,
+  });
+}
+
 async function hostImportSavefile(text, options = {}) {
   if (checkpointAutosave && typeof checkpointAutosave.whenIdle === 'function') {
     try {
@@ -3225,6 +3255,7 @@ const savefileWorldPort = {
       const director = createChallengeDirector({
         playerId,
         seed: slots.challenges && Number.isSafeInteger(slots.challenges.seed) ? slots.challenges.seed : 20261217,
+        catalog: COMPOSED_CHALLENGE_CATALOG,
         routePort: {
           probeRoute(request) {
             const zonesDomain = serviceZones;
@@ -3380,7 +3411,7 @@ const savefileDebug = {
   preview: (text, options) => hostPreviewSavefile(text, options),
   previewSavefile: (text, options) => hostPreviewSavefile(text, options),
   importSavefile: (text, options) => hostImportSavefile(text, options),
-  readSavefile,
+  readSavefile: (text, options) => hostReadSavefile(text, options),
   computePreviewId,
   savefileDigest,
   wrapLegacySessionArchive,
@@ -3781,6 +3812,33 @@ if (url.has('test')) {
     readModel: () => destructionReplay.readModel(),
     stats: () => destructionReplay.stats(),
     reset: () => destructionReplay.reset(),
+  };
+  // PBI 357: composed V1+V2 challenge catalog and explicit V2 R-key coverage
+  // debug handle; pure read-only helpers over the real catalog/validators.
+  api.v2Challenges = {
+    version: V2_CHALLENGES_VERSION,
+    catalog: COMPOSED_CHALLENGE_CATALOG,
+    v2Catalog: V2_CHALLENGE_CATALOG,
+    templates: V2_CHALLENGE_TEMPLATES,
+    coveredKeys: V2_CHALLENGE_COVERED_KEYS,
+    uncoveredKeys: V2_CHALLENGE_UNCOVERED_KEYS,
+    coverage: V2_CHALLENGE_COVERAGE,
+    coverageEntries: V2_CHALLENGE_KEY_COVERAGE.entries,
+    validateCoverage: () => validateV2ChallengeCoverage(),
+    validateTemplate: (raw, options) => validateChallengeTemplate(raw, options),
+    validateCatalog: (raw, options) => validateChallengeCatalog(raw, options),
+    validatePlan: (plan) => validateChallengePlan(plan),
+    planAttempt: (templateId, seed, options) => planChallengeAttempt(templateId, seed, options),
+    preflight: (plan, context) => preflightChallenge(plan, context),
+    evaluate: (plan, observations) => evaluateChallenge(plan, observations),
+    coverageFor: (key) => getV2ChallengeKeyCoverage(key),
+    stats: () => ({
+      catalogCount: COMPOSED_CHALLENGE_CATALOG.count,
+      v2TemplateCount: V2_CHALLENGE_TEMPLATES.length,
+      coveredKeys: V2_CHALLENGE_COVERED_KEYS.length,
+      uncoveredKeys: V2_CHALLENGE_UNCOVERED_KEYS.length,
+      coverage: getV2ChallengeCoverage(),
+    }),
   };
 }
 await stage('CALCULATING REFLECTIONS', 0.81);

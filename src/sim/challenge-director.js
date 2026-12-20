@@ -398,7 +398,7 @@ const WORLD_FIELDS = Object.freeze([
   'sessionId', 'sessionKind', 'worldEpoch', 'sessionTransferInProgress',
   'playerTaxiId', 'playerTaxi', 'dispatchClaim', 'passenger', 'rideRequestId',
   'pickupZone', 'zones', 'serviceZones', 'capabilities', 'evaluators',
-  'controls', 'vehicleClasses', 'learningKeys', 'campaignCompleted',
+  'controls', 'vehicleClasses', 'learningKeys', 'parameterKeys', 'campaignCompleted',
   'fallbackDropoffZoneId',
 ]);
 const TAXI_FIELDS = Object.freeze(['vehicleId', 'driverKind', 'status', 'controlMode', 'classId']);
@@ -1360,7 +1360,9 @@ function normalizeWorld(raw) {
     capabilities = listResult.list;
   }
   const optionalLists = {};
-  for (const name of ['evaluators', 'controls', 'vehicleClasses', 'learningKeys', 'campaignCompleted']) {
+  for (const name of [
+    'evaluators', 'controls', 'vehicleClasses', 'learningKeys', 'parameterKeys', 'campaignCompleted',
+  ]) {
     if (fields.has(name) && fields.get(name) !== undefined && fields.get(name) !== null) {
       const listResult = normalizeBoundedList(fields.get(name), name);
       if (!listResult.ok) return listResult;
@@ -1394,6 +1396,7 @@ function normalizeWorld(raw) {
     controls: optionalLists.controls,
     vehicleClasses: optionalLists.vehicleClasses,
     learningKeys: optionalLists.learningKeys,
+    parameterKeys: optionalLists.parameterKeys,
     campaignCompleted: optionalLists.campaignCompleted,
     fallbackDropoffZoneId,
   });
@@ -1457,7 +1460,9 @@ function preflightContextBase(world) {
     capabilities: [...world.capabilities],
     zones: world.zones.map(zoneDescriptorForChallenge),
   };
-  for (const name of ['evaluators', 'controls', 'vehicleClasses', 'learningKeys', 'campaignCompleted']) {
+  for (const name of [
+    'evaluators', 'controls', 'vehicleClasses', 'learningKeys', 'parameterKeys', 'campaignCompleted',
+  ]) {
     if (world[name] !== null) context[name] = [...world[name]];
   }
   return context;
@@ -2866,6 +2871,29 @@ export function createChallengeDirector(options = {}) {
   const templatesSorted = Object.freeze(
     [...catalog.templates].sort((a, b) => compareCodeUnits(a.templateId, b.templateId)),
   );
+  const catalogTemplateRows = Object.freeze(templatesSorted.map((template) => {
+    const thresholdKey = template.criteria && typeof template.criteria.thresholdKey === 'string'
+      ? template.criteria.thresholdKey : null;
+    return deepFreeze({
+      templateId: template.templateId,
+      templateVersion: template.version,
+      title: template.title,
+      premise: template.premise,
+      family: template.family,
+      sessionKinds: [...template.sessionKinds],
+      objectiveKind: template.objectiveKind,
+      objectiveSignature: template.objectiveSignature,
+      evaluatorId: template.evaluatorId,
+      prerequisites: [...template.prerequisites],
+      zones: { ...template.zones },
+      thresholdKey,
+      thresholdUnit: thresholdKey === null ? null : (template.criteria.thresholdUnit ?? null),
+      thresholdDefault: thresholdKey === null ? null : (template.criteria.thresholdDefault ?? null),
+      thresholdRange: thresholdKey === null ? null : { ...template.parameterRanges.threshold },
+      xpEligible: template.rewardPolicy.xpEligible === true,
+    });
+  }));
+  const catalogFamilies = Object.freeze([...catalog.families]);
 
   let hostTick = initialTick;
   let simulatedTick = initialTick;
@@ -5058,6 +5086,9 @@ export function createChallengeDirector(options = {}) {
       seed: directorSeed,
       catalogId: catalog.catalogId,
       catalogDigest: catalog.digest,
+      templateCount: catalogTemplateRows.length,
+      families: catalogFamilies,
+      templates: catalogTemplateRows,
       simulatedTick,
       hostTick,
       offersEnabled,

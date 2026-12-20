@@ -158,6 +158,122 @@ export const CHALLENGE_FAMILIES = Object.freeze({
 export const CHALLENGE_FAMILY_IDS = Object.freeze(Object.values(CHALLENGE_FAMILIES));
 const FAMILY_ID_SET = new Set(CHALLENGE_FAMILY_IDS);
 
+/**
+ * V2 extended challenge vocabularies (PBI 357). These are kept separate from
+ * the V1 exported closed objects so V1 templates, capabilities, objectives,
+ * observation kinds and zone types remain byte-compatible.
+ */
+export const CHALLENGE_V2_FAMILIES = Object.freeze({
+  PEDESTRIANS: 'pedestrians',
+  ROUTING: 'routing',
+  SIGNALS: 'signals',
+  HAZARDS: 'hazards',
+  SERVICE: 'service',
+});
+export const CHALLENGE_V2_FAMILY_IDS = Object.freeze(Object.values(CHALLENGE_V2_FAMILIES));
+const V2_FAMILY_ID_SET = new Set(CHALLENGE_V2_FAMILY_IDS);
+
+export const CHALLENGE_V2_CAPABILITIES = Object.freeze({
+  CROSSING_CONTEXT: 'CROSSING_CONTEXT',
+  ROUTING_CONTEXT: 'ROUTING_CONTEXT',
+  SIGNAL_CONTEXT: 'SIGNAL_CONTEXT',
+  HAZARD_CONTEXT: 'HAZARD_CONTEXT',
+  SERVICE_STOP_CONTEXT: 'SERVICE_STOP_CONTEXT',
+});
+const V2_CAPABILITY_VALUES = Object.freeze(Object.values(CHALLENGE_V2_CAPABILITIES));
+
+export const CHALLENGE_V2_OBJECTIVE_KINDS = Object.freeze({
+  PEDESTRIAN: 'PEDESTRIAN',
+  ROUTING: 'ROUTING',
+  SIGNAL: 'SIGNAL',
+  HAZARD: 'HAZARD',
+  SERVICE: 'SERVICE',
+});
+const V2_OBJECTIVE_KIND_VALUES = Object.freeze(Object.values(CHALLENGE_V2_OBJECTIVE_KINDS));
+const V2_OBJECTIVE_KIND_SET = new Set(V2_OBJECTIVE_KIND_VALUES);
+for (const value of V2_OBJECTIVE_KIND_VALUES) OBJECTIVE_KIND_SET.add(value);
+const V2_FAMILY_BY_OBJECTIVE_KIND = Object.freeze({
+  PEDESTRIAN: CHALLENGE_V2_FAMILIES.PEDESTRIANS,
+  ROUTING: CHALLENGE_V2_FAMILIES.ROUTING,
+  SIGNAL: CHALLENGE_V2_FAMILIES.SIGNALS,
+  HAZARD: CHALLENGE_V2_FAMILIES.HAZARDS,
+  SERVICE: CHALLENGE_V2_FAMILIES.SERVICE,
+});
+const V2_CAPABILITY_BY_OBJECTIVE_KIND = Object.freeze({
+  PEDESTRIAN: CHALLENGE_V2_CAPABILITIES.CROSSING_CONTEXT,
+  ROUTING: CHALLENGE_V2_CAPABILITIES.ROUTING_CONTEXT,
+  SIGNAL: CHALLENGE_V2_CAPABILITIES.SIGNAL_CONTEXT,
+  HAZARD: CHALLENGE_V2_CAPABILITIES.HAZARD_CONTEXT,
+  SERVICE: CHALLENGE_V2_CAPABILITIES.SERVICE_STOP_CONTEXT,
+});
+
+export const CHALLENGE_V2_OBSERVATION_KINDS = Object.freeze({
+  PEDESTRIAN_INTERACTION: 'PEDESTRIAN_INTERACTION',
+  HAZARD_SAMPLE: 'HAZARD_SAMPLE',
+  ROUTE_SAMPLE: 'ROUTE_SAMPLE',
+  SIGNAL_SAMPLE: 'SIGNAL_SAMPLE',
+  SERVICE_STOP_SAMPLE: 'SERVICE_STOP_SAMPLE',
+});
+const V2_OBSERVATION_KIND_VALUES = Object.freeze(Object.values(CHALLENGE_V2_OBSERVATION_KINDS));
+const V2_OBSERVATION_BY_OBJECTIVE_KIND = Object.freeze({
+  PEDESTRIAN: CHALLENGE_V2_OBSERVATION_KINDS.PEDESTRIAN_INTERACTION,
+  HAZARD: CHALLENGE_V2_OBSERVATION_KINDS.HAZARD_SAMPLE,
+  ROUTING: CHALLENGE_V2_OBSERVATION_KINDS.ROUTE_SAMPLE,
+  SIGNAL: CHALLENGE_V2_OBSERVATION_KINDS.SIGNAL_SAMPLE,
+  SERVICE: CHALLENGE_V2_OBSERVATION_KINDS.SERVICE_STOP_SAMPLE,
+});
+
+export const CHALLENGE_V2_EVALUATOR_IDS = Object.freeze({
+  PEDESTRIAN_CLEARANCE: 'ev-v2-pedestrian-clearance-v1',
+  CROSSWALK_APPROACH: 'ev-v2-crosswalk-approach-v1',
+  PEDESTRIAN_YIELD: 'ev-v2-pedestrian-yield-v1',
+  HAZARD_REACTION: 'ev-v2-hazard-reaction-v1',
+  OBSTACLE_CLEARANCE: 'ev-v2-obstacle-clearance-v1',
+  EMERGENCY_BRAKE: 'ev-v2-emergency-brake-v1',
+  REROUTE_PATIENCE: 'ev-v2-reroute-patience-v1',
+  REVERSE_RECOVERY: 'ev-v2-reverse-recovery-v1',
+  ROUTE_TURN_PENALTY: 'ev-v2-route-turn-penalty-v1',
+  YELLOW_STOP: 'ev-v2-yellow-stop-v1',
+  GREEN_LAUNCH: 'ev-v2-green-launch-v1',
+  ALLWAY_STOP: 'ev-v2-allway-stop-v1',
+  PICKUP_APPROACH: 'ev-v2-pickup-approach-v1',
+  PICKUP_DWELL: 'ev-v2-pickup-dwell-v1',
+  OCCUPIED_ACCELERATION: 'ev-v2-occupied-acceleration-v1',
+});
+const V2_EVALUATOR_ID_VALUES = Object.freeze(Object.values(CHALLENGE_V2_EVALUATOR_IDS));
+const V2_EVALUATOR_ID_SET = new Set(V2_EVALUATOR_ID_VALUES);
+
+/**
+ * V2 catalog adapter registered by `src/sim/challenges-v2.js` (PBI 357). The
+ * core module keeps its V1-only import boundary and delegates V2 key/unit/
+ * range/default lookups and covered-key checks to the injected real V2
+ * catalog adapter. Without a registered adapter every V2 key fails closed.
+ */
+let v2Extension = null;
+const v2EvaluatorDescriptorCache = new Map();
+
+function v2GetDefinition(key) {
+  if (v2Extension === null || typeof key !== 'string') return null;
+  const definition = v2Extension.getDefinition(key);
+  return definition && typeof definition === 'object' ? definition : null;
+}
+
+function v2IsReservedKey(key) {
+  return v2Extension !== null && typeof key === 'string' && v2Extension.isReservedKey(key) === true;
+}
+
+function v2IsCoveredKey(key) {
+  return v2Extension !== null && typeof key === 'string' && v2Extension.coveredKeySet.has(key);
+}
+
+function v2CoveredKeySet() {
+  return v2Extension === null ? new Set() : v2Extension.coveredKeySet;
+}
+
+function isV2ObjectiveKind(objectiveKind) {
+  return typeof objectiveKind === 'string' && V2_OBJECTIVE_KIND_SET.has(objectiveKind);
+}
+
 export const CHALLENGE_SESSIONS = Object.freeze({
   ACADEMY: 'ACADEMY',
   CHAOS: 'CHAOS',
@@ -181,7 +297,10 @@ export const CHALLENGE_OBSERVATION_KINDS = Object.freeze({
   INCIDENT: 'INCIDENT',
 });
 const OBSERVATION_KIND_VALUES = Object.freeze(Object.values(CHALLENGE_OBSERVATION_KINDS));
-const OBSERVATION_KIND_SET = new Set(OBSERVATION_KIND_VALUES);
+const OBSERVATION_KIND_SET = new Set([
+  ...OBSERVATION_KIND_VALUES,
+  ...V2_OBSERVATION_KIND_VALUES,
+]);
 
 export const CHALLENGE_ZONE_TYPES = Object.freeze({
   HOSPITAL: 'HOSPITAL',
@@ -208,7 +327,9 @@ export const CHALLENGE_CAPABILITIES = Object.freeze({
   LEARNING_EFFECT_OBSERVATION: 'LEARNING_EFFECT_OBSERVATION',
 });
 const CAPABILITY_VALUES = Object.freeze(Object.values(CHALLENGE_CAPABILITIES));
-const CAPABILITY_SET = new Set(CAPABILITY_VALUES);
+const V1_CAPABILITY_VALUE_SET = new Set(CAPABILITY_VALUES);
+const ALL_CAPABILITY_SET = new Set([...CAPABILITY_VALUES, ...V2_CAPABILITY_VALUES]);
+const CAPABILITY_SET = ALL_CAPABILITY_SET;
 
 export const CHALLENGE_EVALUATOR_IDS = Object.freeze({
   CHECKPOINTS: 'ev-checkpoints-v1',
@@ -250,6 +371,21 @@ export const CHALLENGE_VERDICT_REASONS = Object.freeze({
   CALLER_SCORE_FIELD: 'CALLER_SCORE_FIELD',
   UNSUPPORTED_OBSERVATION: 'UNSUPPORTED_OBSERVATION',
   OBSERVATION_LIMIT: 'OBSERVATION_LIMIT',
+  PEDESTRIAN_CLEARANCE_BELOW_THRESHOLD: 'PEDESTRIAN_CLEARANCE_BELOW_THRESHOLD',
+  CROSSWALK_SPEED_EXCEEDED: 'CROSSWALK_SPEED_EXCEEDED',
+  YIELD_FRACTION_BELOW_THRESHOLD: 'YIELD_FRACTION_BELOW_THRESHOLD',
+  HAZARD_REACTION_DELAY_EXCEEDED: 'HAZARD_REACTION_DELAY_EXCEEDED',
+  OBSTACLE_CLEARANCE_BELOW_THRESHOLD: 'OBSTACLE_CLEARANCE_BELOW_THRESHOLD',
+  EMERGENCY_BRAKE_INTENSITY_BELOW_THRESHOLD: 'EMERGENCY_BRAKE_INTENSITY_BELOW_THRESHOLD',
+  REROUTE_WAIT_EXCEEDED: 'REROUTE_WAIT_EXCEEDED',
+  REVERSE_RECOVERY_DURATION_EXCEEDED: 'REVERSE_RECOVERY_DURATION_EXCEEDED',
+  ROUTE_TURN_PENALTY_EXCEEDED: 'ROUTE_TURN_PENALTY_EXCEEDED',
+  YELLOW_STOP_FRACTION_BELOW_THRESHOLD: 'YELLOW_STOP_FRACTION_BELOW_THRESHOLD',
+  GREEN_LAUNCH_ACCELERATION_EXCEEDED: 'GREEN_LAUNCH_ACCELERATION_EXCEEDED',
+  ALLWAY_WAIT_TOO_SHORT: 'ALLWAY_WAIT_TOO_SHORT',
+  PICKUP_APPROACH_SPEED_EXCEEDED: 'PICKUP_APPROACH_SPEED_EXCEEDED',
+  PICKUP_DWELL_TOO_SHORT: 'PICKUP_DWELL_TOO_SHORT',
+  OCCUPIED_ACCELERATION_EXCEEDED: 'OCCUPIED_ACCELERATION_EXCEEDED',
 });
 
 export const CHALLENGE_PREFLIGHT_REASONS = Object.freeze({
@@ -264,6 +400,7 @@ export const CHALLENGE_PREFLIGHT_REASONS = Object.freeze({
   CONTROL_UNAVAILABLE: 'CONTROL_UNAVAILABLE',
   VEHICLE_CLASS_UNAVAILABLE: 'VEHICLE_CLASS_UNAVAILABLE',
   LEARNING_KEY_UNAVAILABLE: 'LEARNING_KEY_UNAVAILABLE',
+  PARAMETER_KEY_UNAVAILABLE: 'PARAMETER_KEY_UNAVAILABLE',
   CAMPAIGN_LOCKED: 'CAMPAIGN_LOCKED',
   ZONE_UNAVAILABLE: 'ZONE_UNAVAILABLE',
   OBJECTIVE_IMPOSSIBLE: 'OBJECTIVE_IMPOSSIBLE',
@@ -353,6 +490,12 @@ export const CHALLENGE_REASONS = Object.freeze({
   CALLER_SCORE_FIELD: 'CALLER_SCORE_FIELD',
   OBSERVATION_LIMIT: 'OBSERVATION_LIMIT',
   UNSUPPORTED_OBSERVATION: 'UNSUPPORTED_OBSERVATION',
+  UNKNOWN_PARAMETER_KEY: 'UNKNOWN_PARAMETER_KEY',
+  UNSUPPORTED_PARAMETER_KEY: 'UNSUPPORTED_PARAMETER_KEY',
+  UNIT_MISMATCH: 'UNIT_MISMATCH',
+  THRESHOLD_KEY_MISMATCH: 'THRESHOLD_KEY_MISMATCH',
+  THRESHOLD_DEFAULT_MISMATCH: 'THRESHOLD_DEFAULT_MISMATCH',
+  THRESHOLD_OUT_OF_RANGE: 'THRESHOLD_OUT_OF_RANGE',
 });
 
 export const CHALLENGE_EXPLANATION_CODES = Object.freeze({
@@ -396,6 +539,38 @@ export const CHALLENGE_EXPLANATION_CODES = Object.freeze({
   PROFILE_DUPLICATE: 'PROFILE_DUPLICATE',
   PROFILE_IRRELEVANT_KEY: 'PROFILE_IRRELEVANT_KEY',
   PROFILE_NO_CHANGE: 'PROFILE_NO_CHANGE',
+  V2_SAMPLE_OUTSIDE_DECLARED_ZONE: 'V2_SAMPLE_OUTSIDE_DECLARED_ZONE',
+  V2_SAMPLE_NOT_APPLICABLE: 'V2_SAMPLE_NOT_APPLICABLE',
+  V2_PEDESTRIAN_CLEARANCE_COMPLIANT: 'V2_PEDESTRIAN_CLEARANCE_COMPLIANT',
+  V2_PEDESTRIAN_CLEARANCE_VIOLATION: 'V2_PEDESTRIAN_CLEARANCE_VIOLATION',
+  V2_CROSSWALK_APPROACH_COMPLIANT: 'V2_CROSSWALK_APPROACH_COMPLIANT',
+  V2_CROSSWALK_APPROACH_VIOLATION: 'V2_CROSSWALK_APPROACH_VIOLATION',
+  V2_PEDESTRIAN_YIELD_RECORDED: 'V2_PEDESTRIAN_YIELD_RECORDED',
+  V2_PEDESTRIAN_YIELD_MISSED: 'V2_PEDESTRIAN_YIELD_MISSED',
+  V2_HAZARD_REACTION_COMPLIANT: 'V2_HAZARD_REACTION_COMPLIANT',
+  V2_HAZARD_REACTION_VIOLATION: 'V2_HAZARD_REACTION_VIOLATION',
+  V2_OBSTACLE_CLEARANCE_COMPLIANT: 'V2_OBSTACLE_CLEARANCE_COMPLIANT',
+  V2_OBSTACLE_CLEARANCE_VIOLATION: 'V2_OBSTACLE_CLEARANCE_VIOLATION',
+  V2_EMERGENCY_BRAKE_COMPLIANT: 'V2_EMERGENCY_BRAKE_COMPLIANT',
+  V2_EMERGENCY_BRAKE_VIOLATION: 'V2_EMERGENCY_BRAKE_VIOLATION',
+  V2_REROUTE_WAIT_COMPLIANT: 'V2_REROUTE_WAIT_COMPLIANT',
+  V2_REROUTE_WAIT_VIOLATION: 'V2_REROUTE_WAIT_VIOLATION',
+  V2_RECOVERY_DURATION_COMPLIANT: 'V2_RECOVERY_DURATION_COMPLIANT',
+  V2_RECOVERY_DURATION_VIOLATION: 'V2_RECOVERY_DURATION_VIOLATION',
+  V2_ROUTE_TURN_SAMPLE_COMPLIANT: 'V2_ROUTE_TURN_SAMPLE_COMPLIANT',
+  V2_ROUTE_TURN_SAMPLE_VIOLATION: 'V2_ROUTE_TURN_SAMPLE_VIOLATION',
+  V2_YELLOW_STOP_RECORDED: 'V2_YELLOW_STOP_RECORDED',
+  V2_YELLOW_STOP_MISSED: 'V2_YELLOW_STOP_MISSED',
+  V2_GREEN_LAUNCH_COMPLIANT: 'V2_GREEN_LAUNCH_COMPLIANT',
+  V2_GREEN_LAUNCH_VIOLATION: 'V2_GREEN_LAUNCH_VIOLATION',
+  V2_ALLWAY_WAIT_COMPLIANT: 'V2_ALLWAY_WAIT_COMPLIANT',
+  V2_ALLWAY_WAIT_VIOLATION: 'V2_ALLWAY_WAIT_VIOLATION',
+  V2_SERVICE_APPROACH_COMPLIANT: 'V2_SERVICE_APPROACH_COMPLIANT',
+  V2_SERVICE_APPROACH_VIOLATION: 'V2_SERVICE_APPROACH_VIOLATION',
+  V2_SERVICE_DWELL_COMPLIANT: 'V2_SERVICE_DWELL_COMPLIANT',
+  V2_SERVICE_DWELL_VIOLATION: 'V2_SERVICE_DWELL_VIOLATION',
+  V2_SERVICE_OCCUPIED_COMPLIANT: 'V2_SERVICE_OCCUPIED_COMPLIANT',
+  V2_SERVICE_OCCUPIED_VIOLATION: 'V2_SERVICE_OCCUPIED_VIOLATION',
 });
 
 export const CHALLENGE_LIMITS = Object.freeze({
@@ -625,6 +800,42 @@ function throwValidation(message, reason, field) {
   throw new ChallengeValidationError(message, reason, field);
 }
 
+/**
+ * Register the V2 catalog adapter used by V2 challenge validation, planning
+ * and evaluation. Called explicitly by `src/sim/challenges-v2.js` with real
+ * V2 catalog/key coverage lookups. Pure data injection; no store/timer/DOM.
+ */
+export function registerChallengeV2Extension(extension) {
+  if (extension === null || typeof extension !== 'object' || Array.isArray(extension)) {
+    throw new ChallengeValidationError('invalid V2 challenge extension', REASONS.INVALID_OPTIONS, 'extension');
+  }
+  const getDefinition = extension.getDefinition;
+  const isReservedKey = extension.isReservedKey;
+  const coveredKeys = extension.coveredKeys;
+  if (typeof getDefinition !== 'function' || typeof isReservedKey !== 'function'
+    || !Array.isArray(coveredKeys) || coveredKeys.length === 0) {
+    throw new ChallengeValidationError('invalid V2 challenge extension', REASONS.INVALID_OPTIONS, 'extension');
+  }
+  const normalizedCovered = [];
+  const coveredKeySet = new Set();
+  for (let index = 0; index < coveredKeys.length; index += 1) {
+    const key = coveredKeys[index];
+    if (typeof key !== 'string' || key.length === 0 || coveredKeySet.has(key)) {
+      throw new ChallengeValidationError('invalid V2 challenge extension', REASONS.INVALID_OPTIONS, 'coveredKeys');
+    }
+    coveredKeySet.add(key);
+    normalizedCovered.push(key);
+  }
+  v2Extension = Object.freeze({
+    getDefinition,
+    isReservedKey,
+    coveredKeys: Object.freeze(normalizedCovered),
+    coveredKeySet,
+  });
+  v2EvaluatorDescriptorCache.clear();
+  return true;
+}
+
 /* -------------------------------------------------------------------------- */
 /* Canonical JSON, hashing                                                    */
 /* -------------------------------------------------------------------------- */
@@ -693,9 +904,135 @@ function allowedObservationKinds(plan) {
       return ['ZONE_ENTERED', 'FULL_STOP', 'INCIDENT', 'DEADLINE_EXPIRED'];
     case CHALLENGE_OBJECTIVE_KINDS.LEARNING:
       return ['PROFILE_ACTIVATE', 'INCIDENT', 'DEADLINE_EXPIRED'];
+    case CHALLENGE_V2_OBJECTIVE_KINDS.PEDESTRIAN:
+      return ['PEDESTRIAN_INTERACTION', 'INCIDENT', 'DEADLINE_EXPIRED'];
+    case CHALLENGE_V2_OBJECTIVE_KINDS.HAZARD:
+      return ['HAZARD_SAMPLE', 'INCIDENT', 'DEADLINE_EXPIRED'];
+    case CHALLENGE_V2_OBJECTIVE_KINDS.ROUTING:
+      return ['ROUTE_SAMPLE', 'INCIDENT', 'DEADLINE_EXPIRED'];
+    case CHALLENGE_V2_OBJECTIVE_KINDS.SIGNAL:
+      return ['SIGNAL_SAMPLE', 'INCIDENT', 'DEADLINE_EXPIRED'];
+    case CHALLENGE_V2_OBJECTIVE_KINDS.SERVICE:
+      return ['SERVICE_STOP_SAMPLE', 'INCIDENT', 'DEADLINE_EXPIRED'];
     default:
       return [];
   }
+}
+
+const V2_OBS = CHALLENGE_V2_OBSERVATION_KINDS;
+const V2_KIND = CHALLENGE_V2_OBJECTIVE_KINDS;
+const V2_EVID = CHALLENGE_V2_EVALUATOR_IDS;
+
+const V2_EVALUATOR_BASE = Object.freeze({
+  [V2_EVID.PEDESTRIAN_CLEARANCE]: Object.freeze({
+    evaluatorId: V2_EVID.PEDESTRIAN_CLEARANCE,
+    objectiveKind: V2_KIND.PEDESTRIAN,
+    thresholdKey: 'pedestrian_clearance',
+    observationKind: V2_OBS.PEDESTRIAN_INTERACTION,
+  }),
+  [V2_EVID.CROSSWALK_APPROACH]: Object.freeze({
+    evaluatorId: V2_EVID.CROSSWALK_APPROACH,
+    objectiveKind: V2_KIND.PEDESTRIAN,
+    thresholdKey: 'crosswalk_approach_speed',
+    observationKind: V2_OBS.PEDESTRIAN_INTERACTION,
+  }),
+  [V2_EVID.PEDESTRIAN_YIELD]: Object.freeze({
+    evaluatorId: V2_EVID.PEDESTRIAN_YIELD,
+    objectiveKind: V2_KIND.PEDESTRIAN,
+    thresholdKey: 'pedestrian_yield_probability',
+    observationKind: V2_OBS.PEDESTRIAN_INTERACTION,
+  }),
+  [V2_EVID.HAZARD_REACTION]: Object.freeze({
+    evaluatorId: V2_EVID.HAZARD_REACTION,
+    objectiveKind: V2_KIND.HAZARD,
+    thresholdKey: 'hazard_reaction_delay',
+    observationKind: V2_OBS.HAZARD_SAMPLE,
+  }),
+  [V2_EVID.OBSTACLE_CLEARANCE]: Object.freeze({
+    evaluatorId: V2_EVID.OBSTACLE_CLEARANCE,
+    objectiveKind: V2_KIND.HAZARD,
+    thresholdKey: 'obstacle_clearance',
+    observationKind: V2_OBS.HAZARD_SAMPLE,
+  }),
+  [V2_EVID.EMERGENCY_BRAKE]: Object.freeze({
+    evaluatorId: V2_EVID.EMERGENCY_BRAKE,
+    objectiveKind: V2_KIND.HAZARD,
+    thresholdKey: 'emergency_brake_intensity',
+    observationKind: V2_OBS.HAZARD_SAMPLE,
+  }),
+  [V2_EVID.REROUTE_PATIENCE]: Object.freeze({
+    evaluatorId: V2_EVID.REROUTE_PATIENCE,
+    objectiveKind: V2_KIND.ROUTING,
+    thresholdKey: 'reroute_patience',
+    observationKind: V2_OBS.ROUTE_SAMPLE,
+  }),
+  [V2_EVID.REVERSE_RECOVERY]: Object.freeze({
+    evaluatorId: V2_EVID.REVERSE_RECOVERY,
+    objectiveKind: V2_KIND.ROUTING,
+    thresholdKey: 'reverse_recovery_duration',
+    observationKind: V2_OBS.ROUTE_SAMPLE,
+  }),
+  [V2_EVID.ROUTE_TURN_PENALTY]: Object.freeze({
+    evaluatorId: V2_EVID.ROUTE_TURN_PENALTY,
+    objectiveKind: V2_KIND.ROUTING,
+    thresholdKey: 'route_turn_penalty',
+    observationKind: V2_OBS.ROUTE_SAMPLE,
+  }),
+  [V2_EVID.YELLOW_STOP]: Object.freeze({
+    evaluatorId: V2_EVID.YELLOW_STOP,
+    objectiveKind: V2_KIND.SIGNAL,
+    thresholdKey: 'yellow_stop_probability',
+    observationKind: V2_OBS.SIGNAL_SAMPLE,
+  }),
+  [V2_EVID.GREEN_LAUNCH]: Object.freeze({
+    evaluatorId: V2_EVID.GREEN_LAUNCH,
+    objectiveKind: V2_KIND.SIGNAL,
+    thresholdKey: 'green_launch_acceleration',
+    observationKind: V2_OBS.SIGNAL_SAMPLE,
+  }),
+  [V2_EVID.ALLWAY_STOP]: Object.freeze({
+    evaluatorId: V2_EVID.ALLWAY_STOP,
+    objectiveKind: V2_KIND.SIGNAL,
+    thresholdKey: 'allway_stop_patience',
+    observationKind: V2_OBS.SIGNAL_SAMPLE,
+  }),
+  [V2_EVID.PICKUP_APPROACH]: Object.freeze({
+    evaluatorId: V2_EVID.PICKUP_APPROACH,
+    objectiveKind: V2_KIND.SERVICE,
+    thresholdKey: 'pickup_approach_speed',
+    observationKind: V2_OBS.SERVICE_STOP_SAMPLE,
+  }),
+  [V2_EVID.PICKUP_DWELL]: Object.freeze({
+    evaluatorId: V2_EVID.PICKUP_DWELL,
+    objectiveKind: V2_KIND.SERVICE,
+    thresholdKey: 'pickup_dwell_time',
+    observationKind: V2_OBS.SERVICE_STOP_SAMPLE,
+  }),
+  [V2_EVID.OCCUPIED_ACCELERATION]: Object.freeze({
+    evaluatorId: V2_EVID.OCCUPIED_ACCELERATION,
+    objectiveKind: V2_KIND.SERVICE,
+    thresholdKey: 'occupied_acceleration_scale',
+    observationKind: V2_OBS.SERVICE_STOP_SAMPLE,
+  }),
+});
+
+function makeV2EvaluatorDescriptor(base) {
+  const definition = v2GetDefinition(base.thresholdKey);
+  return Object.freeze({
+    evaluatorId: base.evaluatorId,
+    objectiveKind: base.objectiveKind,
+    targetUnit: 'SAMPLES',
+    targetBasis: 'FREE',
+    plannedZoneCount: () => 1,
+    zoneTypes: Object.freeze([CHALLENGE_ZONE_TYPES.SERVICE]),
+    thresholdKey: base.thresholdKey,
+    thresholdUnit: definition ? definition.unit : null,
+    dialogueObservations: Object.freeze({
+      progress: Object.freeze([base.observationKind]),
+      success: Object.freeze([base.observationKind]),
+      failure: Object.freeze([base.observationKind, 'DEADLINE_EXPIRED', 'INCIDENT']),
+    }),
+  });
 }
 
 const EVALUATORS = Object.freeze({
@@ -813,8 +1150,16 @@ const EVALUATORS = Object.freeze({
 
 function getEvaluator(evaluatorId) {
   if (typeof evaluatorId !== 'string') return null;
-  if (!Object.prototype.hasOwnProperty.call(EVALUATORS, evaluatorId)) return null;
-  return EVALUATORS[evaluatorId];
+  if (Object.prototype.hasOwnProperty.call(EVALUATORS, evaluatorId)) {
+    return EVALUATORS[evaluatorId];
+  }
+  if (!V2_EVALUATOR_ID_SET.has(evaluatorId)) return null;
+  const cached = v2EvaluatorDescriptorCache.get(evaluatorId);
+  if (cached !== undefined) return cached;
+  const base = V2_EVALUATOR_BASE[evaluatorId];
+  const descriptor = makeV2EvaluatorDescriptor(base);
+  if (v2Extension !== null) v2EvaluatorDescriptorCache.set(evaluatorId, descriptor);
+  return descriptor;
 }
 
 /**
@@ -824,7 +1169,7 @@ function getEvaluator(evaluatorId) {
 export function challengeEvaluatorInfo(evaluatorId) {
   const descriptor = getEvaluator(evaluatorId);
   if (!descriptor) return null;
-  return deepFreeze({
+  const info = {
     evaluatorId: descriptor.evaluatorId,
     objectiveKind: descriptor.objectiveKind,
     targetUnit: descriptor.targetUnit,
@@ -835,7 +1180,12 @@ export function challengeEvaluatorInfo(evaluatorId) {
       success: [...descriptor.dialogueObservations.success],
       failure: [...descriptor.dialogueObservations.failure],
     },
-  });
+  };
+  if (descriptor.thresholdKey !== undefined) {
+    info.thresholdKey = descriptor.thresholdKey;
+    info.thresholdUnit = descriptor.thresholdUnit;
+  }
+  return deepFreeze(info);
 }
 
 /* -------------------------------------------------------------------------- */
@@ -897,6 +1247,15 @@ function parsePrerequisiteString(value, path) {
       if (!isBoundedString(argument, 128)) return refuse(REASONS.INVALID_PREREQUISITE, path);
       parsed = { prefix, value: argument };
       break;
+    case 'PARAMETER_KEY': {
+      const definition = v2GetDefinition(argument);
+      if (!definition) return refuse(REASONS.UNKNOWN_PARAMETER_KEY, path);
+      if (!v2IsReservedKey(argument) || !v2IsCoveredKey(argument)) {
+        return refuse(REASONS.UNSUPPORTED_PARAMETER_KEY, path);
+      }
+      parsed = { prefix, value: argument };
+      break;
+    }
     default:
       return refuse(REASONS.UNKNOWN_PREREQUISITE, path);
   }
@@ -962,6 +1321,34 @@ function parseZonesSpec(raw, path) {
   });
 }
 
+function parseV2ThresholdCriteria(fields, path) {
+  const thresholdKey = fields.get('thresholdKey');
+  if (typeof thresholdKey !== 'string' || thresholdKey.length === 0) {
+    return refuse(REASONS.UNKNOWN_PARAMETER_KEY, `${path}.thresholdKey`);
+  }
+  const definition = v2GetDefinition(thresholdKey);
+  if (!definition) return refuse(REASONS.UNKNOWN_PARAMETER_KEY, `${path}.thresholdKey`);
+  if (!v2IsReservedKey(thresholdKey) || !v2IsCoveredKey(thresholdKey)) {
+    return refuse(REASONS.UNSUPPORTED_PARAMETER_KEY, `${path}.thresholdKey`);
+  }
+  const thresholdUnit = fields.get('thresholdUnit');
+  if (typeof thresholdUnit !== 'string' || thresholdUnit !== definition.unit) {
+    return refuse(REASONS.UNIT_MISMATCH, `${path}.thresholdUnit`);
+  }
+  const thresholdDefault = fields.get('thresholdDefault');
+  if (!isFiniteNumber(thresholdDefault)
+    || Math.abs(thresholdDefault - definition.default) > EPSILON) {
+    return refuse(REASONS.THRESHOLD_DEFAULT_MISMATCH, `${path}.thresholdDefault`);
+  }
+  return allow({
+    criteria: deepFreeze({
+      thresholdKey,
+      thresholdUnit: definition.unit,
+      thresholdDefault: cleanZero(definition.default),
+    }),
+  });
+}
+
 function parseCriteria(raw, path, objectiveKind) {
   const inspected = inspectPlainRecord(raw);
   if (!inspected.ok) {
@@ -970,6 +1357,15 @@ function parseCriteria(raw, path, objectiveKind) {
       : inspected.reason, joinField(path, inspected.field));
   }
   const fields = inspected.fields;
+  if (isV2ObjectiveKind(objectiveKind)) {
+    const allowed = checkAllowedFields(inspected, ['thresholdKey', 'thresholdUnit', 'thresholdDefault']);
+    if (!allowed.ok) return refuse(allowed.reason, joinField(path, allowed.field));
+    const required = checkRequiredFields(inspected, ['thresholdKey', 'thresholdUnit', 'thresholdDefault']);
+    if (!required.ok) return refuse(required.reason, joinField(path, required.field));
+    const parsed = parseV2ThresholdCriteria(fields, path);
+    if (!parsed.ok) return parsed;
+    return parsed;
+  }
   if (objectiveKind === CHALLENGE_OBJECTIVE_KINDS.TIMED_DROPOFF) {
     const allowed = checkAllowedFields(inspected, ['requiresComfort', 'comfortSource']);
     if (!allowed.ok) return refuse(allowed.reason, joinField(path, allowed.field));
@@ -1372,10 +1768,15 @@ function parseParameterRanges(raw, path, objectiveKind, criteria, zonesSpec, eva
   if (inspected.names.length > CHALLENGE_LIMITS.maxParameterRanges) {
     return refuse(REASONS.INVALID_PARAMETER_RANGES, path);
   }
+  const isV2 = isV2ObjectiveKind(objectiveKind);
+  if (isV2) allowedKeys.push('threshold');
   const allowed = checkAllowedFields(inspected, allowedKeys);
   if (!allowed.ok) return refuse(allowed.reason, joinField(path, allowed.field));
   const required = checkRequiredFields(inspected, ['target', 'durationTicks', 'deadlineMarginTicks', 'incidentBudget']);
   if (!required.ok) return refuse(REASONS.MISSING_FIELD, joinField(path, required.field));
+  if (isV2 && (!inspected.fields.has('threshold') || inspected.fields.get('threshold') === undefined)) {
+    return refuse(REASONS.MISSING_FIELD, joinField(path, 'threshold'));
+  }
   const fields = inspected.fields;
   const ranges = {};
 
@@ -1416,6 +1817,7 @@ function parseParameterRanges(raw, path, objectiveKind, criteria, zonesSpec, eva
   }
 
   const targetRule = (() => {
+    if (isV2) return ranges.target.min >= 1;
     switch (objectiveKind) {
       case CHALLENGE_OBJECTIVE_KINDS.TIMED_DROPOFF:
         return ranges.target.min === 1 && ranges.target.max === 1;
@@ -1438,6 +1840,27 @@ function parseParameterRanges(raw, path, objectiveKind, criteria, zonesSpec, eva
     }
   })();
   if (!targetRule) return refuse(REASONS.INVALID_TARGET_RANGE, `${path}.target`);
+
+  if (isV2) {
+    const definition = v2GetDefinition(criteria.thresholdKey);
+    if (!definition) return refuse(REASONS.UNKNOWN_PARAMETER_KEY, `${path}.threshold`);
+    if (criteria.thresholdUnit !== definition.unit) {
+      return refuse(REASONS.UNIT_MISMATCH, `${path}.threshold`);
+    }
+    const threshold = parseFloatRange(fields.get('threshold'), `${path}.threshold`, {
+      min: -Infinity, max: Infinity,
+    });
+    if (!threshold.ok) return refuse(threshold.reason, threshold.field);
+    if (threshold.range.min + EPSILON < definition.min
+      || threshold.range.max - EPSILON > definition.max) {
+      return refuse(REASONS.THRESHOLD_OUT_OF_RANGE, `${path}.threshold`);
+    }
+    if (criteria.thresholdDefault + EPSILON < threshold.range.min
+      || criteria.thresholdDefault - EPSILON > threshold.range.max) {
+      return refuse(REASONS.THRESHOLD_DEFAULT_MISMATCH, `${path}.threshold`);
+    }
+    ranges.threshold = threshold.range;
+  }
 
   if (needsComfort) {
     const accel = parseFloatRange(fields.get('maxAccelerationMps2'), `${path}.maxAccelerationMps2`, {
@@ -1583,13 +2006,6 @@ export function validateChallengeTemplate(raw, options = {}) {
   if (typeof family !== 'string' || !isBoundedString(family, 64)) {
     return refuse(REASONS.INVALID_FAMILY, 'family');
   }
-  if (!FAMILY_ID_SET.has(family) && !extraFamilies.has(family)) {
-    return refuse(REASONS.UNKNOWN_FAMILY, 'family');
-  }
-  const sessionResult = parseSessionKinds(fields.get('sessionKinds'), 'sessionKinds');
-  if (!sessionResult.ok) return sessionResult;
-  const sessionKinds = sessionResult.sessionKinds;
-
   const objectiveKind = fields.get('objectiveKind');
   if (typeof objectiveKind !== 'string' || objectiveKind.length === 0) {
     return refuse(REASONS.INVALID_OBJECTIVE_KIND, 'objectiveKind');
@@ -1597,6 +2013,19 @@ export function validateChallengeTemplate(raw, options = {}) {
   if (!OBJECTIVE_KIND_SET.has(objectiveKind)) {
     return refuse(REASONS.UNKNOWN_OBJECTIVE_KIND, 'objectiveKind');
   }
+  const v2Kind = isV2ObjectiveKind(objectiveKind);
+  if (!FAMILY_ID_SET.has(family) && !extraFamilies.has(family)) {
+    if (!(v2Kind && family === V2_FAMILY_BY_OBJECTIVE_KIND[objectiveKind])) {
+      if (v2Kind && V2_FAMILY_ID_SET.has(family)) {
+        return refuse(REASONS.INVALID_FAMILY, 'family');
+      }
+      return refuse(REASONS.UNKNOWN_FAMILY, 'family');
+    }
+  }
+  const sessionResult = parseSessionKinds(fields.get('sessionKinds'), 'sessionKinds');
+  if (!sessionResult.ok) return sessionResult;
+  const sessionKinds = sessionResult.sessionKinds;
+
   const evaluatorId = fields.get('evaluatorId');
   if (!isBoundedString(evaluatorId, 128)) {
     return refuse(REASONS.UNKNOWN_EVALUATOR, 'evaluatorId');
@@ -1634,6 +2063,14 @@ export function validateChallengeTemplate(raw, options = {}) {
   const criteriaResult = parseCriteria(fields.get('criteria'), 'criteria', objectiveKind);
   if (!criteriaResult.ok) return criteriaResult;
   const criteria = criteriaResult.criteria;
+  if (v2Kind) {
+    if (evaluator.thresholdKey !== criteria.thresholdKey) {
+      return refuse(REASONS.THRESHOLD_KEY_MISMATCH, 'criteria.thresholdKey');
+    }
+    if (evaluator.thresholdUnit !== criteria.thresholdUnit) {
+      return refuse(REASONS.UNIT_MISMATCH, 'criteria.thresholdUnit');
+    }
+  }
 
   const prerequisitesResult = parsePrerequisites(fields.get('prerequisites'), 'prerequisites');
   if (!prerequisitesResult.ok) return prerequisitesResult;
@@ -1647,10 +2084,29 @@ export function validateChallengeTemplate(raw, options = {}) {
     if (entry.prefix === 'ZONE' && entry.value !== zonesSpec.zoneType) {
       return refuse(REASONS.ZONE_PREREQUISITE_MISMATCH, `prerequisites[${index}]`);
     }
+    if (!v2Kind && entry.prefix === 'CAPABILITY' && !V1_CAPABILITY_VALUE_SET.has(entry.value)) {
+      return refuse(REASONS.UNKNOWN_CAPABILITY, `prerequisites[${index}]`);
+    }
   }
   const zonePrerequisites = parsedPrerequisites.filter((entry) => entry.prefix === 'ZONE');
   if (zonePrerequisites.length !== 1) {
     return refuse(REASONS.ZONE_PREREQUISITE_MISMATCH, 'prerequisites');
+  }
+  const parameterKeyEntries = parsedPrerequisites.filter((entry) => entry.prefix === 'PARAMETER_KEY');
+  if (v2Kind) {
+    if (parameterKeyEntries.length !== 1) {
+      return refuse(REASONS.INVALID_PREREQUISITES, 'prerequisites');
+    }
+    if (parameterKeyEntries[0].value !== criteria.thresholdKey) {
+      return refuse(REASONS.THRESHOLD_KEY_MISMATCH, 'prerequisites');
+    }
+    const requiredV2Capability = V2_CAPABILITY_BY_OBJECTIVE_KIND[objectiveKind];
+    if (!parsedPrerequisites.some((entry) => entry.prefix === 'CAPABILITY'
+      && entry.value === requiredV2Capability)) {
+      return refuse(REASONS.INVALID_PREREQUISITES, 'prerequisites');
+    }
+  } else if (parameterKeyEntries.length !== 0) {
+    return refuse(REASONS.INVALID_PREREQUISITES, 'prerequisites');
   }
   const learningKeyEntries = parsedPrerequisites.filter((entry) => entry.prefix === 'LEARNING_KEY');
   if (objectiveKind === CHALLENGE_OBJECTIVE_KINDS.LEARNING) {
@@ -1864,8 +2320,17 @@ function buildCatalog(rawInput, options, throwOnError) {
     templates.push(template);
   }
   const presentFamilies = new Set(templates.map((template) => template.family));
-  for (const family of CHALLENGE_FAMILY_IDS) {
-    if (!presentFamilies.has(family)) return fail(REASONS.MISSING_FAMILY, 'templates');
+  const hasV1Family = templates.some((template) => FAMILY_ID_SET.has(template.family));
+  const hasV2Objective = templates.some((template) => isV2ObjectiveKind(template.objectiveKind));
+  if (hasV1Family || !hasV2Objective) {
+    for (const family of CHALLENGE_FAMILY_IDS) {
+      if (!presentFamilies.has(family)) return fail(REASONS.MISSING_FAMILY, 'templates');
+    }
+  }
+  if (hasV2Objective) {
+    for (const family of CHALLENGE_V2_FAMILY_IDS) {
+      if (!presentFamilies.has(family)) return fail(REASONS.MISSING_FAMILY, 'templates');
+    }
   }
   templates.sort((a, b) => compareCodeUnits(a.templateId, b.templateId));
   const byTemplateId = new Map(templates.map((template) => [template.templateId, template]));
@@ -2408,6 +2873,21 @@ const OBSERVATION_FIELDS = Object.freeze({
   COMFORT_SAMPLE: Object.freeze(['kind', 'tick', 'accelerationMps2', 'jerkMps3', 'passengerAboard']),
   DEADLINE_EXPIRED: Object.freeze(['kind', 'tick']),
   INCIDENT: Object.freeze(['kind', 'tick', 'incidentId']),
+  PEDESTRIAN_INTERACTION: Object.freeze([
+    'kind', 'tick', 'zoneId', 'pedestrianId', 'clearanceM', 'speedMps', 'yieldObserved',
+  ]),
+  HAZARD_SAMPLE: Object.freeze([
+    'kind', 'tick', 'zoneId', 'hazardId', 'reactionDelayS', 'clearanceM', 'brakeIntensity',
+  ]),
+  ROUTE_SAMPLE: Object.freeze([
+    'kind', 'tick', 'zoneId', 'routeId', 'phase', 'waitS', 'durationS', 'turnCount', 'travelTimeS',
+  ]),
+  SIGNAL_SAMPLE: Object.freeze([
+    'kind', 'tick', 'zoneId', 'signalId', 'state', 'stopped', 'launchAccelerationMps2', 'waitS',
+  ]),
+  SERVICE_STOP_SAMPLE: Object.freeze([
+    'kind', 'tick', 'zoneId', 'stopId', 'phase', 'speedMps', 'dwellS', 'accelScale',
+  ]),
 });
 
 const OBSERVATION_REQUIRED_FIELDS = Object.freeze({
@@ -2427,6 +2907,21 @@ const OBSERVATION_REQUIRED_FIELDS = Object.freeze({
   COMFORT_SAMPLE: Object.freeze(['kind', 'tick', 'accelerationMps2', 'jerkMps3']),
   DEADLINE_EXPIRED: Object.freeze(['kind', 'tick']),
   INCIDENT: Object.freeze(['kind', 'tick', 'incidentId']),
+  PEDESTRIAN_INTERACTION: Object.freeze([
+    'kind', 'tick', 'zoneId', 'pedestrianId', 'clearanceM', 'speedMps', 'yieldObserved',
+  ]),
+  HAZARD_SAMPLE: Object.freeze([
+    'kind', 'tick', 'zoneId', 'hazardId', 'reactionDelayS', 'clearanceM', 'brakeIntensity',
+  ]),
+  ROUTE_SAMPLE: Object.freeze([
+    'kind', 'tick', 'zoneId', 'routeId', 'phase', 'waitS', 'durationS', 'turnCount', 'travelTimeS',
+  ]),
+  SIGNAL_SAMPLE: Object.freeze([
+    'kind', 'tick', 'zoneId', 'signalId', 'state', 'stopped', 'launchAccelerationMps2', 'waitS',
+  ]),
+  SERVICE_STOP_SAMPLE: Object.freeze([
+    'kind', 'tick', 'zoneId', 'stopId', 'phase', 'speedMps', 'dwellS', 'accelScale',
+  ]),
 });
 
 function validateObservationNumber(value, path, { min = -Infinity, max = Infinity, minExclusive = false } = {}) {
@@ -2662,6 +3157,143 @@ export function validateChallengeObservation(raw) {
       normalized = { kind, tick, incidentId };
       break;
     }
+    case CHALLENGE_V2_OBSERVATION_KINDS.PEDESTRIAN_INTERACTION: {
+      const zoneId = fields.get('zoneId');
+      const pedestrianId = fields.get('pedestrianId');
+      if (!isBoundedString(zoneId, CHALLENGE_LIMITS.zoneIdCodeUnits)) {
+        return refuse(REASONS.INVALID_OBSERVATION, 'zoneId');
+      }
+      if (!isBoundedString(pedestrianId, CHALLENGE_LIMITS.identityCodeUnits)) {
+        return refuse(REASONS.INVALID_OBSERVATION, 'pedestrianId');
+      }
+      const clearance = validateObservationNumber(fields.get('clearanceM'), 'clearanceM', { min: 0, max: 1e6 });
+      if (!clearance.ok) return clearance;
+      const speed = validateObservationNumber(fields.get('speedMps'), 'speedMps', { min: 0, max: 150 });
+      if (!speed.ok) return speed;
+      const yieldObserved = fields.get('yieldObserved');
+      if (typeof yieldObserved !== 'boolean') {
+        return refuse(REASONS.INVALID_OBSERVATION, 'yieldObserved');
+      }
+      normalized = {
+        kind, tick, zoneId, pedestrianId,
+        clearanceM: clearance.value,
+        speedMps: speed.value,
+        yieldObserved,
+      };
+      break;
+    }
+    case CHALLENGE_V2_OBSERVATION_KINDS.HAZARD_SAMPLE: {
+      const zoneId = fields.get('zoneId');
+      const hazardId = fields.get('hazardId');
+      if (!isBoundedString(zoneId, CHALLENGE_LIMITS.zoneIdCodeUnits)) {
+        return refuse(REASONS.INVALID_OBSERVATION, 'zoneId');
+      }
+      if (!isBoundedString(hazardId, CHALLENGE_LIMITS.identityCodeUnits)) {
+        return refuse(REASONS.INVALID_OBSERVATION, 'hazardId');
+      }
+      const delay = validateObservationNumber(fields.get('reactionDelayS'), 'reactionDelayS', { min: 0, max: 3600 });
+      if (!delay.ok) return delay;
+      const clearance = validateObservationNumber(fields.get('clearanceM'), 'clearanceM', { min: 0, max: 1e6 });
+      if (!clearance.ok) return clearance;
+      const brake = validateObservationNumber(fields.get('brakeIntensity'), 'brakeIntensity', { min: 0, max: 1 });
+      if (!brake.ok) return brake;
+      normalized = {
+        kind, tick, zoneId, hazardId,
+        reactionDelayS: delay.value,
+        clearanceM: clearance.value,
+        brakeIntensity: brake.value,
+      };
+      break;
+    }
+    case CHALLENGE_V2_OBSERVATION_KINDS.ROUTE_SAMPLE: {
+      const zoneId = fields.get('zoneId');
+      const routeId = fields.get('routeId');
+      if (!isBoundedString(zoneId, CHALLENGE_LIMITS.zoneIdCodeUnits)) {
+        return refuse(REASONS.INVALID_OBSERVATION, 'zoneId');
+      }
+      if (!isBoundedString(routeId, CHALLENGE_LIMITS.identityCodeUnits)) {
+        return refuse(REASONS.INVALID_OBSERVATION, 'routeId');
+      }
+      const phase = fields.get('phase');
+      if (phase !== 'ROUTE' && phase !== 'REROUTE' && phase !== 'RECOVERY') {
+        return refuse(REASONS.INVALID_OBSERVATION, 'phase');
+      }
+      const wait = validateObservationNumber(fields.get('waitS'), 'waitS', { min: 0, max: 1e6 });
+      if (!wait.ok) return wait;
+      const duration = validateObservationNumber(fields.get('durationS'), 'durationS', { min: 0, max: 1e6 });
+      if (!duration.ok) return duration;
+      const turnCount = fields.get('turnCount');
+      if (!isPositiveSafeInteger(turnCount) || turnCount > 1000) {
+        return refuse(REASONS.INVALID_OBSERVATION, 'turnCount');
+      }
+      const travelTime = validateObservationNumber(fields.get('travelTimeS'), 'travelTimeS', {
+        min: 0, max: 1e6,
+      });
+      if (!travelTime.ok) return travelTime;
+      normalized = {
+        kind, tick, zoneId, routeId, phase,
+        waitS: wait.value,
+        durationS: duration.value,
+        turnCount,
+        travelTimeS: travelTime.value,
+      };
+      break;
+    }
+    case CHALLENGE_V2_OBSERVATION_KINDS.SIGNAL_SAMPLE: {
+      const zoneId = fields.get('zoneId');
+      const signalId = fields.get('signalId');
+      if (!isBoundedString(zoneId, CHALLENGE_LIMITS.zoneIdCodeUnits)) {
+        return refuse(REASONS.INVALID_OBSERVATION, 'zoneId');
+      }
+      if (!isBoundedString(signalId, CHALLENGE_LIMITS.identityCodeUnits)) {
+        return refuse(REASONS.INVALID_OBSERVATION, 'signalId');
+      }
+      const state = fields.get('state');
+      if (state !== 'RED' && state !== 'YELLOW' && state !== 'GREEN' && state !== 'ALLWAY_STOP') {
+        return refuse(REASONS.INVALID_OBSERVATION, 'state');
+      }
+      const stopped = fields.get('stopped');
+      if (typeof stopped !== 'boolean') return refuse(REASONS.INVALID_OBSERVATION, 'stopped');
+      const acceleration = validateObservationNumber(
+        fields.get('launchAccelerationMps2'), 'launchAccelerationMps2', { min: 0, max: 100 },
+      );
+      if (!acceleration.ok) return acceleration;
+      const wait = validateObservationNumber(fields.get('waitS'), 'waitS', { min: 0, max: 1e6 });
+      if (!wait.ok) return wait;
+      normalized = {
+        kind, tick, zoneId, signalId, state, stopped,
+        launchAccelerationMps2: acceleration.value,
+        waitS: wait.value,
+      };
+      break;
+    }
+    case CHALLENGE_V2_OBSERVATION_KINDS.SERVICE_STOP_SAMPLE: {
+      const zoneId = fields.get('zoneId');
+      const stopId = fields.get('stopId');
+      if (!isBoundedString(zoneId, CHALLENGE_LIMITS.zoneIdCodeUnits)) {
+        return refuse(REASONS.INVALID_OBSERVATION, 'zoneId');
+      }
+      if (!isBoundedString(stopId, CHALLENGE_LIMITS.identityCodeUnits)) {
+        return refuse(REASONS.INVALID_OBSERVATION, 'stopId');
+      }
+      const phase = fields.get('phase');
+      if (phase !== 'APPROACH' && phase !== 'DWELL' && phase !== 'DEPART') {
+        return refuse(REASONS.INVALID_OBSERVATION, 'phase');
+      }
+      const speed = validateObservationNumber(fields.get('speedMps'), 'speedMps', { min: 0, max: 150 });
+      if (!speed.ok) return speed;
+      const dwell = validateObservationNumber(fields.get('dwellS'), 'dwellS', { min: 0, max: 86400 });
+      if (!dwell.ok) return dwell;
+      const accelScale = validateObservationNumber(fields.get('accelScale'), 'accelScale', { min: 0, max: 10 });
+      if (!accelScale.ok) return accelScale;
+      normalized = {
+        kind, tick, zoneId, stopId, phase,
+        speedMps: speed.value,
+        dwellS: dwell.value,
+        accelScale: accelScale.value,
+      };
+      break;
+    }
     default:
       return refuse(REASONS.INVALID_OBSERVATION, 'kind');
   }
@@ -2845,6 +3477,50 @@ function validatePlanThresholds(raw, objectiveKind) {
       }
       return allow({ thresholds: deepFreeze({ learningKey }) });
     }
+    case CHALLENGE_V2_OBJECTIVE_KINDS.PEDESTRIAN:
+    case CHALLENGE_V2_OBJECTIVE_KINDS.ROUTING:
+    case CHALLENGE_V2_OBJECTIVE_KINDS.SIGNAL:
+    case CHALLENGE_V2_OBJECTIVE_KINDS.HAZARD:
+    case CHALLENGE_V2_OBJECTIVE_KINDS.SERVICE: {
+      const allowed = checkAllowedFields(inspected, [
+        'thresholdKey', 'thresholdUnit', 'thresholdDefault', 'thresholdValue',
+      ]);
+      if (!allowed.ok) return refuse(allowed.reason, joinField('thresholds', allowed.field));
+      const required = checkRequiredFields(inspected, [
+        'thresholdKey', 'thresholdUnit', 'thresholdDefault', 'thresholdValue',
+      ]);
+      if (!required.ok) return refuse(required.reason, joinField('thresholds', required.field));
+      const thresholdKey = fields.get('thresholdKey');
+      const definition = typeof thresholdKey === 'string' ? v2GetDefinition(thresholdKey) : null;
+      if (!definition) return refuse(REASONS.UNKNOWN_PARAMETER_KEY, 'thresholds.thresholdKey');
+      if (!v2IsReservedKey(thresholdKey) || !v2IsCoveredKey(thresholdKey)) {
+        return refuse(REASONS.UNSUPPORTED_PARAMETER_KEY, 'thresholds.thresholdKey');
+      }
+      const thresholdUnit = fields.get('thresholdUnit');
+      if (typeof thresholdUnit !== 'string' || thresholdUnit !== definition.unit) {
+        return refuse(REASONS.UNIT_MISMATCH, 'thresholds.thresholdUnit');
+      }
+      const thresholdDefault = fields.get('thresholdDefault');
+      if (!isFiniteNumber(thresholdDefault)
+        || Math.abs(thresholdDefault - definition.default) > EPSILON) {
+        return refuse(REASONS.THRESHOLD_DEFAULT_MISMATCH, 'thresholds.thresholdDefault');
+      }
+      const thresholdValue = fields.get('thresholdValue');
+      if (!isFiniteNumber(thresholdValue)) {
+        return refuse(REASONS.INVALID_THRESHOLDS, 'thresholds.thresholdValue');
+      }
+      if (thresholdValue < definition.min - EPSILON || thresholdValue > definition.max + EPSILON) {
+        return refuse(REASONS.THRESHOLD_OUT_OF_RANGE, 'thresholds.thresholdValue');
+      }
+      return allow({
+        thresholds: deepFreeze({
+          thresholdKey,
+          thresholdUnit: definition.unit,
+          thresholdDefault: cleanZero(definition.default),
+          thresholdValue: cleanZero(thresholdValue),
+        }),
+      });
+    }
     default:
       return refuse(REASONS.INVALID_THRESHOLDS, 'thresholds');
   }
@@ -2917,6 +3593,13 @@ function validatePlanBody(raw, { requireDigest }) {
   const objectiveKind = fields.get('objectiveKind');
   if (typeof objectiveKind !== 'string' || !OBJECTIVE_KIND_SET.has(objectiveKind)) {
     return refuse(REASONS.INVALID_PLAN, 'objectiveKind');
+  }
+  if (isV2ObjectiveKind(objectiveKind)) {
+    if (family !== V2_FAMILY_BY_OBJECTIVE_KIND[objectiveKind]) {
+      return refuse(REASONS.INVALID_FAMILY, 'family');
+    }
+  } else if (V2_FAMILY_ID_SET.has(family)) {
+    return refuse(REASONS.INVALID_FAMILY, 'family');
   }
   const objectiveSignature = fields.get('objectiveSignature');
   if (typeof objectiveSignature !== 'string' || !OBJECTIVE_SIGNATURE_PATTERN.test(objectiveSignature)
@@ -3005,6 +3688,25 @@ function validatePlanBody(raw, { requireDigest }) {
   const thresholdsResult = validatePlanThresholds(fields.get('thresholds'), objectiveKind);
   if (!thresholdsResult.ok) return thresholdsResult;
   const thresholds = thresholdsResult.thresholds;
+  if (isV2ObjectiveKind(objectiveKind)) {
+    if (evaluator.thresholdKey !== thresholds.thresholdKey) {
+      return refuse(REASONS.THRESHOLD_KEY_MISMATCH, 'thresholds.thresholdKey');
+    }
+    if (evaluator.thresholdUnit !== thresholds.thresholdUnit) {
+      return refuse(REASONS.UNIT_MISMATCH, 'thresholds.thresholdUnit');
+    }
+    const parameterKeyEntries = parsedPrerequisites.filter((entry) => entry.prefix === 'PARAMETER_KEY');
+    if (parameterKeyEntries.length !== 1 || parameterKeyEntries[0].value !== thresholds.thresholdKey) {
+      return refuse(REASONS.THRESHOLD_KEY_MISMATCH, 'thresholds.thresholdKey');
+    }
+    const requiredV2Capability = V2_CAPABILITY_BY_OBJECTIVE_KIND[objectiveKind];
+    if (!parsedPrerequisites.some((entry) => entry.prefix === 'CAPABILITY'
+      && entry.value === requiredV2Capability)) {
+      return refuse(REASONS.INVALID_PREREQUISITES, 'prerequisites');
+    }
+  } else if (parsedPrerequisites.some((entry) => entry.prefix === 'PARAMETER_KEY')) {
+    return refuse(REASONS.INVALID_PLAN, 'prerequisites');
+  }
   if (objectiveKind === CHALLENGE_OBJECTIVE_KINDS.LEARNING) {
     const keyEntries = parsedPrerequisites.filter((entry) => entry.prefix === 'LEARNING_KEY');
     if (keyEntries.length !== 1 || keyEntries[0].value !== thresholds.learningKey) {
@@ -3259,7 +3961,11 @@ function resolveTemplateLookup(templateId, catalog) {
   if (!template) {
     throwValidation(`unknown challenge template ${templateId}`, REASONS.TEMPLATE_NOT_FOUND, 'templateId');
   }
-  const checked = validateChallengeTemplate(template);
+  const extraFamilies = Array.isArray(resolvedCatalog.families)
+    ? resolvedCatalog.families.filter((family) => typeof family === 'string'
+      && !FAMILY_ID_SET.has(family) && !V2_FAMILY_ID_SET.has(family))
+    : [];
+  const checked = validateChallengeTemplate(template, extraFamilies.length > 0 ? { extraFamilies } : undefined);
   if (!checked.ok) {
     throwValidation('invalid challenge template', checked.reason, checked.field);
   }
@@ -3412,6 +4118,19 @@ export function planChallengeAttempt(templateId, seed, options = {}) {
       thresholds = deepFreeze({ learningKey });
       break;
     }
+    case CHALLENGE_V2_OBJECTIVE_KINDS.PEDESTRIAN:
+    case CHALLENGE_V2_OBJECTIVE_KINDS.ROUTING:
+    case CHALLENGE_V2_OBJECTIVE_KINDS.SIGNAL:
+    case CHALLENGE_V2_OBJECTIVE_KINDS.HAZARD:
+    case CHALLENGE_V2_OBJECTIVE_KINDS.SERVICE: {
+      thresholds = deepFreeze({
+        thresholdKey: template.criteria.thresholdKey,
+        thresholdUnit: template.criteria.thresholdUnit,
+        thresholdDefault: template.criteria.thresholdDefault,
+        thresholdValue: deriveFloat(seed, `${prefix}threshold`, ranges.threshold),
+      });
+      break;
+    }
     default:
       throwValidation('unsupported challenge objective kind', REASONS.UNKNOWN_OBJECTIVE_KIND, 'objectiveKind');
   }
@@ -3459,7 +4178,7 @@ export function planChallengeAttempt(templateId, seed, options = {}) {
 
 const CONTEXT_FIELDS = Object.freeze([
   'sessionKind', 'capabilities', 'evaluators', 'controls', 'vehicleClasses',
-  'learningKeys', 'campaignCompleted', 'zones', 'serviceZones', 'routePlan',
+  'learningKeys', 'parameterKeys', 'campaignCompleted', 'zones', 'serviceZones', 'routePlan',
 ]);
 
 function normalizeContextList(raw, path, { fallback = null, allowedSet = null } = {}) {
@@ -3530,6 +4249,11 @@ function normalizePreflightContext(raw) {
     fallback: V1_PARAMETER_KEYS,
   });
   if (!learningKeysResult.ok) return learningKeysResult;
+  const parameterKeysResult = normalizeContextList(fields.get('parameterKeys'), 'parameterKeys', {
+    fallback: EMPTY,
+    allowedSet: v2CoveredKeySet(),
+  });
+  if (!parameterKeysResult.ok) return parameterKeysResult;
   const campaignResult = normalizeContextList(fields.get('campaignCompleted'), 'campaignCompleted', {
     fallback: EMPTY,
   });
@@ -3575,6 +4299,7 @@ function normalizePreflightContext(raw) {
     controls: controlsResult.list,
     vehicleClasses: vehicleClassesResult.list,
     learningKeys: learningKeysResult.list,
+    parameterKeys: parameterKeysResult.list,
     campaignCompleted: campaignResult.list,
     zones,
     routePlan,
@@ -3633,6 +4358,7 @@ export function preflightChallenge(plan, contextInput = {}) {
     controlUnavailable: false,
     vehicleClassUnavailable: false,
     learningKeyUnavailable: false,
+    parameterKeyUnavailable: false,
     campaignLocked: false,
     zoneUnavailable: false,
     objectiveImpossible: false,
@@ -3686,6 +4412,12 @@ export function preflightChallenge(plan, contextInput = {}) {
       case 'LEARNING_KEY':
         if (!ctx.learningKeys.includes(value)) {
           flags.learningKeyUnavailable = true;
+          gaps.add(prerequisite);
+        }
+        break;
+      case 'PARAMETER_KEY':
+        if (!ctx.parameterKeys.includes(value)) {
+          flags.parameterKeyUnavailable = true;
           gaps.add(prerequisite);
         }
         break;
@@ -3765,6 +4497,7 @@ export function preflightChallenge(plan, contextInput = {}) {
   if (flags.controlUnavailable) reasons.push(PREFLIGHT.CONTROL_UNAVAILABLE);
   if (flags.vehicleClassUnavailable) reasons.push(PREFLIGHT.VEHICLE_CLASS_UNAVAILABLE);
   if (flags.learningKeyUnavailable) reasons.push(PREFLIGHT.LEARNING_KEY_UNAVAILABLE);
+  if (flags.parameterKeyUnavailable) reasons.push(PREFLIGHT.PARAMETER_KEY_UNAVAILABLE);
   if (flags.campaignLocked) reasons.push(PREFLIGHT.CAMPAIGN_LOCKED);
   if (flags.zoneUnavailable) reasons.push(PREFLIGHT.ZONE_UNAVAILABLE);
   if (flags.objectiveImpossible) reasons.push(PREFLIGHT.OBJECTIVE_IMPOSSIBLE);
@@ -3780,6 +4513,7 @@ export function preflightChallenge(plan, contextInput = {}) {
     controlAvailable: !flags.controlUnavailable,
     vehicleClassAvailable: !flags.vehicleClassUnavailable,
     learningKeyAvailable: !flags.learningKeyUnavailable,
+    parameterKeyAvailable: !flags.parameterKeyUnavailable,
     campaignAvailable: !flags.campaignLocked,
     accessibleZoneCount: compatibleZones.length,
     plannedZonesAccessible,
@@ -3809,6 +4543,11 @@ export function preflightChallenge(plan, contextInput = {}) {
 
 const KIND_PRIORITY = Object.freeze({
   COMFORT_SAMPLE: 1,
+  PEDESTRIAN_INTERACTION: 1,
+  HAZARD_SAMPLE: 1,
+  ROUTE_SAMPLE: 1,
+  SIGNAL_SAMPLE: 1,
+  SERVICE_STOP_SAMPLE: 1,
   ZONE_ENTERED: 2,
   CHECKPOINT_REACHED: 3,
   DRIFT_SAMPLE: 4,
@@ -4522,6 +5261,367 @@ function measureLearning(details) {
 }
 
 /* -------------------------------------------------------------------------- */
+/* V2 extended evaluators (PBI 357)                                           */
+/* -------------------------------------------------------------------------- */
+
+const V2_EVALUATION_SPECS = Object.freeze({
+  [V2_EVID.PEDESTRIAN_CLEARANCE]: Object.freeze({
+    mode: 'threshold',
+    observationKind: CHALLENGE_V2_OBSERVATION_KINDS.PEDESTRIAN_INTERACTION,
+    comparison: 'GTE',
+    measure: (fact) => fact.clearanceM,
+    failReason: CHALLENGE_VERDICT_REASONS.PEDESTRIAN_CLEARANCE_BELOW_THRESHOLD,
+    compliantCode: EXPLAIN.V2_PEDESTRIAN_CLEARANCE_COMPLIANT,
+    violationCode: EXPLAIN.V2_PEDESTRIAN_CLEARANCE_VIOLATION,
+    referenceField: 'pedestrianId',
+  }),
+  [V2_EVID.CROSSWALK_APPROACH]: Object.freeze({
+    mode: 'threshold',
+    observationKind: CHALLENGE_V2_OBSERVATION_KINDS.PEDESTRIAN_INTERACTION,
+    comparison: 'LTE',
+    measure: (fact) => fact.speedMps,
+    failReason: CHALLENGE_VERDICT_REASONS.CROSSWALK_SPEED_EXCEEDED,
+    compliantCode: EXPLAIN.V2_CROSSWALK_APPROACH_COMPLIANT,
+    violationCode: EXPLAIN.V2_CROSSWALK_APPROACH_VIOLATION,
+    referenceField: 'pedestrianId',
+  }),
+  [V2_EVID.PEDESTRIAN_YIELD]: Object.freeze({
+    mode: 'fraction',
+    observationKind: CHALLENGE_V2_OBSERVATION_KINDS.PEDESTRIAN_INTERACTION,
+    outcomeField: 'yieldObserved',
+    failReason: CHALLENGE_VERDICT_REASONS.YIELD_FRACTION_BELOW_THRESHOLD,
+    matchedCode: EXPLAIN.V2_PEDESTRIAN_YIELD_RECORDED,
+    missedCode: EXPLAIN.V2_PEDESTRIAN_YIELD_MISSED,
+    referenceField: 'pedestrianId',
+  }),
+  [V2_EVID.HAZARD_REACTION]: Object.freeze({
+    mode: 'threshold',
+    observationKind: CHALLENGE_V2_OBSERVATION_KINDS.HAZARD_SAMPLE,
+    comparison: 'LTE',
+    measure: (fact) => fact.reactionDelayS,
+    failReason: CHALLENGE_VERDICT_REASONS.HAZARD_REACTION_DELAY_EXCEEDED,
+    compliantCode: EXPLAIN.V2_HAZARD_REACTION_COMPLIANT,
+    violationCode: EXPLAIN.V2_HAZARD_REACTION_VIOLATION,
+    referenceField: 'hazardId',
+  }),
+  [V2_EVID.OBSTACLE_CLEARANCE]: Object.freeze({
+    mode: 'threshold',
+    observationKind: CHALLENGE_V2_OBSERVATION_KINDS.HAZARD_SAMPLE,
+    comparison: 'GTE',
+    measure: (fact) => fact.clearanceM,
+    failReason: CHALLENGE_VERDICT_REASONS.OBSTACLE_CLEARANCE_BELOW_THRESHOLD,
+    compliantCode: EXPLAIN.V2_OBSTACLE_CLEARANCE_COMPLIANT,
+    violationCode: EXPLAIN.V2_OBSTACLE_CLEARANCE_VIOLATION,
+    referenceField: 'hazardId',
+  }),
+  [V2_EVID.EMERGENCY_BRAKE]: Object.freeze({
+    mode: 'threshold',
+    observationKind: CHALLENGE_V2_OBSERVATION_KINDS.HAZARD_SAMPLE,
+    comparison: 'GTE',
+    measure: (fact) => fact.brakeIntensity,
+    failReason: CHALLENGE_VERDICT_REASONS.EMERGENCY_BRAKE_INTENSITY_BELOW_THRESHOLD,
+    compliantCode: EXPLAIN.V2_EMERGENCY_BRAKE_COMPLIANT,
+    violationCode: EXPLAIN.V2_EMERGENCY_BRAKE_VIOLATION,
+    referenceField: 'hazardId',
+  }),
+  [V2_EVID.REROUTE_PATIENCE]: Object.freeze({
+    mode: 'threshold',
+    observationKind: CHALLENGE_V2_OBSERVATION_KINDS.ROUTE_SAMPLE,
+    requiredField: 'phase',
+    requiredValue: 'REROUTE',
+    comparison: 'LTE',
+    measure: (fact) => fact.waitS,
+    failReason: CHALLENGE_VERDICT_REASONS.REROUTE_WAIT_EXCEEDED,
+    compliantCode: EXPLAIN.V2_REROUTE_WAIT_COMPLIANT,
+    violationCode: EXPLAIN.V2_REROUTE_WAIT_VIOLATION,
+    referenceField: 'routeId',
+  }),
+  [V2_EVID.REVERSE_RECOVERY]: Object.freeze({
+    mode: 'threshold',
+    observationKind: CHALLENGE_V2_OBSERVATION_KINDS.ROUTE_SAMPLE,
+    requiredField: 'phase',
+    requiredValue: 'RECOVERY',
+    comparison: 'LTE',
+    measure: (fact) => fact.durationS,
+    failReason: CHALLENGE_VERDICT_REASONS.REVERSE_RECOVERY_DURATION_EXCEEDED,
+    compliantCode: EXPLAIN.V2_RECOVERY_DURATION_COMPLIANT,
+    violationCode: EXPLAIN.V2_RECOVERY_DURATION_VIOLATION,
+    referenceField: 'routeId',
+  }),
+  [V2_EVID.ROUTE_TURN_PENALTY]: Object.freeze({
+    mode: 'threshold',
+    observationKind: CHALLENGE_V2_OBSERVATION_KINDS.ROUTE_SAMPLE,
+    requiredField: 'phase',
+    requiredValue: 'ROUTE',
+    comparison: 'LTE',
+    measure: (fact) => fact.travelTimeS / fact.turnCount,
+    failReason: CHALLENGE_VERDICT_REASONS.ROUTE_TURN_PENALTY_EXCEEDED,
+    compliantCode: EXPLAIN.V2_ROUTE_TURN_SAMPLE_COMPLIANT,
+    violationCode: EXPLAIN.V2_ROUTE_TURN_SAMPLE_VIOLATION,
+    referenceField: 'routeId',
+  }),
+  [V2_EVID.YELLOW_STOP]: Object.freeze({
+    mode: 'fraction',
+    observationKind: CHALLENGE_V2_OBSERVATION_KINDS.SIGNAL_SAMPLE,
+    requiredField: 'state',
+    requiredValue: 'YELLOW',
+    outcomeField: 'stopped',
+    failReason: CHALLENGE_VERDICT_REASONS.YELLOW_STOP_FRACTION_BELOW_THRESHOLD,
+    matchedCode: EXPLAIN.V2_YELLOW_STOP_RECORDED,
+    missedCode: EXPLAIN.V2_YELLOW_STOP_MISSED,
+    referenceField: 'signalId',
+  }),
+  [V2_EVID.GREEN_LAUNCH]: Object.freeze({
+    mode: 'threshold',
+    observationKind: CHALLENGE_V2_OBSERVATION_KINDS.SIGNAL_SAMPLE,
+    requiredField: 'state',
+    requiredValue: 'GREEN',
+    comparison: 'LTE',
+    measure: (fact) => fact.launchAccelerationMps2,
+    failReason: CHALLENGE_VERDICT_REASONS.GREEN_LAUNCH_ACCELERATION_EXCEEDED,
+    compliantCode: EXPLAIN.V2_GREEN_LAUNCH_COMPLIANT,
+    violationCode: EXPLAIN.V2_GREEN_LAUNCH_VIOLATION,
+    referenceField: 'signalId',
+  }),
+  [V2_EVID.ALLWAY_STOP]: Object.freeze({
+    mode: 'threshold',
+    observationKind: CHALLENGE_V2_OBSERVATION_KINDS.SIGNAL_SAMPLE,
+    requiredField: 'state',
+    requiredValue: 'ALLWAY_STOP',
+    comparison: 'GTE',
+    measure: (fact) => fact.waitS,
+    failReason: CHALLENGE_VERDICT_REASONS.ALLWAY_WAIT_TOO_SHORT,
+    compliantCode: EXPLAIN.V2_ALLWAY_WAIT_COMPLIANT,
+    violationCode: EXPLAIN.V2_ALLWAY_WAIT_VIOLATION,
+    referenceField: 'signalId',
+  }),
+  [V2_EVID.PICKUP_APPROACH]: Object.freeze({
+    mode: 'threshold',
+    observationKind: CHALLENGE_V2_OBSERVATION_KINDS.SERVICE_STOP_SAMPLE,
+    requiredField: 'phase',
+    requiredValue: 'APPROACH',
+    comparison: 'LTE',
+    measure: (fact) => fact.speedMps,
+    failReason: CHALLENGE_VERDICT_REASONS.PICKUP_APPROACH_SPEED_EXCEEDED,
+    compliantCode: EXPLAIN.V2_SERVICE_APPROACH_COMPLIANT,
+    violationCode: EXPLAIN.V2_SERVICE_APPROACH_VIOLATION,
+    referenceField: 'stopId',
+  }),
+  [V2_EVID.PICKUP_DWELL]: Object.freeze({
+    mode: 'threshold',
+    observationKind: CHALLENGE_V2_OBSERVATION_KINDS.SERVICE_STOP_SAMPLE,
+    requiredField: 'phase',
+    requiredValue: 'DWELL',
+    comparison: 'GTE',
+    measure: (fact) => fact.dwellS,
+    failReason: CHALLENGE_VERDICT_REASONS.PICKUP_DWELL_TOO_SHORT,
+    compliantCode: EXPLAIN.V2_SERVICE_DWELL_COMPLIANT,
+    violationCode: EXPLAIN.V2_SERVICE_DWELL_VIOLATION,
+    referenceField: 'stopId',
+  }),
+  [V2_EVID.OCCUPIED_ACCELERATION]: Object.freeze({
+    mode: 'threshold',
+    observationKind: CHALLENGE_V2_OBSERVATION_KINDS.SERVICE_STOP_SAMPLE,
+    requiredField: 'phase',
+    requiredValue: 'DEPART',
+    comparison: 'LTE',
+    measure: (fact) => fact.accelScale,
+    failReason: CHALLENGE_VERDICT_REASONS.OCCUPIED_ACCELERATION_EXCEEDED,
+    compliantCode: EXPLAIN.V2_SERVICE_OCCUPIED_COMPLIANT,
+    violationCode: EXPLAIN.V2_SERVICE_OCCUPIED_VIOLATION,
+    referenceField: 'stopId',
+  }),
+});
+
+function v2ReferenceId(fact, spec) {
+  return spec.referenceField ? fact[spec.referenceField] : null;
+}
+
+function evaluateV2ThresholdChallenge(plan, facts, spec) {
+  const state = createEvalState();
+  if (plan.zones.length < 1) {
+    return result(VERDICT.EXCLUDED, CHALLENGE_VERDICT_REASONS.ZONE_UNAVAILABLE, 0, plan.target, {
+      zoneAvailable: false,
+    }, state);
+  }
+  const zoneId = plan.zones[0].zoneId;
+  const thresholds = plan.thresholds;
+  const threshold = thresholds.thresholdValue;
+  const details = {
+    zoneId,
+    observationKind: spec.observationKind,
+    thresholdKey: thresholds.thresholdKey,
+    thresholdUnit: thresholds.thresholdUnit,
+    thresholdDefault: thresholds.thresholdDefault,
+    thresholdValue: threshold,
+    comparison: spec.comparison,
+    observedSamples: 0,
+    applicableSamples: 0,
+    compliantSamples: 0,
+    violations: 0,
+    notApplicableSamples: 0,
+    outsideZoneSamples: 0,
+    minMeasuredValue: null,
+    maxMeasuredValue: null,
+    lastMeasuredValue: null,
+  };
+  const finish = (status, reason, measured) => result(status, reason, measured, plan.target, {
+    ...details,
+    incidents: state.incidents.size,
+    incidentBudget: plan.incidentBudget,
+  }, state);
+  for (const fact of facts) {
+    if (fact.tick > plan.deadlineTick) {
+      pushExplanation(state, EXPLAIN.DEADLINE_EXPIRED, fact);
+      return finish(VERDICT.FAILED, CHALLENGE_VERDICT_REASONS.DEADLINE_EXPIRED, details.compliantSamples);
+    }
+    if (fact.kind === OBSERVATION_KINDS.INCIDENT) {
+      if (recordIncident(state, plan, fact)) {
+        pushExplanation(state, EXPLAIN.INCIDENT_BUDGET_EXCEEDED, fact, fact.incidentId);
+        return finish(VERDICT.FAILED, CHALLENGE_VERDICT_REASONS.INCIDENT_BUDGET_EXCEEDED, details.compliantSamples);
+      }
+      continue;
+    }
+    if (fact.kind === OBSERVATION_KINDS.DEADLINE_EXPIRED) {
+      pushExplanation(state, EXPLAIN.DEADLINE_EXPIRED, fact);
+      return finish(VERDICT.FAILED, CHALLENGE_VERDICT_REASONS.DEADLINE_EXPIRED, details.compliantSamples);
+    }
+    if (fact.kind !== spec.observationKind) continue;
+    details.observedSamples += 1;
+    if (fact.zoneId !== zoneId) {
+      details.outsideZoneSamples += 1;
+      pushExplanation(state, EXPLAIN.V2_SAMPLE_OUTSIDE_DECLARED_ZONE, fact, v2ReferenceId(fact, spec));
+      continue;
+    }
+    if (spec.requiredField !== undefined && fact[spec.requiredField] !== spec.requiredValue) {
+      details.notApplicableSamples += 1;
+      pushExplanation(state, EXPLAIN.V2_SAMPLE_NOT_APPLICABLE, fact, v2ReferenceId(fact, spec));
+      continue;
+    }
+    const measured = spec.measure(fact);
+    if (!isFiniteNumber(measured)) {
+      details.notApplicableSamples += 1;
+      pushExplanation(state, EXPLAIN.V2_SAMPLE_NOT_APPLICABLE, fact, v2ReferenceId(fact, spec));
+      continue;
+    }
+    details.applicableSamples += 1;
+    details.lastMeasuredValue = cleanZero(measured);
+    if (details.minMeasuredValue === null || measured < details.minMeasuredValue) {
+      details.minMeasuredValue = cleanZero(measured);
+    }
+    if (details.maxMeasuredValue === null || measured > details.maxMeasuredValue) {
+      details.maxMeasuredValue = cleanZero(measured);
+    }
+    const compliant = spec.comparison === 'GTE'
+      ? measured + EPSILON >= threshold
+      : measured - EPSILON <= threshold;
+    if (!compliant) {
+      details.violations += 1;
+      pushExplanation(state, spec.violationCode, fact, v2ReferenceId(fact, spec));
+      return finish(VERDICT.FAILED, spec.failReason, details.compliantSamples);
+    }
+    details.compliantSamples += 1;
+    pushExplanation(state, spec.compliantCode, fact, v2ReferenceId(fact, spec));
+    if (details.compliantSamples >= plan.target) {
+      return finish(VERDICT.COMPLETED, CHALLENGE_VERDICT_REASONS.COMPLETED, details.compliantSamples);
+    }
+  }
+  return finish(VERDICT.INCOMPLETE, CHALLENGE_VERDICT_REASONS.IN_PROGRESS, details.compliantSamples);
+}
+
+function evaluateV2FractionChallenge(plan, facts, spec) {
+  const state = createEvalState();
+  if (plan.zones.length < 1) {
+    return result(VERDICT.EXCLUDED, CHALLENGE_VERDICT_REASONS.ZONE_UNAVAILABLE, 0, plan.target, {
+      zoneAvailable: false,
+    }, state);
+  }
+  const zoneId = plan.zones[0].zoneId;
+  const thresholds = plan.thresholds;
+  const threshold = thresholds.thresholdValue;
+  const details = {
+    zoneId,
+    observationKind: spec.observationKind,
+    thresholdKey: thresholds.thresholdKey,
+    thresholdUnit: thresholds.thresholdUnit,
+    thresholdDefault: thresholds.thresholdDefault,
+    thresholdValue: threshold,
+    comparison: 'FRACTION_GTE',
+    observedSamples: 0,
+    opportunities: 0,
+    matchedOpportunities: 0,
+    missedOpportunities: 0,
+    notApplicableSamples: 0,
+    outsideZoneSamples: 0,
+    observedFraction: 0,
+  };
+  const finish = (status, reason, measured) => {
+    details.observedFraction = details.opportunities > 0
+      ? roundTo(details.matchedOpportunities / details.opportunities, 6)
+      : 0;
+    return result(status, reason, measured, plan.target, {
+      ...details,
+      incidents: state.incidents.size,
+      incidentBudget: plan.incidentBudget,
+    }, state);
+  };
+  for (const fact of facts) {
+    if (fact.tick > plan.deadlineTick) {
+      pushExplanation(state, EXPLAIN.DEADLINE_EXPIRED, fact);
+      return finish(VERDICT.FAILED, CHALLENGE_VERDICT_REASONS.DEADLINE_EXPIRED, details.matchedOpportunities);
+    }
+    if (fact.kind === OBSERVATION_KINDS.INCIDENT) {
+      if (recordIncident(state, plan, fact)) {
+        pushExplanation(state, EXPLAIN.INCIDENT_BUDGET_EXCEEDED, fact, fact.incidentId);
+        return finish(VERDICT.FAILED, CHALLENGE_VERDICT_REASONS.INCIDENT_BUDGET_EXCEEDED, details.matchedOpportunities);
+      }
+      continue;
+    }
+    if (fact.kind === OBSERVATION_KINDS.DEADLINE_EXPIRED) {
+      pushExplanation(state, EXPLAIN.DEADLINE_EXPIRED, fact);
+      return finish(VERDICT.FAILED, CHALLENGE_VERDICT_REASONS.DEADLINE_EXPIRED, details.matchedOpportunities);
+    }
+    if (fact.kind !== spec.observationKind) continue;
+    details.observedSamples += 1;
+    if (fact.zoneId !== zoneId) {
+      details.outsideZoneSamples += 1;
+      pushExplanation(state, EXPLAIN.V2_SAMPLE_OUTSIDE_DECLARED_ZONE, fact, v2ReferenceId(fact, spec));
+      continue;
+    }
+    if (spec.requiredField !== undefined && fact[spec.requiredField] !== spec.requiredValue) {
+      details.notApplicableSamples += 1;
+      pushExplanation(state, EXPLAIN.V2_SAMPLE_NOT_APPLICABLE, fact, v2ReferenceId(fact, spec));
+      continue;
+    }
+    details.opportunities += 1;
+    if (fact[spec.outcomeField] === true) {
+      details.matchedOpportunities += 1;
+      pushExplanation(state, spec.matchedCode, fact, v2ReferenceId(fact, spec));
+    } else {
+      details.missedOpportunities += 1;
+      pushExplanation(state, spec.missedCode, fact, v2ReferenceId(fact, spec));
+    }
+    details.observedFraction = roundTo(details.matchedOpportunities / details.opportunities, 6);
+    if (details.opportunities >= plan.target) {
+      if (details.observedFraction + EPSILON >= threshold) {
+        return finish(VERDICT.COMPLETED, CHALLENGE_VERDICT_REASONS.COMPLETED, details.matchedOpportunities);
+      }
+      return finish(VERDICT.FAILED, spec.failReason, details.matchedOpportunities);
+    }
+  }
+  return finish(VERDICT.INCOMPLETE, CHALLENGE_VERDICT_REASONS.IN_PROGRESS, details.matchedOpportunities);
+}
+
+const V2_EVALUATOR_FUNCTIONS = Object.freeze(
+  Object.fromEntries(Object.entries(V2_EVALUATION_SPECS).map(([evaluatorId, spec]) => [
+    evaluatorId,
+    spec.mode === 'fraction'
+      ? (plan, facts) => evaluateV2FractionChallenge(plan, facts, spec)
+      : (plan, facts) => evaluateV2ThresholdChallenge(plan, facts, spec),
+  ])),
+);
+
+/* -------------------------------------------------------------------------- */
 /* Verdict assembly                                                           */
 /* -------------------------------------------------------------------------- */
 
@@ -4619,6 +5719,7 @@ function makeVerdict(plan, evaluatorResult, sortedFacts) {
 }
 
 const EVALUATOR_FUNCTIONS = Object.freeze({
+  ...V2_EVALUATOR_FUNCTIONS,
   [CHALLENGE_EVALUATOR_IDS.TIMED_DROPOFF]: evaluateTimedDropoff,
   [CHALLENGE_EVALUATOR_IDS.COMFORT]: evaluateComfort,
   [CHALLENGE_EVALUATOR_IDS.CHECKPOINTS]: evaluateCheckpoints,

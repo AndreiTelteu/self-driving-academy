@@ -57,7 +57,12 @@ tracker foundation) and `src/sim/progress.js` (PBI 329, pure PlayerProgress
 micro-XP ledger, levels, active-time exclusions, mission reward settlement/
 unlocks and verified snapshots), `src/sim/challenges.js` (PBI 334, V1
 challenge catalog, pure evaluators, planning/preflight validation and daily
-bridge), `src/sim/challenge-director.js` (PBI 335, pure challenge director:
+bridge), `src/sim/challenges-v2.js` (PBI 357, 15 V2 extended templates in five
+families over real V2 R keys/units/ranges/defaults with closed validation/pure
+evaluators/preflight, `challenge-catalog-v2`, composed 12+15=27
+`challenge-catalog-composed-v1` preserving V1 byte-for-byte and explicit
+56-R-key coverage report with 15 covered/41 not yet covered; composed into the
+main director and read-only panel with 27 unique template rows), `src/sim/challenge-director.js` (PBI 335, pure challenge director:
 offer/instance lifecycle, read-only offers and free-taxi acceptance with a
 real `rideRequestId`, 120 Hz cooldowns/offer window/8-attempt cap, PBI 334
 preflight, anti-repetition, records, family/day rewards via PBI 329, calendar
@@ -520,6 +525,23 @@ reads the same overlay state.
   order-independent fingerprints, named preflight feasibility refusals and the
   `challenge-daily-bridge-v1` constant; the director/offers/records/reactions
   live in the separate PBI 335 module below and live wiring remains planned),
+  `challenges-v2` (PBI 357: pure V2 extended challenge module with 15
+  validated templates in five families — pedestrians, routing, signals,
+  hazards, service (three each) — built from 15 real PBI 356 covered V2 R
+  keys with real catalog unit/default/range criteria, closed five-kind V2
+  observation validation, pure deterministic evaluators with threshold/unit
+  comparisons, fraction evaluators, deadline/incident/zone handling and
+  closed explanations, fail-closed `PARAMETER_KEY:` prerequisites/preflight,
+  `V2_CHALLENGE_CATALOG` (`challenge-catalog-v2`) and
+  `COMPOSED_CHALLENGE_CATALOG` (`challenge-catalog-composed-v1`, 12 V1 + 15
+  V2 = 27 templates preserving V1 identities byte-for-byte), explicit
+  `V2_CHALLENGE_KEY_COVERAGE` reporting all 56 R keys as 15
+  `CHALLENGE_COVERED` and 41 `NOT_YET_COVERED`/`NO_V2_CHALLENGE_TEMPLATE`,
+  and `sim.v2Challenges` read-only handle under `/?test`; registered as a V2
+  catalog adapter by `challenges.js` without changing its five V1-only
+  imports; composed in `src/main.js` director/checkpoint/savefile/panel
+  projection, while live world observation feeders, R estimators/evidence/
+  learning and 3D/HUD feedback remain planned),
   `challenge-director` (PBI 335: pure challenge
   director in `src/sim/challenge-director.js` with closed
   OFFERED/ACCEPTED/ACTIVE/COMPLETED/FAILED/CANCELLED/DECLINED/EXPIRED
@@ -531,7 +553,8 @@ reads the same overlay state.
   settlement through PBI 329 without negative XP, fast retry, closed
   reactions, `challenge-panel-v1` read hooks and verified digest-protected
   snapshot/restore; composed read-only in `src/main.js`/`src/ui/missions-panel.js`
-  for the UI flow (live event wiring remains planned)),
+  for the UI flow with the composed V1+V2 catalog (PBI 357 panel lists 27
+  unique template rows; live event wiring remains planned)),
   `daily` (PBI 333: pure daily calendar with
   explicit IANA timezone/DST 23/24/25-hour day descriptors, deterministic
   three-mission `(playerId, dailyDate, versions)` generator with a
