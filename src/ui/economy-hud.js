@@ -634,6 +634,30 @@ export function createEconomyHud(options = {}) {
     },
   });
   element.appendChild(createIcon(doc));
+  const chips = createNode(doc, 'span', {
+    className: 'economy-hud-chips',
+    attrs: { 'aria-hidden': 'true' },
+  });
+  element.appendChild(chips);
+  const chipRefs = new Map();
+  const chipSpecs = [
+    ['period', 'SIM', 'economy-chip-live'],
+    ['revenue', 'REV', ''],
+    ['rides', 'RIDES', ''],
+    ['rating', 'RATING', ''],
+    ['lastRide', 'LAST', 'economy-chip-amber'],
+  ];
+  for (const [key, label, extraClass] of chipSpecs) {
+    const chip = createNode(doc, 'span', {
+      className: `economy-chip${extraClass ? ` ${extraClass}` : ''}`,
+      attrs: { 'data-economy-chip': key },
+    });
+    const value = createNode(doc, 'b', { text: '—' });
+    chip.appendChild(createNode(doc, 'small', { text: label }));
+    chip.appendChild(value);
+    chips.appendChild(chip);
+    chipRefs.set(key, { chip, value, last: '—' });
+  }
 
   const lineElements = new Map();
   const lineValues = new Map();
@@ -650,6 +674,47 @@ export function createEconomyHud(options = {}) {
     element.appendChild(line);
   }
   parent.appendChild(element);
+
+  function compactRating(bucket) {
+    if (!bucket || bucket.state === 'NO_DATA') return 'no data';
+    const count = intOrNull(bucket.reviewCount);
+    const sum = intOrNull(bucket.ratingSum);
+    if (count === null || count <= 0) {
+      return bucket.ratingReason === 'NO_REVIEWS' || count === 0 ? 'NO_REVIEWS' : 'n/a';
+    }
+    if (sum === null) return 'n/a';
+    const mean = sum / count;
+    return `${Number.isInteger(mean) ? mean : Number(mean.toFixed(2))} / 5`;
+  }
+
+  function compactCount(bucket) {
+    if (!bucket || bucket.state === 'NO_DATA') return '—';
+    const value = intOrNull(bucket.terminalRides);
+    return value === null ? '—' : String(value);
+  }
+
+  function updateChipsFromProjection(projection) {
+    if (!projection || !projection.date || !projection.month || !projection.day) return;
+    const dayNumber = intOrNull(projection.date.dayNumber);
+    const monthNumber = intOrNull(projection.date.monthNumber);
+    const periodText = `${dayNumber === null ? '—' : `D${dayNumber}`} · ${monthNumber === null ? '—' : `M${monthNumber}`}`;
+    const revenue = projection.month.state === 'NO_DATA'
+      ? 'no data'
+      : formatMinorUnitsSda(projection.month.revenueMinorUnits);
+    const rides = `${compactCount(projection.day)}D · ${compactCount(projection.month)}M`;
+    const rating = compactRating(projection.month);
+    const ride = projection.lastRide;
+    const last = ride === null
+      ? 'NO RIDES'
+      : `${ride.rideId} · ${ride.state ?? 'unknown'}`;
+    const values = { period: periodText, revenue, rides, rating, lastRide: last };
+    for (const [key, value] of Object.entries(values)) {
+      const ref = chipRefs.get(key);
+      if (!ref || ref.last === value) continue;
+      ref.last = value;
+      ref.value.textContent = value;
+    }
+  }
 
   const stats = {
     reads: 0,
@@ -786,6 +851,7 @@ export function createEconomyHud(options = {}) {
         changed.push(key);
       }
     }
+    updateChipsFromProjection(projection);
     const unhidden = setHidden(false);
     stats.writes += changed.length;
     if (changed.length > 0) stats.renders += 1;

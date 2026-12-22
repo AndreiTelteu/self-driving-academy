@@ -1,0 +1,151 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-20T16:58:16.132Z",
+  "title": "Design System: SHUTO / EDENFALL — Pit-Wall Timing Tower",
+  "extensions": {
+    "colorMeta": {
+      "ink": { "role": "neutral", "displayName": "Carbon Ink", "canonical": "#070c10", "tonalRamp": ["#030507", "#070c10", "#0c141a", "#111e26", "#182b36", "#223d4b", "#315462", "#87a3b0"] },
+      "ink-deep": { "role": "neutral", "displayName": "Deep Ink", "canonical": "#05090c", "tonalRamp": ["#020304", "#05090c", "#090f14", "#0e161d", "#141f28", "#1b2c38", "#253e4e", "#7f9aa8"] },
+      "panel": { "role": "neutral", "displayName": "Pit Panel", "canonical": "#0d171e", "tonalRamp": ["#060a0d", "#0d171e", "#13212a", "#1a2e3a", "#223b49", "#2c4c5e", "#3b647b", "#9db8c7"] },
+      "panel-raised": { "role": "neutral", "displayName": "Raised Panel", "canonical": "#13212a", "tonalRamp": ["#070d11", "#0d161c", "#13212a", "#1b303c", "#253f4f", "#314f63", "#40657d", "#a3bcc9"] },
+      "panel-inset": { "role": "neutral", "displayName": "Inset Panel", "canonical": "#0a141a", "tonalRamp": ["#040709", "#0a141a", "#0f2028", "#162d37", "#1e3b48", "#294c5c", "#376278", "#98b3c1"] },
+      "line": { "role": "neutral", "displayName": "Sector Line", "canonical": "#29404d", "tonalRamp": ["#0b1216", "#111d24", "#182b34", "#213842", "#29404d", "#355363", "#466c80", "#9ab4c2"] },
+      "line-soft": { "role": "neutral", "displayName": "Soft Line", "canonical": "#1f333e", "tonalRamp": ["#090f13", "#101b21", "#172831", "#1f333e", "#29424f", "#355463", "#446b80", "#93afbd"] },
+      "line-strong": { "role": "neutral", "displayName": "Strong Line", "canonical": "#3a5869", "tonalRamp": ["#0e161a", "#18262d", "#223740", "#2c4754", "#3a5869", "#4a6e82", "#5d879e", "#aac2cf"] },
+      "text": { "role": "neutral", "displayName": "Telemetry Text", "canonical": "#e8f1f2", "tonalRamp": ["#202426", "#3a4244", "#586466", "#7b8a8c", "#a4b3b5", "#c9d6d8", "#e8f1f2", "#ffffff"] },
+      "muted": { "role": "neutral", "displayName": "Muted Label", "canonical": "#8ba0ab", "tonalRamp": ["#1b2023", "#2a3237", "#3b474d", "#4e5e66", "#61757f", "#738a96", "#8ba0ab", "#d7e0e4"] },
+      "dim": { "role": "neutral", "displayName": "Dim Metal", "canonical": "#667d89", "tonalRamp": ["#141b1f", "#202c32", "#2d3c44", "#3b4d56", "#4a5f6a", "#58717e", "#667d89", "#c8d4da"] },
+      "sector-green": { "role": "primary", "displayName": "Sector Green", "canonical": "#55f2a6", "tonalRamp": ["#071e15", "#0b3a28", "#106042", "#177f58", "#1fa574", "#2bc98f", "#55f2a6", "#b8ffe0"] },
+      "green-ink": { "role": "primary", "displayName": "Green Ink", "canonical": "#04110c", "tonalRamp": ["#020705", "#04110c", "#071a13", "#0b261c", "#103426", "#154531", "#1c5a41", "#7dc5a4"] },
+      "sector-amber": { "role": "secondary", "displayName": "Sector Amber", "canonical": "#ffb347", "tonalRamp": ["#241708", "#442a0c", "#6b4110", "#935a12", "#bd7516", "#e3912a", "#ffb347", "#ffe0b0"] },
+      "sector-violet": { "role": "tertiary", "displayName": "Sector Violet", "canonical": "#b18cff", "tonalRamp": ["#171126", "#2d2149", "#46336e", "#5f4495", "#7b59c0", "#9870e6", "#b18cff", "#ddd0ff"] },
+      "timing-cyan": { "role": "tertiary", "displayName": "Timing Cyan", "canonical": "#7cf7ff", "tonalRamp": ["#0b1f22", "#12373c", "#1a5359", "#23727a", "#2f959f", "#42bcc7", "#7cf7ff", "#d2fbff"] },
+      "alert-red": { "role": "secondary", "displayName": "Alert Red", "canonical": "#ff5c5c", "tonalRamp": ["#280c0c", "#4a1515", "#711e1e", "#992828", "#c23434", "#e24646", "#ff5c5c", "#ffd0d0"] }
+    },
+    "typographyMeta": {
+      "display": { "displayName": "Display", "purpose": "Timing-tower panel titles, PIT LANE and boot lockup." },
+      "metric": { "displayName": "Metric", "purpose": "Tabular tile values, speed readout and other live changing numbers." },
+      "ui": { "displayName": "UI / Body", "purpose": "Cards, table cells, short notes, chips and menu rows." },
+      "label": { "displayName": "Label", "purpose": "Short uppercase micro-labels, table headers, chip labels and keys." },
+      "mono": { "displayName": "Mono", "purpose": "Serialized save text and raw fallback codes only." }
+    },
+    "shadows": [
+      { "name": "instrument-lift", "value": "0 8px 24px rgba(0, 0, 0, .38)", "purpose": "Trigger plaques and HUD corner chips floating over the scene." },
+      { "name": "modal-lift", "value": "0 26px 80px rgba(0, 0, 0, .62)", "purpose": "Timing-tower dialog and PIT LANE panel." },
+      { "name": "chip-lift", "value": "0 10px 28px rgba(0, 0, 0, .42)", "purpose": "Consequence, destruction and learning notification strips." }
+    ],
+    "motion": [
+      { "name": "state-ease", "value": "ease", "purpose": "120 ms background/border/color transitions on buttons, triggers and menu rows." },
+      { "name": "boot-fade", "value": "opacity .35s", "purpose": "Loading overlay fade after the first rendered frame." }
+    ],
+    "breakpoints": [
+      { "name": "xl", "value": "1180px" },
+      { "name": "lg", "value": "900px" },
+      { "name": "md", "value": "760px" },
+      { "name": "sm", "value": "460px" }
+    ]
+  },
+  "components": [
+    {
+      "name": "Trigger Plaque",
+      "kind": "button",
+      "refersTo": "trigger-plaque",
+      "description": "Top-right native panel trigger with authored stroke icon and compact uppercase label.",
+      "html": "<button class=\"ds-trigger\" type=\"button\"><svg class=\"ds-trigger-icon\" viewBox=\"0 0 24 24\" width=\"20\" height=\"20\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M4 19V5M4 19h16M7.5 15l3.1-4 3 2 4.4-6\"/></svg>KPIs</button>",
+      "css": ".ds-trigger { display: inline-flex; align-items: center; gap: 8px; height: 44px; padding: 0 14px 0 11px; color: var(--text, #e8f1f2); background: var(--panel, #0d171e); border: 1px solid var(--line-strong, #3a5869); border-radius: 4px; box-shadow: 0 8px 24px rgba(0,0,0,.38); font: 700 13px var(--font-ui, Rajdhani, sans-serif); letter-spacing: .1em; text-transform: uppercase; cursor: pointer; transition: background .12s ease, border-color .12s ease, transform .12s ease; } .ds-trigger-icon { color: var(--sector-amber, #ffb347); } .ds-trigger:hover { background: var(--panel-raised, #13212a); border-color: var(--sector-green, #55f2a6); transform: translateY(-1px); } .ds-trigger:focus-visible { outline: 2px solid var(--sector-green, #55f2a6); outline-offset: 2px; }"
+    },
+    {
+      "name": "Timing-Tower Panel",
+      "kind": "custom",
+      "refersTo": "tower-dialog",
+      "description": "Angular dialog shell with fixed 64 px icon rail, live header, top signal edge and inset metric row.",
+      "html": "<section class=\"ds-tower\"><nav class=\"ds-rail\" aria-hidden=\"true\"><span class=\"ds-rail-mark on\"><svg viewBox=\"0 0 24 24\" width=\"21\" height=\"21\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M4 17h16M6 17V9m4 8V5m4 12v-7m4 7V8\"/></svg></span><span class=\"ds-rail-mark\"><svg viewBox=\"0 0 24 24\" width=\"21\" height=\"21\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M4 19V5M4 19h16M7.5 15l3.1-4 3 2 4.4-6\"/></svg></span><span class=\"ds-rail-mark\"><svg viewBox=\"0 0 24 24\" width=\"21\" height=\"21\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M4 20V8l8-4 8 4v12M4 20h16M9 20v-6h6v6\"/></svg></span></nav><div class=\"ds-tower-body\"><header class=\"ds-head\"><span class=\"ds-mark\"><svg viewBox=\"0 0 24 24\" width=\"25\" height=\"25\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M4 17h16M6 17V9m4 8V5m4 12v-7m4 7V8\"/></svg></span><div><h2>Fleet and rides</h2><p>Taxi fleet, active rides and camera target</p></div><span class=\"ds-live\"><i></i>LIVE · 10 HZ</span></header><div class=\"ds-tiles\"><div class=\"ds-tile\"><small>Vehicles</small><strong>64</strong><em>24 taxi · 40 civilian</em></div><div class=\"ds-tile\"><small>Active rides</small><strong>1</strong><em>claims 1 · pending 0</em></div></div></div></section>",
+      "css": ".ds-tower { display: grid; grid-template-columns: 64px minmax(0, 1fr); width: min(720px, 100%); overflow: hidden; color: var(--text, #e8f1f2); background: var(--panel, #0d171e); border: 1px solid var(--line, #29404d); border-top: 2px solid var(--sector-green, #55f2a6); border-radius: 0; box-shadow: 0 26px 80px rgba(0,0,0,.62); font-family: var(--font-ui, Rajdhani, sans-serif); } .ds-rail { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 14px 0; background: var(--ink-deep, #05090c); border-right: 1px solid var(--line, #29404d); } .ds-rail-mark { display: grid; place-items: center; width: 44px; height: 44px; color: var(--dim, #667d89); border: 1px solid transparent; border-radius: 4px; } .ds-rail-mark.on { color: var(--sector-green, #55f2a6); background: rgba(85,242,166,.12); border-color: var(--sector-green, #55f2a6); } .ds-tower-body { padding: 20px 24px; min-width: 0; } .ds-head { display: flex; align-items: flex-start; gap: 14px; padding-bottom: 12px; } .ds-mark { display: grid; place-items: center; width: 48px; height: 48px; color: var(--sector-green, #55f2a6); background: var(--panel-raised, #13212a); border: 1px solid var(--line, #29404d); border-radius: 4px; } .ds-head h2 { margin: 3px 0 0; font: 800 36px/.95 var(--font-display, 'Barlow Condensed', sans-serif); letter-spacing: .015em; text-transform: uppercase; } .ds-head p { margin: 5px 0 0; color: var(--muted, #8ba0ab); font: 600 13px var(--font-ui, Rajdhani, sans-serif); letter-spacing: .07em; text-transform: uppercase; } .ds-live { display: inline-flex; align-items: center; gap: 7px; height: 28px; margin-left: auto; padding: 0 10px; color: var(--sector-green, #55f2a6); background: rgba(85,242,166,.08); border: 1px solid rgba(85,242,166,.35); border-radius: 3px; font: 700 11px var(--font-ui, Rajdhani, sans-serif); letter-spacing: .14em; white-space: nowrap; } .ds-live i { width: 7px; height: 7px; border-radius: 50%; background: var(--sector-green, #55f2a6); box-shadow: 0 0 0 4px rgba(85,242,166,.14); } .ds-tiles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }"
+    },
+    {
+      "name": "Timing Tile",
+      "kind": "card",
+      "refersTo": "timing-tile",
+      "description": "Sharp metric tile showing one real read-model value with supporting fact.",
+      "html": "<div class=\"ds-tile\"><small>Realized revenue</small><strong>442.50 SDA</strong><em>current simulated month · never projected</em></div>",
+      "css": ".ds-tile { min-width: 0; padding: 10px 11px; color: var(--text, #e8f1f2); background: var(--panel-inset, #0a141a); border: 1px solid var(--line, #29404d); border-top: 2px solid var(--sector-green, #55f2a6); border-radius: 0; font-family: var(--font-ui, Rajdhani, sans-serif); } .ds-tile small { display: block; overflow: hidden; color: var(--muted, #8ba0ab); font: 700 10.5px var(--font-ui, Rajdhani, sans-serif); letter-spacing: .16em; text-transform: uppercase; text-overflow: ellipsis; white-space: nowrap; } .ds-tile strong { display: block; margin-top: 3px; overflow: hidden; font: 700 27px/1.04 var(--font-ui, Rajdhani, sans-serif); font-variant-numeric: tabular-nums; text-overflow: ellipsis; white-space: nowrap; } .ds-tile em { display: block; margin-top: 3px; overflow: hidden; color: var(--muted, #8ba0ab); font: 600 11px/1.25 var(--font-ui, Rajdhani, sans-serif); font-style: normal; letter-spacing: .04em; text-overflow: ellipsis; white-space: nowrap; }"
+    },
+    {
+      "name": "Sector Chip",
+      "kind": "chip",
+      "refersTo": "sector-chip",
+      "description": "Compact filter or state chip; pressed state uses a solid green plate.",
+      "html": "<button class=\"ds-chip on\" type=\"button\" aria-pressed=\"true\">All</button><button class=\"ds-chip\" type=\"button\" aria-pressed=\"false\">Available</button>",
+      "css": ".ds-chip { min-height: 30px; padding: 4px 12px; color: var(--muted, #8ba0ab); background: var(--panel-inset, #0a141a); border: 1px solid var(--line, #29404d); border-radius: 3px; font: 700 11px var(--font-ui, Rajdhani, sans-serif); letter-spacing: .1em; text-transform: uppercase; cursor: pointer; transition: background .12s ease, border-color .12s ease, color .12s ease; } .ds-chip:hover { color: var(--text, #e8f1f2); border-color: var(--line-strong, #3a5869); } .ds-chip.on { color: var(--green-ink, #04110c); background: var(--sector-green, #55f2a6); border-color: var(--sector-green, #55f2a6); } .ds-chip:focus-visible { outline: 2px solid var(--sector-green, #55f2a6); outline-offset: 2px; }"
+    },
+    {
+      "name": "Sector Action",
+      "kind": "button",
+      "refersTo": "sector-action",
+      "description": "Dense native action button with leading stroke icon and green hover border.",
+      "html": "<button class=\"ds-action\" type=\"button\"><svg viewBox=\"0 0 24 24\" width=\"15\" height=\"15\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M8 5l11 7-11 7V5z\"/></svg>Start stage</button>",
+      "css": ".ds-action { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 32px; padding: 6px 11px; color: var(--text, #e8f1f2); background: var(--panel-raised, #13212a); border: 1px solid var(--line-strong, #3a5869); border-radius: 3px; font: 700 12px var(--font-ui, Rajdhani, sans-serif); letter-spacing: .08em; text-transform: uppercase; cursor: pointer; transition: background .12s ease, border-color .12s ease, color .12s ease; } .ds-action svg { color: var(--sector-green, #55f2a6); } .ds-action:hover { color: #fff; background: #16303b; border-color: var(--sector-green, #55f2a6); } .ds-action:focus-visible { outline: 2px solid var(--sector-green, #55f2a6); outline-offset: 2px; } .ds-action[disabled] { opacity: .42; cursor: not-allowed; }"
+    },
+    {
+      "name": "PIT Lane Row",
+      "kind": "nav",
+      "refersTo": "pit-row",
+      "description": "Two-column pause-menu row with leading icon tile, uppercase label and key/value.",
+      "html": "<button class=\"ds-pit-row sel\" type=\"button\"><span class=\"ds-pit-ico\"><svg viewBox=\"0 0 24 24\" width=\"15\" height=\"15\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M8 5l11 7-11 7V5z\"/></svg></span><span class=\"ds-pit-label\">Resume</span><b>Esc</b></button>",
+      "css": ".ds-pit-row { display: flex; align-items: center; gap: 9px; width: 100%; min-height: 32px; padding: 5px 10px 5px 7px; color: var(--text, #e8f1f2); background: var(--panel-inset, #0a141a); border: 1px solid var(--line-soft, #1f333e); border-radius: 3px; font: 700 12.5px var(--font-ui, Rajdhani, sans-serif); letter-spacing: .08em; text-transform: uppercase; text-align: left; cursor: pointer; transition: background .12s ease, border-color .12s ease, color .12s ease; } .ds-pit-ico { display: grid; place-items: center; width: 24px; height: 24px; color: var(--muted, #8ba0ab); background: var(--panel-raised, #13212a); border-radius: 2px; } .ds-pit-label { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .ds-pit-row b { color: var(--muted, #8ba0ab); font: 700 11px var(--font-ui, Rajdhani, sans-serif); } .ds-pit-row:hover, .ds-pit-row.sel { color: #fff; background: rgba(85,242,166,.12); border-color: var(--sector-green, #55f2a6); } .ds-pit-row.sel .ds-pit-ico { color: var(--green-ink, #04110c); background: var(--sector-green, #55f2a6); } .ds-pit-row.sel b { color: var(--sector-green, #55f2a6); } .ds-pit-row:focus-visible { outline: 2px solid var(--sector-green, #55f2a6); outline-offset: 2px; }"
+    },
+    {
+      "name": "HUD Corner Chip",
+      "kind": "custom",
+      "refersTo": "sector-chip",
+      "description": "Chamfered canvas-style signal chip used in corner HUD rows over the scene.",
+      "html": "<span class=\"ds-hud-chip\"><svg viewBox=\"0 0 24 24\" width=\"16\" height=\"16\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.9\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M4 16h16M6 16l2-6h8l2 6M9 10V7h6v3\"/></svg>Hero seat</span>",
+      "css": ".ds-hud-chip { display: inline-flex; align-items: center; gap: 6px; height: 30px; padding: 0 10px; color: var(--text, #e8f1f2); background: rgba(8,16,22,.86); border: 1px solid rgba(232,241,242,.18); border-radius: 0; clip-path: polygon(4px 0, 100% 0, 100% calc(100% - 4px), calc(100% - 4px) 100%, 0 100%, 0 4px); box-shadow: 0 8px 22px rgba(0,0,0,.32); font: 700 10.5px var(--font-ui, Rajdhani, sans-serif); letter-spacing: .06em; text-transform: uppercase; white-space: nowrap; } .ds-hud-chip svg { color: var(--sector-green, #55f2a6); }"
+    },
+    {
+      "name": "Inset Field",
+      "kind": "input",
+      "refersTo": "field",
+      "description": "Inset input or select for panel filters and serialized save text.",
+      "html": "<input class=\"ds-field\" type=\"text\" aria-label=\"New profile id\" placeholder=\"profile:academy:new-1\">",
+      "css": ".ds-field { width: 100%; min-height: 34px; padding: 7px 10px; color: var(--text, #e8f1f2); background: #081016; border: 1px solid var(--line-strong, #3a5869); border-radius: 3px; font: 600 12px var(--font-ui, Rajdhani, sans-serif); letter-spacing: .04em; } .ds-field::placeholder { color: var(--dim, #667d89); } .ds-field:focus-visible { outline: 2px solid var(--sector-green, #55f2a6); outline-offset: 2px; }"
+    }
+  ],
+  "narrative": {
+    "northStar": "Pit-Wall Timing Tower",
+    "overview": "SHUTO / EDENFALL's overlay is a night-race race-control instrument laid over the living city, not a stack of web popups. Every number, state and action should read like a live sector on a pit-wall timing tower: carbon-black glass on a deep blue-slate ground, condensed labels paired with tabular numerals, saturated LED plates reserved for real state, and one consistent 24 px stroke icon family.\n\nThe HUD keeps the road first. Persistent prose never crosses the top centre of the screen; brand, route and race time stay in a compact top-left block, native panel triggers form an icon dock at top right, economy and taxi signals become corner chips above the minimap, and the instrument dial anchors the bottom right. Opening a panel replaces the road focus with a timing-tower dialog: a 64 px icon rail, a live header, a row of real metric tiles, and dense scannable rows or cards built from the same panels' actual data.\n\nThe visual world refuses the incumbent text walls, raw unstyled tables and dumped top-centre status lines. Full accessibility contracts, real read models, closed reasons and every existing action remain intact; long contract descriptions live in the accessibility tree, while the visible layer shows the next useful signal, the real values and the action path.",
+    "keyCharacteristics": [
+      "Carbon-black glass and deep blue-slate fields with thin sector lines and an inset construction grid.",
+      "Sector LEDs reserved strictly for state: live/available, caution/pending, selected/profile and alert.",
+      "Condensed display headings, Rajdhani interface text and tabular numerals for every changing value.",
+      "Authored 24 px stroke icons across HUD, trigger dock, dialog rail, headings and PIT LANE.",
+      "Icon-led timing-tower dialogs: 64 px icon rail, live header, metric tiles, data chips, compact rows.",
+      "Corner-only live HUD: no persistent status prose in the top centre; the road stays clear."
+    ],
+    "rules": [
+      { "name": "The Reserved Sector Rule", "body": "Green, amber and violet never appear as decoration. Each colour is bound to a real state or panel accent; if a value is unavailable, the dark neutral surface carries it, not a bright LED.", "section": "colors" },
+      { "name": "The Full-Plate Rule", "body": "Active states use a saturated plate or tint with readable foreground contrast, never a thin outline alone.", "section": "colors" },
+      { "name": "The Tabular Readout Rule", "body": "Every changing number — speed, timer, money, XP, ratings, counts — uses tabular numerals and fixed alignment so values never shift the layout while driving.", "section": "typography" },
+      { "name": "The Label Ceiling Rule", "body": "Wide tracking stays on short uppercase labels and never on sentences, descriptions or table paragraphs.", "section": "typography" }
+    ],
+    "dos": [
+      "Do keep persistent HUD prose out of the top centre; place live signals in corner chip rows, the minimap/economy stack or the bottom-right instrument stack.",
+      "Do preserve every real value, closed code, action, keybinding, DOM id, ARIA link and zero-listener/closed-zero-read contract while changing only presentation.",
+      "Do use authored 24 px stroke icons from the shared icon family for dock, rail, headings, PIT LANE and action buttons.",
+      "Do reserve green/amber/violet for real state and keep unavailable data neutral or explicitly amber-flagged.",
+      "Do use tabular numerals and `no data` / `UNAVAILABLE` truthfully; never fabricate zero.",
+      "Do keep the road visible: compact corner chips, fixed trigger dock, and a timing-tower dialog with a fixed icon rail and internal table scroll.",
+      "Do keep long contract descriptions and technical diagnostics in the DOM for screen readers and tests while hiding them visually behind the metric/row layer."
+    ],
+    "donts": [
+      "Don't dump mode, ride, passenger, ETA or economy sentences across the top centre of the HUD.",
+      "Don't render raw long prose paragraphs or unstyled wide tables as the primary panel surface.",
+      "Don't use emoji or Unicode glyphs as the icon system.",
+      "Don't use system display faces (Arial Black/Impact) or gradient text for headings.",
+      "Don't place kickers or eyebrows above headings.",
+      "Don't use one-sided accent bars on cards or chips; use top signal edges, full borders, tints or leading icons.",
+      "Don't let HUD chips overlap the minimap, mode strip or dial; resize calculations must keep `--hud-stack-bottom` clear of the map stack.",
+      "Don't introduce XP-loss or penalty wording; all refusal/result copy stays truthful and penalty-free."
+    ]
+  }
+}

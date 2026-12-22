@@ -17,17 +17,19 @@
 
   <!-- Touch controls: pointer events feed the same key set as the keyboard. -->
   <div id="touch">
-    <div><button data-code="KeyA">◀</button><button data-code="KeyD">▶</button></div>
-    <div><button data-code="Space">DRIFT</button><button data-code="KeyS">BRK</button><button data-code="KeyW">GAS</button></div>
+    <div>
+      <button type="button" data-code="KeyA" aria-label="Steer left"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
+      <button type="button" data-code="KeyD" aria-label="Steer right"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>
+    </div>
+    <div><button type="button" data-code="Space">DRIFT</button><button type="button" data-code="KeyS">BRK</button><button type="button" data-code="KeyW">GAS</button></div>
   </div>
-  <button id="mobileMenu" aria-label="Menu">☰</button>
+  <button id="mobileMenu" type="button" aria-label="Menu"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
   <!-- Host-mounted native buttons for read-only KPI and City panels. -->
   <div id="panel-triggers" class="panel-trigger-bar" role="group" aria-label="Read-only panels"></div>
 
   <!-- Pause / options panel. Populated by src/ui/hud.js. -->
   <div id="pause" hidden>
     <div id="panel">
-      <div class="eyebrow">SHUTO &nbsp; / &nbsp; EDENFALL</div>
       <h1>PIT LANE</h1>
       <div id="options"></div>
       <p id="help"></p>

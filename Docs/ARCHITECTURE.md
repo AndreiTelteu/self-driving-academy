@@ -1322,10 +1322,20 @@ fullscreen shader. `forceGL` (URL `?gl`) skips WebGPU.
   passenger markers, active-ride `ACTIVE_RIDE_LOCK` fast-travel refusal, closed
   zero reads/renders and zero global panel listeners (`tests/fleet-ui.test.mjs`,
   `tools/probe-fleet-ui.mjs`).
+- `src/ui/game-ui.js`, `src/ui/icons.js` and `src/ui/ride-guidance.js` (PBI 360/361)
+  add the Pit-Wall Timing Tower overlay layer: a browser-only panel decorator
+  (icon rail, live header, real metric tiles, cards) applied through the
+  optional `decorate` hook, an authored 24×24 SVG icon set, and a pure
+  deterministic pickup/dropoff guidance projection consumed by `hud.js` for an
+  on-screen beacon or edge arrow with the real marker distance. Guidance is
+  shown only for the ride owned by `playerVehicleId`; other active fleet rides
+  stay in a separate `FLEET RIDES` chip and map markers.
 - `src/ui/styles.css` styles the boot overlay, touch controls, pause panel,
   photo studio, `.panel-*` classes, the live economy/consequence HUD strips,
   the KPI/City/Company chart/table/card layout and the fleet/rides
-  table/filter/badge layout.
+  table/filter/badge layout, now unified as the carbon-black Pit-Wall Timing
+  Tower system with local Barlow Condensed/Rajdhani fonts (`DESIGN.md`,
+  `public/fonts/`).
 
 ## Game modes and controls
 

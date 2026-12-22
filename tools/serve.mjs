@@ -30,6 +30,7 @@ const MIME = new Map(Object.entries({
   '.ico': 'image/x-icon',
   '.wasm': 'application/wasm',
   '.map': 'application/json; charset=utf-8',
+  '.woff2': 'font/woff2',
   '.md': 'text/markdown; charset=utf-8',
 }));
 

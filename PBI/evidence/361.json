@@ -1,0 +1,11 @@
+{
+  "id": "361",
+  "criteriaSatisfied": true,
+  "result": "Added pure deterministic HUD ride-guidance projection in src/ui/ride-guidance.js (RIDE_GUIDANCE_VERSION, RIDE_GUIDANCE_ROLES, resolveRideGuidanceRole, projectRideGuidance) with frozen inputs, normalized angles in (-PI, PI], real metric anchor-to-car distance and honest null for missing/foreign/invalid/terminal markers; no DOM, timers, randomness or domain state. Exposed projectHudPoint in src/main.js using the real camera projection. Updated src/ui/hud.js to derive guidance only for the active ride owned by playerVehicleId (ride.taxiId === playerVehicleId), drawing an on-screen animated double-chevron beacon with ring and label 'P/D PICKUP/DROPOFF · distance' over the projected anchor, or an edge ellipse arrow with the same real label/distance when the target is off-screen or behind the camera; guidance hides in race, cinema, photo studio or when no matching marker exists and adds no listeners or extra state reads. Added tests/ride-guidance.test.mjs (4 pure tests) and live-verified on-screen (x=0.5, y=0.428, target 70 m), behind-camera arrow at 40 m and hidden for non-player rides in ?test with real passenger markers; screenshots 14-guidance-onscreen.png and 15-guidance-behind.png captured locally. Updated Docs/CODE_MAP.md and Docs/ARCHITECTURE.md. Verified npm run verify (132 modules), npm test 1142/1142, node --test tests/ride-guidance.test.mjs 4/4 and node tools/probe-fleet-ui.mjs with failures: [].",
+  "limitations": "The guidance points to the real pickup/dropoff anchor with direction and distance; turn-by-turn road-following chevrons along the lane route are not yet implemented because the HUD does not receive the exposed route polyline. Rides without a real marker show no invented target. Live checks are headless-Chrome single-run observations.",
+  "checks": [
+    ["node", "tools/verify.mjs"],
+    ["node", "tools/test.mjs"],
+    ["node", "tools/probe-fleet-ui.mjs"]
+  ]
+}

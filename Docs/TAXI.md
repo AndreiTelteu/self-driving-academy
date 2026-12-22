@@ -1111,7 +1111,12 @@ civilian-row takeover is refused by the taxi-service port with `NOT_TAXI`
 (selectable as camera target only), the panel uses the host modal pause, and
 learned-profile consumption/persistence remain planned. (Base `pursue`
 autopilot stays race-demo-only; takeover uses the base 120 Hz driver physics
-as a provisional class mapping.)
+as a provisional class mapping.) Since PBI 362 the HUD owns ride/guidance only
+for the taxi matching `playerVehicleId` (other rides stay in the `FLEET RIDES`
+chip), the passenger read model focuses the taken taxi, `takeProbe`/`rearView`
+preserve the hero car's hidden state while driving a taxi, the driven taxi's
+own actor is excluded from collision opponents, and accepting a Fleet takeover
+resumes live play even when the panel was opened from PIT LANE.
 
 ### 10.1 Live rides composition
 

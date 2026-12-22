@@ -17,8 +17,12 @@
  *   spec = { id, title, description, read(), render(projection, ui),
  *            intents?, refreshTicks?, closeOnAccepted?, trigger?, parent?,
  *            initialFocus? }
- *   port = { suspendForPanel(panel), resumeAfterPanel(token),
+ *   host options may include `decorate(panel, phase)` for a browser-only
+ *   visual layer (phases: 'mount' | 'open' | 'render'); it never changes
+ *   reads/renders and is skipped when absent (fake-DOM tests use no decorator).
+ *   port = { suspendForPanel(panel), resumeAfterPanel(token, closeInfo?),
  *            restoreFocus(element), escape(panel) }
+ *   closeInfo = { panelId, reason } (extra argument; ports may ignore it)
  *   refresh outcome = { code, reads, renders, changed, tick?, reason?, message? }
  *   intent outcome = { ok, code, intent, message?, ...domain fields }
  */
@@ -253,6 +257,18 @@ export function createPanelHost(options = {}) {
     typeof port.escape !== 'function'
   ) {
     throw new TypeError('createPanelHost requires a pause-focus port { suspendForPanel, resumeAfterPanel, restoreFocus, escape }');
+  }
+  if (options.decorate !== undefined && typeof options.decorate !== 'function') {
+    throw new TypeError('panel host decorate hook must be a function when provided');
+  }
+  const decorate = options.decorate || null;
+  function decoratePanel(panelRef, phase) {
+    if (!decorate) return;
+    try {
+      decorate(panelRef, phase);
+    } catch {
+      // Visual-only hook: a decorator failure must never affect panel logic.
+    }
   }
 
   const panels = new Map();
@@ -588,6 +604,7 @@ export function createPanelHost(options = {}) {
         setStatus(formatFailure(failure));
         return failure;
       }
+      decoratePanel(panel, 'render');
       stats.renders++;
       state.hasRendered = true;
       state.lastSignature = signature;
@@ -703,6 +720,7 @@ export function createPanelHost(options = {}) {
       if (trigger) trigger.setAttribute('aria-expanded', 'true');
       const focusError = focusInitial();
       const refreshOutcome = refreshNow(tick === undefined || tick === null ? null : tick);
+      decoratePanel(panel, 'open');
       state.initialReadDone = true;
       const openedOutcome = {
         ok: true,
@@ -729,7 +747,7 @@ export function createPanelHost(options = {}) {
       const hostErrors = [];
       let focusRestored = false;
       try {
-        port.resumeAfterPanel(token);
+        port.resumeAfterPanel(token, { panelId: id, reason });
       } catch (error) {
         const details = errorDetails(error);
         hostErrors.push({ stage: 'resumeAfterPanel', reason: details.reason, message: details.message });
@@ -874,6 +892,7 @@ export function createPanelHost(options = {}) {
       _focusStep: focusStep,
     };
     panels.set(id, panel);
+    decoratePanel(panel, 'mount');
     return panel;
   }
 

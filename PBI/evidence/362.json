@@ -1,0 +1,15 @@
+{
+  "id": "362",
+  "criteriaSatisfied": true,
+  "result": "Fixed taxi manual takeover behavior end to end. In src/ui/hud.js the RIDE/PASSENGER strip and guidance arrows are shown only when ride.taxiId === playerVehicleId; hero/fleet taxi without own ride shows NO RIDE plus a separate FLEET RIDES chip and map markers, and the dial labels a player-seat taxi as FLEET TAXI. In src/main.js the passenger read model follows the taken taxi via setTaxiId and resets on release, takeProbe/rearView save and restore hero car visibility so car.root.visible stays false while driving a taxi, the driven taxi's own fleet actor is excluded from collision opponents via driveOpponents (vehicleId === taxiDrive.vehicleId or playerSeat === true, reusing the array; other taxi/civilian/race collisions remain active), and accepting a Fleet takeover/return uses resumeAfterPanel(token, closeInfo) so live play resumes with paused=false even when the panel was opened from PIT LANE while Escape/refusal preserves exact pause restoration. Rendered mode/hud/panel changes in src/ui/hud.js and src/ui/panels.js track the same contract. Live browser verification in both ?test and normal /: Fleet/Rides -> Take manual -> activeElement remains trigger, W accelerates 13 -> 53 km/h, taxi moves on map, car.root.visible === false, HUD switches from NO RIDE/FLEET RIDES to FLEET TAXI/ride guidance; before the self-collision fix W+D caused ~15 m lateral slide and lost speed, after fix yaw progressed 1.57 -> 1.98 -> 1.33 with normal ~1 m lateral drift and speed climbing 7.7 -> 21.5 m/s while actor pose matched driven state; PIT LANE takeover resumed directly with paused=false. Screenshots 16-before-takeover-hero.png, 17-after-takeover.png, 18-driving-takeover.png, 19-direct-take-driving.png, 21-normal-after-take.png, 22-normal-driving.png captured locally with zero console errors. Docs/CODE_MAP.md, Docs/TAXI.md and Docs/ARCHITECTURE.md updated. Verified npm run verify, npm test 1142/1142, npm run test:smoke and probes probe-fleet-ui, probe-live-rides, probe-passenger, probe-panel-foundation all passing.",
+  "limitations": "Civilian takeover remains refused with NOT_TAXI by design; rides belong to fleet taxis, not the hero car. Live driving checks are single-run headless-Chrome observations, not desktop-GPU performance certifications.",
+  "checks": [
+    ["node", "tools/verify.mjs"],
+    ["node", "tools/test.mjs"],
+    ["node", "tools/smoke.mjs"],
+    ["node", "tools/probe-fleet-ui.mjs"],
+    ["node", "tools/probe-live-rides.mjs"],
+    ["node", "tools/probe-passenger.mjs"],
+    ["node", "tools/probe-panel-foundation.mjs"]
+  ]
+}

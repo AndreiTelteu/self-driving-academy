@@ -91,6 +91,7 @@ import { createHud } from './ui/hud.js';
 import { createAtlas } from './ui/atlas.js';
 import { createPhotoStudio } from './ui/photo.js';
 import { createPanelHost, PANEL_CLOSE_REASONS } from './ui/panels.js';
+import { createGameUi } from './ui/game-ui.js';
 import { createSettingsPanel } from './ui/settings-panel.js';
 import { createProfileStore, validateProfileDelta, verifyProfileVersionChecksum } from './sim/profiles.js';
 import { createLiveLearningLoop } from './sim/learning.js';
@@ -657,12 +658,13 @@ function rearView() {
   const inside = studio.active ? inCabin : !cinema && params.cam === 3 && !keys.has('ShiftLeft') && !keys.has('ShiftRight');
   for (const part of mirrorParts) part.m.material = inside ? part.feed : part.standard;
   if (!inside) return;
+  const wasVisible = car.root.visible;
   rearCamera.position.set(display.x - Math.sin(display.yaw) * 2.3, 1.21, display.z + Math.cos(display.yaw) * 2.3);
   rearCamera.rotation.set(-0.06, -display.yaw + Math.PI, 0, 'YXZ');
   car.root.visible = false;
   renderer.setRenderTarget(rearRT);
   renderer.render(scene, rearCamera);
-  car.root.visible = true;
+  car.root.visible = wasVisible;
 }
 
 // Enclosed cabin details cannot be seen from the road's virtual camera.
@@ -710,6 +712,7 @@ const opponents3D = life.rivals.map((g, i) => {
 });
 
 function takeProbe(all) {
+  const wasVisible = car.root.visible;
   car.root.visible = false;
   surface.ground.visible = false;
   probe.position.set(state.x, 1.05, state.z);
@@ -732,7 +735,7 @@ function takeProbe(all) {
   }
   renderer.setRenderTarget(null);
   surface.ground.visible = true;
-  car.root.visible = true;
+  car.root.visible = wasVisible;
 }
 
 function notice(s, time = 2) {
@@ -763,6 +766,13 @@ function clearTaxiDrive() {
   activeDriver = driver;
   state = driver.state;
   if (previousDrive.prevCam !== undefined) params.cam = previousDrive.prevCam;
+  // Return the passenger read model to the global fleet view once the
+  // player's taxi seat is released.
+  try {
+    passengers.setTaxiId?.(null);
+  } catch {
+    // best effort: a disposed/foreign passenger model stays untouched
+  }
   snap = true;
   orbit = lift = 0;
   Object.assign(previous, state);
@@ -1360,6 +1370,7 @@ function weather(dt) {
 }
 
 const hybrid = [];
+const driveOpponents = [];
 function advance(dt) {
   clock += dt;
   serpent = cinema ? (clock - tourStart) % 48 : idle ? 0.26 + 0.71 * Math.sin((clock - origin) * 0.41 - 0.375) : serpent + dt;
@@ -1387,6 +1398,13 @@ function advance(dt) {
         taxiDrive = { vehicleId: fleetSeatId, driver: fleetDriver, prevCam: params.cam, skipStep: true };
         activeDriver = fleetDriver;
         state = fleetDriver.state;
+        // Follow the player's taxi ride in the passenger read model instead
+        // of whichever fleet ride happens to sort first.
+        try {
+          passengers.setTaxiId?.(fleetSeatId);
+        } catch {
+          // best effort; projection still falls back to the global frame
+        }
         if (params.cam === 2 || params.cam === 3 || params.cam === 5) params.cam = 0;
         snap = true;
         orbit = lift = 0;
@@ -1408,7 +1426,18 @@ function advance(dt) {
           manualOpponents = hybrid;
         }
         if (!cinema && race.mode !== 'countdown' && race.mode !== 'finish') {
-          taxiDrive.driver.step(step, controls, wet, manualOpponents);
+          // Never collide the driven taxi with its own fleet actor entry:
+          // the compatibility traffic array still contains the player's taxi
+          // at the same pose, which would make the hull explode sideways on
+          // the first steering input.
+          driveOpponents.length = 0;
+          for (const entry of manualOpponents) {
+            if (!entry) continue;
+            if (entry.vehicleId === taxiDrive.vehicleId) continue;
+            if (entry.playerSeat === true) continue;
+            driveOpponents.push(entry);
+          }
+          taxiDrive.driver.step(step, controls, wet, driveOpponents);
         }
         const taxiState = taxiDrive.driver.state;
         taxiService?.driveManual?.(taxiDrive.vehicleId, {
@@ -1582,6 +1611,20 @@ function sync(dt) {
   }
 }
 
+const hudProjectionPoint = new T.Vector3();
+const hudProjectionResult = { x: 0, y: 0, visible: false, inFront: false };
+function projectHudPoint(x, y, z) {
+  hudProjectionPoint.set(x, y, z).project(camera);
+  const inFront = hudProjectionPoint.z >= -1 && hudProjectionPoint.z <= 1;
+  hudProjectionResult.x = (hudProjectionPoint.x + 1) * 0.5;
+  hudProjectionResult.y = (1 - hudProjectionPoint.y) * 0.5;
+  hudProjectionResult.inFront = inFront;
+  hudProjectionResult.visible = inFront
+    && hudProjectionPoint.x >= -1 && hudProjectionPoint.x <= 1
+    && hudProjectionPoint.y >= -1 && hudProjectionPoint.y <= 1;
+  return hudProjectionResult;
+}
+
 const api = {
   params,
   options,
@@ -1590,6 +1633,7 @@ const api = {
   pause,
   notice,
   requestModeAction,
+  projectHudPoint,
   controls,
   keys,
   get state() { return state; },
@@ -1671,8 +1715,14 @@ const pauseFocusPort = {
     last = performance.now();
     return token;
   },
-  resumeAfterPanel(token) {
-    params.paused = Boolean(token?.paused);
+  resumeAfterPanel(token, closeInfo) {
+    // An accepted Fleet takeover/return action closes straight into live play,
+    // even when the dialog was opened from PIT LANE. Escape/refusal closes
+    // still restore the exact prior pause state.
+    const acceptedFleetAction = closeInfo
+      && closeInfo.panelId === 'fleet'
+      && closeInfo.reason === PANEL_CLOSE_REASONS.ACCEPTED_INTENT;
+    params.paused = acceptedFleetAction ? false : Boolean(token?.paused);
     keys.clear();
     hud?.panel();
     $('touch').hidden = studio.active || cinema;
@@ -1698,7 +1748,12 @@ const pauseFocusPort = {
     return panelHost?.closeActive(PANEL_CLOSE_REASONS.ESCAPE);
   },
 };
-panelHost = createPanelHost({ document, port: pauseFocusPort });
+const gameUi = createGameUi({ document });
+panelHost = createPanelHost({
+  document,
+  port: pauseFocusPort,
+  decorate: (panel, phase) => gameUi.decoratePanel(panel, phase),
+});
 api.panels = panelHost;
 settingsPanel = createSettingsPanel({ host: panelHost, settings });
 api.settings = settings;
